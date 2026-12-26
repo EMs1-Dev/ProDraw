@@ -83,7 +83,7 @@ fun Modifier.track(key: Any? = Unit, onStart: (Offset, IntSize) -> Unit = { _, _
         while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; on(c.position, size); c.consume() } }
 }
 
-private fun DrawScope.knob(at: Offset, c: Color, r: Float = 13.dp.toPx()) { drawCircle(Color.Black.copy(alpha = .35f), r + 1.5.dp.toPx(), at); drawCircle(Color.White, r, at); drawCircle(c, r - 3.dp.toPx(), at) }
+internal fun DrawScope.knob(at: Offset, c: Color, r: Float = 13.dp.toPx()) { drawCircle(Color.Black.copy(alpha = .35f), r + 1.5.dp.toPx(), at); drawCircle(Color.White, r, at); drawCircle(c, r - 3.dp.toPx(), at) }
 
 @Composable
 fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit) {
@@ -157,7 +157,7 @@ private fun Bar(n: String, v: Float, text: String, colors: List<Color>, on: (Flo
 }
 
 @Composable
-private fun Bars(hsv: List<Float>, set: (Float, Float, Float) -> Unit) { val paint = LocalPaint.current; val (h, s, v) = hsv
+internal fun Bars(hsv: List<Float>, set: (Float, Float, Float) -> Unit) { val paint = LocalPaint.current; val (h, s, v) = hsv
     Bar("T", h, "${(h * 360).toInt()}°", (0..12).map { paint(hsvToRgb(it / 12f, 1f, 1f)) }) { set(it, s, v) }
     Bar("S", s, "${(s * 100).toInt()}%", listOf(paint(hsvToRgb(h, 0f, v)), paint(hsvToRgb(h, 1f, v)))) { set(h, it, v) }
     Bar("L", v, "${(v * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(h, s, 1f)))) { set(h, s, it) } }
@@ -183,7 +183,8 @@ private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip("Nuova", icon = Icons.Plus) { ed.updatePalettes(listOf(Palette("Nuova", listOf(cur))) + ed.palettes) }
         Chip("Da file", icon = Icons.Save) { files.launch(arrayOf("*/*")) }
-        Chip("Da una foto", icon = Icons.Image) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+        Chip("Da una foto", icon = Icons.Image) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        Chip("Dalla fotocamera", icon = Icons.Camera) { ed.takePhoto(true) } }
     ed.palettes.forEachIndexed { i, p -> androidx.compose.runtime.key(i, ed.palettes.size) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(skin.raised).padding(10.dp), Arrangement.spacedBy(8.dp)) {
             var name by remember { mutableStateOf(p.name) }

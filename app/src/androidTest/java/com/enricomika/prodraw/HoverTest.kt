@@ -27,7 +27,7 @@ class HoverTest {
     private fun shot(n: String) { SystemClock.sleep(400); val b = ins.uiAutomation.takeScreenshot(); File(ins.targetContext.getExternalFilesDir(null), "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
     @Test fun namesAppearNextToIcons() {
-        (ins.targetContext.applicationContext as App).settings.fresh = false
+        (ins.targetContext.applicationContext as App).settings.run { fresh = false; lastSeen = BuildConfig.VERSION_CODE } // niente riquadri davanti
         val act = ins.startActivitySync(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity; SystemClock.sleep(2500)
         val ed = ViewModelProvider(act)[Editor::class.java]; ins.runOnMainSync { ed.prefs = ed.prefs.copy(hints = true); ed.create(1000, 1000, 300, -1) }
         val end = SystemClock.uptimeMillis() + 20000; while (ed.openId == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(100); SystemClock.sleep(3000)
@@ -42,6 +42,8 @@ class HoverTest {
             assertNotNull(over(38 * d, 275 * d)); shot("hover2")
             over(w - 86 * d, top); send(MotionEvent.ACTION_HOVER_EXIT, w - 86 * d, top); send(MotionEvent.ACTION_DOWN, w - 86 * d, top); SystemClock.sleep(60); assertNull("toccando sparisce", Hints.current); send(MotionEvent.ACTION_UP, w - 86 * d, top); SystemClock.sleep(600); assertEquals(Panel.LAYERS, ed.panel)
             ins.runOnMainSync { ed.prefs = ed.prefs.copy(hints = false) }; SystemClock.sleep(300); over(w / 2, 600f, 200); assertNull("spento dalle preferenze", over(w - 86 * d, top)); ins.runOnMainSync { ed.prefs = ed.prefs.copy(hints = true) }
-        } finally { val id = ed.openId; ins.runOnMainSync { ed.close() }; SystemClock.sleep(2000); if (id != null) (ins.targetContext.applicationContext as App).store.delete(id); act.finish() }
+        } finally { val id = ed.openId; ins.runOnMainSync { ed.close() }; val stop = SystemClock.uptimeMillis() + 20000; while (ed.openId != null && SystemClock.uptimeMillis() < stop) SystemClock.sleep(100)
+            // Chiudere mentre la galleria si sta ancora componendo farebbe scadere il tempo del sistema su un emulatore lento.
+            repeat(3) { ins.waitForIdleSync(); SystemClock.sleep(300) }; if (id != null) (ins.targetContext.applicationContext as App).store.delete(id); act.finish() }
     }
 }

@@ -407,7 +407,20 @@ object Models {
         m.pieces.forEachIndexed { k, p -> s.append("o ${if (one) base else names[k]}\nusemtl ${names[k]}\n"); for (t in p.from until p.to step 3) { s.append('f'); for (c in 0..2) { val i = m.idx[t + c] + 1; s.append(' ').append(i).append('/').append(i).append('/').append(i) }; s.append('\n') } }
         entry("$base.obj", s.toString().toByteArray()); entry("$base.mtl", m.pieces.indices.joinToString("\n") { k -> val f = sheets[k].finish; val p = m.pieces[k]; "newmtl ${names[k]}\nKd 1 1 1\nmap_Kd ${file(k, ".png")}\n${if (f.map == null) "Pm ${f.metal}\nPr ${f.rough}\n" else "map_Pm ${file(k, "_metallo.png")}\nmap_Pr ${file(k, "_ruvido.png")}\n"}${p.relief?.let { "norm ${file(k, "_rilievo.${ext(it)}")}\n" } ?: ""}" }.toByteArray())
         m.pieces.forEachIndexed { i, p -> entry(file(i, ".png"), sheets[i].png); p.relief?.let { entry(file(i, "_rilievo.${ext(it)}"), it) }
-            sheets[i].finish.map?.let { b -> for ((n, k) in listOf("metallo" to 16, "ruvido" to 8)) { val q = IntArray(b.width * b.height); b.getPixels(q, 0, b.width, 0, 0, b.width, b.height); for (x in q.indices) q[x] = (255 shl 24) or (q[x] ushr k and 255) * 0x10101; entry(file(i, "_$n.png"), ByteArrayOutputStream().also { Bitmap.createBitmap(q, b.width, b.height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()) } } }; z.finish(); z.flush() }
+            sheets[i].finish.map?.let { b -> for ((n, k) in listOf("metallo" to 16, "ruvido" to 8)) entry(file(i, "_$n.png"), channel(b, k)) } }; z.finish(); z.flush() }
+
+    private fun png(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    /** Un canale di un'immagine, in grigio. */
+    private fun channel(b: Bitmap, shift: Int): ByteArray { val q = IntArray(b.width * b.height); b.getPixels(q, 0, b.width, 0, 0, b.width, b.height); for (x in q.indices) q[x] = (255 shl 24) or (q[x] ushr shift and 255) * 0x10101; return png(Bitmap.createBitmap(q, b.width, b.height, Bitmap.Config.ARGB_8888)) }
+
+    /** Le texture una per una, in un archivio: un'immagine per ogni qualità di ogni parte. Dove il materiale non è dipinto l'immagine è di un grigio uniforme, grande come quella del colore. */
+    fun writeTextures(m: Mesh, sheets: List<Sheet>, name: String, out: OutputStream) { val z = ZipOutputStream(out).apply { setLevel(1) }; val used = HashSet<String>(); fun entry(n: String, b: ByteArray) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() }
+        fun clean(s: String) = s.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60)
+        m.pieces.forEachIndexed { i, p -> val s = sheets[i]; val f = s.finish; val base = (if (m.pieces.size == 1) clean(name).ifEmpty { "Modello" } else clean(p.name).ifEmpty { "Parte" }).let { b -> var n = b; var k = 2; while (!used.add(n.lowercase())) n = "$b ${k++}"; n }
+            entry("$base - colore.png", s.png); val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeByteArray(s.png, 0, s.png.size, o)
+            for ((n, k, v) in listOf(Triple("metallo", 16, f.metal), Triple("ruvidità", 8, f.rough))) entry("$base - $n.png", f.map?.let { channel(it, k) } ?: Bitmap.createBitmap(max(1, o.outWidth), max(1, o.outHeight), Bitmap.Config.ARGB_8888).let { b -> val g = (v * 255 + .5f).toInt().coerceIn(0, 255); b.eraseColor((255 shl 24) or g * 0x10101); png(b).also { b.recycle() } })
+            p.relief?.let { entry("$base - rilievo.${ext(it)}", it) }; p.shade?.let { entry("$base - ombre.${ext(it)}", it) } }
+        z.finish(); z.flush() }
 
     /** USDZ: una scena in forma di testo più le immagini, in un archivio non compresso con i dati allineati a 64 byte. Una superficie per ogni parte, ferma. */
     fun writeUsdz(m0: Mesh, sheets: List<Sheet>, name: String, out: OutputStream) { val m = m0.rest; val d = m.data; val names = labels(m); val s = StringBuilder(m.count * 90 + m.idx.size * 8); val files = ArrayList<Pair<String, ByteArray>>()

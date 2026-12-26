@@ -37,6 +37,7 @@ enum class Format(val label: String, val ext: String, val mime: String, val note
     GLB("Modello GLB", "glb", "model/gltf-binary", "Modello, texture e materiali in un solo file", solid = true),
     USDZ("Modello USDZ", "usdz", "model/vnd.usdz+zip", "Per iPhone, iPad e i programmi che leggono USD", solid = true),
     OBJ("Modello OBJ", "zip", "application/zip", "OBJ, materiale e texture in un archivio", solid = true),
+    TEXTURES("Texture separate", "zip", "application/zip", "Per ogni parte un PNG del colore, del metallo e della ruvidità, più rilievo e ombre se ci sono", solid = true),
     VIEW("Immagine della vista 3D", "png", "image/png", "Il modello come lo vedi, su sfondo trasparente", solid = true),
 }
 
@@ -71,7 +72,7 @@ object Export {
             Format.ORA -> ora(d, image, out, deep)
             Format.LAYERS -> layers(d, out)
             Format.MP4, Format.WEBM, Format.GIF, Format.APNG, Format.FRAMES -> error("Serve un'animazione")
-            Format.GLB, Format.USDZ, Format.OBJ, Format.VIEW -> error("Serve un modello")
+            Format.GLB, Format.USDZ, Format.OBJ, Format.TEXTURES, Format.VIEW -> error("Serve un modello")
             Format.PSD -> Psd.write(d, deep ?: tiles(d.w, d.h, image, 0, 0, d.space, 8), out)
         }
         out.flush()

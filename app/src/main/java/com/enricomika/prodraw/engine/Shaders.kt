@@ -252,8 +252,9 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float s=uHasSel?texelFetch(uSel,q,0
 
     // ---- Fluidifica ----
     const val LIQ_FS = HEAD + """
-uniform sampler2D uDisp; uniform vec2 uC,uV,uDispSize; uniform float uR,uS,uCanvasScale; uniform int uKind; out vec2 o;
+uniform sampler2D uDisp; uniform vec2 uC,uV,uDispSize; uniform float uR,uS,uCanvasScale,uWild; uniform int uKind; out vec2 o;
 vec2 h22(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
+vec2 vn2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h22(i),h22(i+vec2(1,0)),f.x),mix(h22(i+vec2(0,1)),h22(i+vec2(1,1)),f.x),f.y); }
 void main(){ vec2 p=gl_FragCoord.xy*uCanvasScale; vec2 r=p-uC; float t=clamp(1.-length(r)/uR,0.,1.); float m=t*t*(3.-2.*t)*uS; vec2 q=p;
  if(uKind==0) q=p-uV*m; else if(uKind==1||uKind==2){ float a=(uKind==1?1.:-1.)*m*.12; float c=cos(a),s=sin(a); q=uC+vec2(r.x*c-r.y*s,r.x*s+r.y*c); }
  else if(uKind==3) q=uC+r*(1.+m*.06); else if(uKind==4) q=uC+r*(1.-m*.06);
@@ -261,6 +262,8 @@ void main(){ vec2 p=gl_FragCoord.xy*uCanvasScale; vec2 r=p-uC; float t=clamp(1.-
  else if(uKind==5){ float k=max(uR*.16,4.); vec2 c=floor(p/k); float best=9.; vec2 id=c; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=c+vec2(i,j); float e=length(g+h22(g)-p/k); if(e<best){ best=e; id=g; } } vec2 z=h22(id+17.); float l=length(r); q=p-(l>0.?r/l:vec2(0.))*z.x*z.x*uR*.07*m-(z-.5)*uR*.02*m; }
  // Bordo: tutto si stringe verso la linea che passa dal centro nella direzione uV.
  else if(uKind==6){ vec2 n=vec2(-uV.y,uV.x); q=p+n*dot(r,n)*m*.1; }
+ // Distorsione: la spinta cambia direzione e lunghezza da un punto all'altro, come in un liquido mosso.
+ if(uWild>0.&&uKind!=7){ vec2 n=(vn2(p/max(uR*.22,3.))+vn2(p/max(uR*.09,2.)+31.)*.5)/1.5-.5; float a=n.x*uWild*7.,c=cos(a),s=sin(a); vec2 e=q-p; q=p+vec2(e.x*c-e.y*s,e.x*s+e.y*c)*max(1.+n.y*uWild*2.5,0.); }
  vec2 d=texture(uDisp,q/uCanvasScale/uDispSize).xy; o=uKind==7?d*(1.-m*.2):q-p+d; }"""
 
     private const val FILTER = HEAD + BLEND + """

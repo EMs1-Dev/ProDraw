@@ -2,20 +2,21 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.3"
+    const val VERSION = "0.4"
     val news = listOf(
-        "Galleria: tenendo premuto un disegno lo si seleziona, e i tre puntini aprono il menu. C'è l'anteprima a tutto schermo, con zoom.",
-        "“Apri con” e “Condividi” dalle altre app, e foto scattate direttamente su un livello.",
-        "Le misure del pennello si memorizzano sulla barra laterale, i formati di tela si salvano con un nome.",
-        "Testo sottolineato, solo contorno, verticale e giustificato.",
-        "Ricolora: un tocco cambia colore a una zona, o a tutte quelle dello stesso colore. In Fluidifica arrivano Cristalli e Bordo.",
-        "Esportazione dei livelli come immagini separate, video con sfondo trasparente e qualità di video e time-lapse a scelta.",
-        "La tua firma sempre pronta, e il nome dell'autore dentro i file esportati.",
-        "La tela intera su un monitor o una TV, e un widget per riaprire l'ultimo disegno.",
+        "La risposta della penna si modella con una curva di pressione, con un foglietto per provarla. Sta nelle preferenze.",
+        "Dalla galleria si esportano o condividono più disegni insieme, anche in un solo PDF.",
+        "Mappa sfumatura con i colori che vuoi tu, da salvare e riusare.",
+        "Più menu rapidi, ognuno con il suo nome e le sue voci.",
+        "Il tratto assistito si accende livello per livello.",
+        "Tavolozza dai colori di uno scatto della fotocamera.",
+        "In Fluidifica arrivano Distorsione e Inerzia, in Altera una griglia fino a 7 × 7.",
+        "Texture dei modelli 3D esportate una per una, e video e time-lapse in HEVC, più leggeri.",
     )
     val fixes = listOf(
-        "Le impostazioni della schermata iniziale si chiudono anche toccando fuori.",
-        "Scrivendo in fretta un testo su una tela grande il disegno restava indietro.",
+        "Le impostazioni della schermata iniziale si aprono e si chiudono con la stessa animazione dei pannelli.",
+        "In Altera i punti della griglia stanno proprio sul disegno, e spostarne uno muove solo le caselle vicine.",
+        "Nelle curve le maniglie agli angoli si vedevano a metà.",
     )
 
     enum class Intro { None, Welcome, News }

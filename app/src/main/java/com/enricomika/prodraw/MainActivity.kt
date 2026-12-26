@@ -94,12 +94,12 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(ed.openId) { canvas.visibility = if (ed.openId == null) View.INVISIBLE else View.VISIBLE }
                 LaunchedEffect(ed.openId, ed.prefs.project) { project() }
                 LaunchedEffect(ed.space.p3) { window.colorMode = if (ed.space.p3) android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT }
-                if (ed.openId == null) GalleryScreen(ed) else EditorScreen(ed, ::export, ::share) { ed.exportLapse(it.first, deliver(it.second)) }
+                if (ed.openId == null) GalleryScreen(ed, ::exportMany) else EditorScreen(ed, ::export, ::share) { ed.exportLapse(it.first, deliver(it.second)) }
                 ed.ask?.let { com.enricomika.prodraw.ui.VariantsDialog(it) }
                 ed.arrived?.let { com.enricomika.prodraw.ui.ArrivedDialog(ed, it) }
                 ed.video?.let { com.enricomika.prodraw.ui.VideoDialog(ed, it) }
                 if (ed.dropping) com.enricomika.prodraw.ui.DropHere(ed)
-                ed.busy?.let { Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(it); if (ed.canQuit) androidx.compose.material3.TextButton(ed::quitWork) { Text("Annulla") } } } } }
+                ed.busy?.let { androidx.activity.compose.BackHandler { if (ed.canQuit) ed.quitWork() }; Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(it); if (ed.canQuit) androidx.compose.material3.TextButton(ed::quitWork) { Text("Annulla") } } } } }
             }
         } }
         setContentView(FrameLayout(this).apply { setOnDragListener { _, e -> drop(e) }; addView(canvas, FrameLayout.LayoutParams(-1, -1)); addView(ui, FrameLayout.LayoutParams(-1, -1)) })
@@ -166,8 +166,13 @@ class MainActivity : ComponentActivity() {
     private fun export(f: Format, share: Boolean) = ed.export(f, deliver(share))
 
     private fun deliver(share: Boolean) = { file: File, fmt: Format ->
-        if (share) share(file, fmt.mime) else ed.message = runCatching { saveToDevice(file, fmt) }.getOrElse { "Salvataggio non riuscito: ${it.message}" }
+        if (share) share(file, fmt.mime) else ed.message = runCatching { "Salvato in " + saveToDevice(file, fmt) }.getOrElse { "Salvataggio non riuscito: ${it.message}" }
     }
+
+    /** Più disegni della galleria insieme. */
+    private fun exportMany(l: List<com.enricomika.prodraw.io.Artwork>, f: Format, joined: Boolean, share: Boolean) = ed.exportMany(l, f, joined, if (share) null else ::saveToDevice) { all ->
+        if (all.size == 1) share(all[0].first, all[0].second.mime) else { val mime = all.map { it.second.mime }.distinct().singleOrNull() ?: "*/*"
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND_MULTIPLE).setType(mime).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(all.map { FileProvider.getUriForFile(this, "$packageName.files", it.first) })).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) } }
 
     private fun share(file: File, mime: String) {
             val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
@@ -180,7 +185,7 @@ class MainActivity : ComponentActivity() {
         val uri = contentResolver.insert(if (image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("memoria non disponibile")
         contentResolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
         contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        return "Salvato in $dir"
+        return dir
     }
     private companion object { const val PRESENTATION = android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION }
 }

@@ -3,9 +3,12 @@ package com.enricomika.prodraw.io
 import android.content.Context
 import com.enricomika.prodraw.Act
 import com.enricomika.prodraw.Gesture
+import com.enricomika.prodraw.Quick
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.Defaults
 import com.enricomika.prodraw.brush.P
+import com.enricomika.prodraw.engine.Curve
+import kotlin.math.pow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,6 +18,7 @@ data class Prefs(
     /** AUTO: il dito disegna finché non si usa una penna, poi serve solo per i gesti. */
     val finger: FingerMode = FingerMode.AUTO,
     val penSeen: Boolean = false,
+    /** Esponente della risposta alla pressione, scelto con il cursore; non conta se c'è [curve]. */
     val pressure: Float = 1f,
     val smooth: Float = 0f,
     val rotate: Boolean = true,
@@ -34,9 +38,22 @@ data class Prefs(
     val lapseQuality: LapseQuality = LapseQuality.GOOD,
     /** La tela intera su un monitor collegato. */
     val project: Boolean = false,
-)
+    /** Video in HEVC invece che in H.264. */
+    val hevc: Boolean = false,
+    /** La risposta alla pressione disegnata a mano, per punti in 0..1. */
+    val curve: List<Pair<Float, Float>>? = null,
+) {
+    private val table by lazy { curve?.let(Curve::eval) }
+    /** Dalla forza sulla punta (0..1) a quella del tratto. */
+    fun press(v: Float): Float { val p = v.coerceIn(0f, 1f); val t = table ?: return p.pow(pressure); val x = p * 255; val i = x.toInt().coerceAtMost(254); return t[i] + (t[i + 1] - t[i]) * (x - i) }
+    /** I punti da cui si comincia a modellarla. */
+    val handles get() = curve ?: (if (pressure in .97f..1.03f) listOf(0f, .5f, 1f) else listOf(0f, .25f, .5f, .75f, 1f)).map { it to it.pow(pressure) }
+}
 
 data class Palette(val name: String, val colors: List<Int>)
+
+/** Colori (ARGB) e il loro posto fra le ombre, 0, e le luci, 1. */
+data class Gradient(val name: String, val stops: List<Pair<Float, Int>>) { companion object { fun even(name: String, vararg c: Long) = Gradient(name, c.mapIndexed { i, x -> i / (c.size - 1f) to x.toInt() }) } }
 
 /** Un formato di tela salvato da chi disegna. */
 data class CanvasFormat(val name: String, val w: Int, val h: Int, val dpi: Int, val bg: Int, val space: String, val depth: Int)
@@ -55,9 +72,11 @@ class Settings(ctx: Context) {
 
     var prefs: Prefs
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
-            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false)) }
+            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null))) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
-            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).apply() }
+            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).apply() }
+
+    private fun points(s: String?) = runCatching { s!!.split(" ").map { it.split(",").let { (x, y) -> x.toFloat() to y.toFloat() } }.takeIf { it.size > 1 } }.getOrNull()
 
     var color: Int get() = sp.getInt("color", 0xFF1F2937.toInt()); set(v) = sp.edit().putInt("color", v).apply()
     var history: List<Int> get() = ints(sp.getString("history", null)); set(v) = sp.edit().putString("history", JSONArray(v).toString()).apply()
@@ -98,10 +117,18 @@ class Settings(ctx: Context) {
         get() = Gesture.entries.associateWith { g -> sp.getString("gesture-${g.name}", null)?.let { n -> Act.entries.firstOrNull { it.name == n } } ?: g.def }
         set(v) = sp.edit().apply { v.forEach { (g, a) -> putString("gesture-${g.name}", a.name) } }.apply()
 
-    /** Le sei voci del menu rapido. */
-    var quick: List<Act>
-        get() = sp.getString("quick", null)?.split("|")?.mapNotNull { n -> Act.entries.firstOrNull { it.name == n } }?.takeIf { it.size == 6 } ?: Act.quickDefaults
-        set(v) = sp.edit().putString("quick", v.joinToString("|") { it.name }).apply()
+    /** I menu rapidi, sei voci ciascuno. Fino alla 0.3 ce n'era uno solo, sotto "quick". */
+    var quicks: List<Quick>
+        get() = runCatching { JSONArray(sp.getString("quicks", null)!!).let { a -> List(a.length()) { val o = a.getJSONObject(it); Quick(o.getString("n"), acts(o.getString("a"))!!) } } }.getOrNull()?.ifEmpty { null } ?: listOf(Quick("Menu 1", acts(sp.getString("quick", null)) ?: Act.quickDefaults))
+        set(v) = sp.edit().putString("quicks", JSONArray().apply { v.forEach { q -> put(JSONObject().put("n", q.name).put("a", q.acts.joinToString("|") { it.name })) } }.toString()).apply()
+    private fun acts(s: String?) = s?.split("|")?.map { n -> Act.entries.firstOrNull { it.name == n } ?: Act.NONE }?.takeIf { it.size == 6 }
+    /** Quello in uso. */
+    var quickNow: Int get() = sp.getInt("quickNow", 0); set(v) = sp.edit().putInt("quickNow", v).apply()
+
+    /** Sfumature disegnate a mano per la mappa sfumatura. */
+    var gradients: List<Gradient>
+        get() = runCatching { JSONArray(sp.getString("gradients", "[]")).let { a -> List(a.length()) { val o = a.getJSONObject(it); val s = o.getJSONArray("s"); Gradient(o.getString("n"), List(s.length() / 2) { k -> s.getDouble(k * 2).toFloat() to s.getInt(k * 2 + 1) }) } } }.getOrDefault(emptyList())
+        set(v) = sp.edit().putString("gradients", JSONArray().apply { v.forEach { g -> put(JSONObject().put("n", g.name).put("s", JSONArray().apply { g.stops.forEach { put(it.first.toDouble()); put(it.second) } })) } }.toString()).apply()
 
     /** Pennello, dimensione e opacità di ogni strumento. */
     fun tool(name: String): Triple<String, Float, Float>? = sp.getString("tool-$name", null)?.split("|")?.let { Triple(it[0], it[1].toFloat(), it[2].toFloat()) }

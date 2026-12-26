@@ -632,7 +632,7 @@ class Engine(private val app: Context) {
     fun addFrames(list: List<Array<Tile?>>, name: String, set: ((Anim) -> Anim)?) = edit { d -> if (!room(d, list.size)) null else (if (set == null) d else d.copy(anim = set(d.anim ?: Anim()))).addingFrames(list, name) }
     fun duplicateFrame() = edit { d -> if (!room(d, d.frames[d.frameIndex].leaves().size)) null else d.duplicatingFrame() }
     fun addMaterial() = edit { d -> if (!room(d)) null else { val id = nextId(d); val n = d.layers.count { it.material }; d.insertAbove(Layer(id, if (n == 0) "Materiale" else "Materiale ${n + 1}", emptyTiles(d), material = true)) } }
-    fun addLayer() = edit { d -> if (!room(d)) null else { val id = nextId(d); d.insertAbove(Layer(id, "Livello ${if (d.rest.isEmpty()) id else id % 1000}", emptyTiles(d))) } }
+    fun addLayer() = edit { d -> if (!room(d)) null else { val id = nextId(d); d.insertAbove(Layer(id, "Livello ${if (d.rest.isEmpty()) id else id % 1000}", emptyTiles(d), assist = d.active.assist)) } }
     /** Le operazioni qui sotto valgono sia per i livelli sia per i gruppi. */
     fun duplicateLayer(id: Int) = edit { d -> val n = d.node(id); if (n == null || !room(d, n.leaves().size)) null else d.duplicated(id) }
     fun deleteLayer(id: Int) = deleteNodes(listOf(id))
@@ -849,7 +849,7 @@ class Engine(private val app: Context) {
             val d = doc ?: return@post; if (live != null || floatTex != null || filter != null && !fx) return@post
             val l = d.active; if (!d.shown(l)) { main.post { onError("Il livello attivo è nascosto") }; return@post }; if (locked(listOf(l))) return@post
             val clone = tool == Tool.CLONE; val wet = !clone && !fx && !d.editMask && (tool == Tool.SMUDGE || (tool == Tool.BRUSH && brush.on(P.WET)))
-            val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(), smooth, wet)
+            val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(l.assist), smooth, wet)
             val so = on3d; val stamp = clone && so != null; so?.look(cam!!, sw, sh)
             live = Live(spec, l.id, d.editMask && !clone && !fx, if (clone && !stamp) 4 else if (wet) 3 else if (tool == Tool.ERASER) 2 else 1, opacity, l.alphaLock && !fx).apply {
                 smudge = tool == Tool.SMUDGE; if (source != null) { cloneX = Math.round(source.x - first.x).toFloat(); cloneY = Math.round(source.y - first.y).toFloat(); if (stamp) from = V(cloneX, cloneY) }
@@ -1336,11 +1336,11 @@ class Engine(private val app: Context) {
         }
     }
 
-    /** Un movimento del pennello di fluidificazione; [kind] è il posto del modo in [Filter.LIQUIFY]. Per "Bordo" (6) [dx] e [dy] sono la direzione della linea, lunga 1. */
-    fun liquify(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float) = post {
+    /** Un movimento del pennello di fluidificazione; [kind] è il posto del modo in [Filter.LIQUIFY]. Per "Bordo" (6) [dx] e [dy] sono la direzione della linea, lunga 1. [wild]: quanto è irregolare la spinta. */
+    fun liquify(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float, wild: Float = 0f) = post {
         val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null); val dd = disp!!
         val dst = dd[1]; dst.bindFbo(); glDisable(GL_BLEND)
-        val p = prog(Shaders.LIQ_FS).tex("uDisp", 0, dd[0]).f("uC", x, y).f("uV", dx, dy).f("uDispSize", dst.w.toFloat(), dst.h.toFloat()).f("uR", size / 2f).f("uS", strength).f("uCanvasScale", 2f).i("uKind", kind)
+        val p = prog(Shaders.LIQ_FS).tex("uDisp", 0, dd[0]).f("uC", x, y).f("uV", dx, dy).f("uDispSize", dst.w.toFloat(), dst.h.toFloat()).f("uR", size / 2f).f("uS", strength).f("uCanvasScale", 2f).f("uWild", wild).i("uKind", kind)
         rect(p, IRect(0, 0, dst.w, dst.h), dst.w, dst.h)
         disp = arrayOf(dd[1], dd[0]); runFilter(f.kind, FloatArray(0), 0, null); invalidateAll()
     }
@@ -1399,6 +1399,12 @@ class Engine(private val app: Context) {
 
     /** Un disegno che non è aperto, in un'immagine di [side] pixel al massimo e senza i livelli privati. */
     fun glimpse(o: Doc, side: Int, cb: (Bitmap?) -> Unit) = post { cb(if (o.depth == 16 && !deepSupported) null else runCatching { aside(o.hiding()) { d -> val t = Tex(d.w, d.h, cf); try { composite(IRect(0, 0, d.w, d.h), t, true, d); scaled(t, side, d) } finally { t.release() } } }.onFailure { Log.e("ProDraw", "anteprima", it) }.getOrNull()) }
+
+    /** Un disegno che non è aperto, a grandezza naturale e pronto da esportare; con [frame] uno solo dei suoi fotogrammi. Nullo se la GPU non ce la fa. */
+    fun renderOf(o: Doc, frame: Int = -1, cb: (Bitmap?, Array<Tile?>?) -> Unit) = post { var deep: Array<Tile?>? = null; val b = if (o.depth == 16 && !deepSupported) null else runCatching { aside(o.hiding()) { d -> val t = Tex(d.w, d.h, cf); try { val all = IRect(0, 0, d.w, d.h); if (frame < 0) composite(all, t, true, d) else composite(all, t, true, d, false, frame)
+        if (d.depth == 16) deep = Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) }; bitmap(t) } finally { t.release() } } }.onFailure { Log.e("ProDraw", "disegno chiuso", it) }.getOrNull(); cb(b, deep) }
+    /** Colori e materiali di ogni parte di un modello che non è aperto. */
+    fun sheetsOf(o: Doc, cb: (Int, Bitmap?, Bitmap?) -> Unit) = post { o.sheets.forEachIndexed { k, x -> val r = runCatching { aside(x.hiding()) { q -> val t = Tex(q.w, q.h, cf); try { composite(IRect(0, 0, q.w, q.h), t, true, q); bitmap(t) to finishOf(q) } finally { t.release() } } }.onFailure { Log.e("ProDraw", "modello chiuso", it) }.getOrNull(); cb(k, r?.first, r?.second) } }
 
     /** Versione ridotta per la galleria. Con [all] ci sono anche i livelli privati. */
     fun thumbnail(side: Int, all: Boolean = false, cb: (Bitmap) -> Unit): Unit = thumbnail(side, all, true, cb)

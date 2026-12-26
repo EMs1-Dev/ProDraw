@@ -2,7 +2,7 @@
 
 App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
 
-La versione 0.3 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+La versione 0.4 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
 
 ## Installare
 Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
@@ -10,22 +10,23 @@ Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases
 Gli aggiornamenti si installano sopra la versione precedente senza perdere i disegni.
 
 ## Cosa fa
-- Pennelli modificabili, pressione e inclinazione della penna, esclusione del palmo, forme automatiche
+- Pennelli modificabili, pressione (con una curva da modellare) e inclinazione della penna, esclusione del palmo, forme automatiche
 - Livelli con gruppi, maschere, ritaglio e fusioni; selezioni, trasformazioni, testo, regolazioni
 - sRGB, Display P3 e CMYK, 8 o 16 bit per canale
 - Animazione (anche da un video), pagine per fumetti e quaderni, time-lapse, guide e simmetria
 - Pittura su modelli 3D parte per parte (colore, metallo, ruvidità), con luci, ambienti, animazioni e realtà aumentata
 - Trascinamento di file da e verso altre app, “Apri con” e “Condividi”, foto dalla fotocamera
+- Esportazione di più disegni insieme dalla galleria, anche in un solo PDF
 - Firma e autore, tela su uno schermo esterno, widget con l'ultimo disegno
 
 | | Importa | Esporta |
 |---|---|---|
 | Immagini | PNG, JPEG, WebP e gli altri formati di Android, PSD, OpenRaster | PNG, JPEG, TIFF, PDF, PSD, OpenRaster, un PNG per livello |
 | Pagine | PDF | PDF di più pagine, archivio di PNG |
-| Movimento | MP4 e gli altri video di Android | MP4, WebM trasparente, GIF, PNG animato, sequenza di PNG |
-| Modelli 3D | OBJ, STL, glTF, GLB, USDZ, USD | GLB, USDZ, OBJ |
+| Movimento | MP4 e gli altri video di Android | MP4 (H.264 o HEVC), WebM trasparente, GIF, PNG animato, sequenza di PNG |
+| Modelli 3D | OBJ, STL, glTF, GLB, USDZ, USD | GLB, USDZ, OBJ, texture in PNG |
 | Pennelli | `.brush`, `.brushset`, `.abr`, `.probrush`, immagini | `.probrush` |
-| Tavolozze | `.swatches`, `.ase`, `.aco`, `.gpl`, immagini | `.ase` |
+| Tavolozze | `.swatches`, `.ase`, `.aco`, `.gpl`, immagini, fotocamera | `.ase` |
 
 ## Ricompilare
 Servono un JDK 17 o successivo e l'SDK di Android.

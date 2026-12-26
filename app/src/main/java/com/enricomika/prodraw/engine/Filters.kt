@@ -19,7 +19,7 @@ enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<Stri
     HALFTONE("Mezzetinte", listOf(Knob("Punto", 3f, 60f, 12f), Knob("Angolo", 0f, 1.5708f, .4f)), listOf("Colore", "Bianco e nero")),
     CHROMA("Aberrazione cromatica", listOf(Knob("Spostamento", 0f, 80f, 10f), Knob("Angolo", 0f, 6.2832f, 0f)), listOf("Prospettica", "Direzionale")),
     GLITCH("Disturbo digitale", listOf(Knob("Spostamento", 0f, 300f, 60f), Knob("Altezza bande", 4f, 200f, 28f), Knob("Variante", 0f, 1f, .2f), Knob("Righe", 0f, 1f, .3f))),
-    LIQUIFY("Fluidifica", listOf(Knob("Dimensione", 20f, 800f, 250f), Knob("Forza", .05f, 1f, .6f)), listOf("Spingi", "Ruota destra", "Ruota sinistra", "Pizzica", "Espandi", "Cristalli", "Bordo", "Ricostruisci")),
+    LIQUIFY("Fluidifica", listOf(Knob("Dimensione", 20f, 800f, 250f), Knob("Forza", .05f, 1f, .6f), Knob("Distorsione", 0f, 1f, 0f), Knob("Inerzia", 0f, 1f, 0f)), listOf("Spingi", "Ruota destra", "Ruota sinistra", "Pizzica", "Espandi", "Cristalli", "Bordo", "Ricostruisci")),
     CLONE("Clona", emptyList());
 
     fun defaults() = FloatArray(knobs.size) { knobs[it].def }
@@ -48,13 +48,14 @@ object Curve {
         return o
     }
 
-    fun gradient(colors: List<Int>): ByteArray {
-        val o = ByteArray(1024)
-        for (i in 0 until 256) {
-            val t = i / 255f * (colors.size - 1); val k = t.toInt().coerceAtMost(colors.size - 2); val f = t - k
-            for ((j, s) in intArrayOf(16, 8, 0).withIndex()) { val a = colors[k] shr s and 255; val b = colors[k + 1] shr s and 255; o[i * 4 + j] = (a + (b - a) * f + .5f).toInt().toByte() }
-            o[i * 4 + 3] = -1
-        }
-        return o
+    /** Il colore di una sfumatura nel punto [t]; prima del primo colore e dopo l'ultimo non cambia più. */
+    fun colorAt(stops: List<Pair<Float, Int>>, t: Float): Int {
+        val p = stops.sortedBy { it.first }; if (t <= p[0].first) return p[0].second; if (t >= p.last().first) return p.last().second
+        val k = p.indexOfLast { it.first <= t }; val (x, a) = p[k]; val (y, b) = p[k + 1]; val f = (t - x) / max(1e-5f, y - x)
+        return intArrayOf(16, 8, 0).fold(255 shl 24) { o, s -> val u = a shr s and 255; val v = b shr s and 255; o or ((u + (v - u) * f + .5f).toInt() shl s) }
     }
+
+    fun gradient(stops: List<Pair<Float, Int>>): ByteArray { val o = ByteArray(1024)
+        for (i in 0 until 256) { val c = colorAt(stops, i / 255f); o[i * 4] = (c shr 16).toByte(); o[i * 4 + 1] = (c shr 8).toByte(); o[i * 4 + 2] = c.toByte(); o[i * 4 + 3] = -1 }
+        return o }
 }

@@ -78,7 +78,7 @@ class ArtworkStore(ctx: Context) {
         fun body(doc: Doc): JSONObject {
             val layers = JSONArray()
             for (l in doc.layers) layers.put(JSONObject().put("id", l.id).put("name", l.name).put("visible", l.visible).put("opacity", l.opacity.toDouble()).put("blend", l.blend.name)
-                .put("alphaLock", l.alphaLock).put("clip", l.clip).put("reference", l.reference).put("maskOn", l.maskOn).put("group", l.group).put("locked", l.locked).put("private", l.secret).put("material", l.material).put("file", file(l.tiles)).apply { l.mask?.let { put("mask", file(it)) }; l.text?.let { put("text", json(it)) } })
+                .put("alphaLock", l.alphaLock).put("clip", l.clip).put("reference", l.reference).put("maskOn", l.maskOn).put("group", l.group).put("locked", l.locked).put("private", l.secret).put("material", l.material).put("assist", l.assist).put("file", file(l.tiles)).apply { l.mask?.let { put("mask", file(it)) }; l.text?.let { put("text", json(it)) } })
             val saved = JSONArray(); for (s in doc.saved) saved.put(JSONObject().put("id", s.id).put("name", s.name).put("file", file(s.tiles)))
             val groups = JSONArray(); for (g in doc.groups) groups.put(JSONObject().put("id", g.id).put("name", g.name).put("parent", g.parent).put("visible", g.visible).put("opacity", g.opacity.toDouble()).put("open", g.open).apply { g.blend?.let { put("blend", it.name) } })
             return JSONObject().put("w", doc.w).put("h", doc.h).put("dpi", doc.dpi).put("bg", doc.background).put("bgVisible", doc.backgroundVisible).put("active", doc.activeId).put("layers", layers).put("groups", groups).put("space", doc.space.code()).put("depth", doc.depth).put("saved", saved)
@@ -116,7 +116,7 @@ class ArtworkStore(ctx: Context) {
         val layers = (0 until a.length()).map { i -> val l = a.getJSONObject(i)
             Layer(l.getInt("id"), l.getString("name"), tiles(l.getString("file"), shell.bpp), l.getBoolean("visible"), l.getDouble("opacity").toFloat(),
                 runCatching { Blend.valueOf(l.getString("blend")) }.getOrDefault(Blend.NORMAL), l.getBoolean("alphaLock"), l.getBoolean("clip"), l.getBoolean("reference"),
-                if (l.has("mask")) tiles(l.getString("mask"), 1) else null, l.getBoolean("maskOn"), l.optInt("group"), l.optBoolean("locked"), l.optBoolean("private"), l.optJSONObject("text")?.let { t -> runCatching { text(t) }.getOrNull() }, l.optBoolean("material")) }
+                if (l.has("mask")) tiles(l.getString("mask"), 1) else null, l.getBoolean("maskOn"), l.optInt("group"), l.optBoolean("locked"), l.optBoolean("private"), l.optJSONObject("text")?.let { t -> runCatching { text(t) }.getOrNull() }, l.optBoolean("material"), l.optBoolean("assist", true)) }
         val sa = j.optJSONArray("saved") ?: JSONArray(); val saved = (0 until sa.length()).map { i -> val s = sa.getJSONObject(i); val f = s.getString("file"); SavedSel(s.getInt("id"), s.getString("name"), read(File(d, f), shell, 1, true).also { names[it] = f }) }
         val ga = j.optJSONArray("groups") ?: JSONArray()
         val groups = (0 until ga.length()).map { i -> val g = ga.getJSONObject(i); Group(g.getInt("id"), g.getString("name"), g.optInt("parent"), g.optBoolean("visible", true), g.optDouble("opacity", 1.0).toFloat(), runCatching { Blend.valueOf(g.getString("blend")) }.getOrNull(), g.optBoolean("open", true)) }

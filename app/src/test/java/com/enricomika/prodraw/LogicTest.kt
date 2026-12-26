@@ -7,6 +7,7 @@ import com.enricomika.prodraw.engine.*
 import com.enricomika.prodraw.input.TMode
 import com.enricomika.prodraw.io.Import
 import com.enricomika.prodraw.io.Palette
+import com.enricomika.prodraw.io.Prefs
 import com.enricomika.prodraw.input.TransformBox
 import com.enricomika.prodraw.input.View2D
 import kotlin.math.PI
@@ -119,6 +120,23 @@ class LogicTest {
         val m = b.dragCorner(2, V(80f, 40f), TMode.DISTORT).mesh(); for (i in 0 until 6) { val w = m[i * 5 + 2]; assertTrue(w > 0) }; assertEquals(80f, m[10] / m[12], .01f)
         assertEquals(24 * 24 * 30, b.startWarp().mesh().size); assertEquals(b.flip(true).flip(true), b)
     }
+    @Test fun meshOfAnyDensity() {
+        val b = TransformBox.of(IRect(0, 0, 100, 50), 100, 100).rotate(.3f); fun at(m: FloatArray, i: Int) = V(m[i * 5], m[i * 5 + 1])
+        for (n in listOf(4, 6, 8)) { val w = b.startWarp(n); assertEquals(n, w.side); assertEquals(n * n, w.warp!!.size); val m = w.mesh(); val a = b.affine()!!; for (i in 0 until m.size / 5) { val x = m[i * 5 + 3] * 100; val y = m[i * 5 + 4] * 100; assertTrue("non toccata non deforma", (at(m, i) - V(a[0] * x + a[2] * y + a[4], a[1] * x + a[3] * y + a[5])).len < .05f) } }
+        // La superficie passa per i punti; con la griglia fitta l'effetto resta vicino.
+        val f = b.startWarp(8); val k = 3 * 8 + 3; val to = f.warp!![k] + V(0f, 9f); val d = f.dragWarp(k, to).mesh(); val c = f.mesh(); assertTrue((0 until d.size / 5).any { (at(d, it) - to).len < .01f })
+        val moved = (0 until d.size / 5).filter { (at(d, it) - at(c, it)).len > .01f }; assertTrue(moved.all { abs(d[it * 5 + 3] * 7 - 3) <= 2.01f && abs(d[it * 5 + 4] * 2 * 7 - 3) <= 2.01f })
+        // Passando a una griglia più fitta la forma resta quella; anche gli angoli.
+        val g = b.startWarp(4).dragWarp(0, V(-20f, -10f)).dragWarp(6, V(70f, 30f)); val h = g.startWarp(8); assertTrue((g.quad[0] - h.quad[0]).len < .01f); val p = g.mesh(); val q = h.mesh(); fun find(m: FloatArray, u: Float, v: Float) = at(m, (0 until m.size / 5).minBy { abs(m[it * 5 + 3] - u) + abs(m[it * 5 + 4] - v) })
+        for (u in listOf(0f, .5f, 1f)) for (v in listOf(0f, .25f, .5f)) assertTrue("$u $v", (find(p, u, v) - find(q, u, v)).len < 2.5f)
+        assertEquals(h, h.flip(true).flip(true)); assertEquals(h, h.flip(false).flip(false)); assertTrue(h.dragWarp(63, V(200f, 200f)).quad[2] == V(200f, 200f)) }
+
+    @Test fun pressureCurve() { val p = Prefs(); for (v in listOf(0f, .2f, .7f, 1f)) assertEquals(v, p.press(v), .001f); assertEquals(.25f, p.copy(pressure = 2f).press(.5f), .001f); assertEquals(3, p.handles.size); assertEquals(5, p.copy(pressure = 2f).handles.size); assertEquals(.0625f, p.copy(pressure = 2f).handles[1].second, .001f)
+        val c = p.copy(pressure = 2f, curve = listOf(.1f to .2f, .5f to .9f, .8f to 1f)); assertEquals(.2f, c.press(0f), .001f); assertEquals(.9f, c.press(.5f), .01f); assertEquals(1f, c.press(.9f), .001f); assertEquals(1f, c.press(3f), .001f); assertEquals(c.curve, c.handles); for (i in 0..99) assertTrue(c.press(i / 100f) <= c.press((i + 1) / 100f) + 1e-5f) }
+
+    @Test fun gradientStops() { val r = 0xFFFF0000.toInt(); val b = 0xFF0000FF.toInt(); val s = listOf(.75f to b, .25f to r); assertEquals(r, Curve.colorAt(s, 0f)); assertEquals(r, Curve.colorAt(s, .25f)); assertEquals(b, Curve.colorAt(s, .9f)); assertEquals(0xFF800080.toInt(), Curve.colorAt(s, .5f)); val l = Curve.gradient(s); assertEquals(-1, l[0].toInt()); assertEquals(0, l[2].toInt()); assertEquals(-1, l[255 * 4 + 2].toInt()); assertEquals(-1, l[255 * 4 + 3].toInt())
+        assertEquals(0xFF010101.toInt(), Curve.colorAt(listOf(.5f to 0xFF000000.toInt(), .5f to 0xFF010101.toInt()), .6f)); val g = com.enricomika.prodraw.io.Gradient.even("g", 0xFF000000, 0xFF808080, 0xFFFFFFFF); assertEquals(listOf(0f, .5f, 1f), g.stops.map { it.first }); assertTrue(Guide(GuideType.SYMMETRY).syms().isNotEmpty() && Guide(GuideType.SYMMETRY).syms(false).isEmpty()) }
+
     @Test fun curvesAndColors() {
         val c = Curve.eval(listOf(0f to 0f, 1f to 1f)); assertTrue(c.indices.all { abs(c[it] - it / 255f) < .005f }); for (x in intArrayOf(0xFF000000.toInt(), -1, 0xFFD7263D.toInt(), 0xFF1B6CA8.toInt())) { val h = rgbToHsv(x); assertEquals(x, hsvToRgb(h[0], h[1], h[2])) }
         val q = Random(3); repeat(200_000) { val x = q.nextInt() or (255 shl 24); val h = rgbToHsv(x); assertEquals(x, hsvToRgb(h[0], h[1], h[2])) }

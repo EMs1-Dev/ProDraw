@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.io.Artwork
+import com.enricomika.prodraw.io.Format
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,7 +63,7 @@ import kotlinx.coroutines.withContext
 private sealed class Item(val key: String, val time: Long) { class One(val a: Artwork) : Item(a.id, a.modified); class Many(val id: String, val name: String, val list: List<Artwork>) : Item("s$id", list.maxOf { it.modified }) }
 
 @Composable
-fun GalleryScreen(ed: Editor) {
+fun GalleryScreen(ed: Editor, export: (List<Artwork>, Format, Boolean, Boolean) -> Unit) { var out by remember { mutableStateOf<List<Artwork>?>(null) }
     var create by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }; var picked by remember { mutableStateOf<Set<String>>(emptySet()) }; var move by remember { mutableStateOf<Set<String>?>(null) }; var del by remember { mutableStateOf(false) }; var look by remember { mutableStateOf<Pair<List<Artwork>, Int>?>(null) }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(ed::importFile) }
     val spots = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }; val stack = ed.stackOpen; Hints.on = ed.prefs.hints; fun done() { picking = false; picked = emptySet() }
@@ -86,16 +87,18 @@ fun GalleryScreen(ed: Editor) {
             PillRow { if (ed.artworks.isNotEmpty()) PillButton(Icons.Pick, "Scegli più disegni", picking) { if (picking) done() else picking = true }; PillButton(Icons.Gear, "Impostazioni") { ed.setup = Setup.PREFS }; PillButton(Icons.Image, "Importa un file") { import.launch(arrayOf("*/*")) }; PillButton(Icons.Plus, "Nuova tela", true) { create = true } } }
         if (picking) { val some = picked.isNotEmpty(); val multi = picked.size > 1
             Column(Modifier.align(Alignment.BottomCenter).padding(14.dp).pillSurface(RoundedCornerShape(28.dp)).padding(10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                Text(if (some) (if (multi) "${picked.size} disegni scelti" else "1 disegno scelto") else "Tocca i disegni da scegliere", fontSize = 13.sp, color = skin.dim)
+                val shown = items.flatMap { if (it is Item.One) listOf(it.a) else (it as Item.Many).list }; Text(if (some) (if (multi) "${picked.size} disegni scelti" else "1 disegno scelto") else "Tocca i disegni da scegliere", fontSize = 13.sp, color = skin.dim)
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-                    Chip("Anteprima", icon = Icons.Eye, enabled = some) { look = items.flatMap { if (it is Item.One) listOf(it.a) else (it as Item.Many).list }.filter { it.id in picked } to 0 }
+                    Chip("Anteprima", icon = Icons.Eye, enabled = some) { look = shown.filter { it.id in picked } to 0 }
+                    Chip("Esporta…", icon = Icons.Share, enabled = some) { out = shown.filter { it.id in picked } }
                     if (stack == null) Chip("Impila", icon = Icons.Stack, enabled = multi) { ed.stack(picked); done() } else Chip("Togli dalla pila", icon = Icons.Back, enabled = some) { ed.unstack(picked); done() }
-                    Chip("Sposta in…", icon = Icons.Folder, enabled = some) { move = picked }; Chip("Duplica", icon = Icons.Copy, enabled = some) { ed.duplicateAll(picked); done() }; Chip("Elimina", icon = Icons.Trash, danger = true, enabled = some) { del = true } } } }
+                    Chip("Sposta in…", icon = Icons.Folder, enabled = some) { move = picked }; Chip("Duplica", icon = Icons.Copy, enabled = some) { ed.duplicateAll(picked); done() }; Chip(if (picked.size < shown.size) "Tutti" else "Nessuno", icon = Icons.Check) { picked = if (picked.size < shown.size) shown.map { it.id }.toSet() else emptySet() }; Chip("Elimina", icon = Icons.Trash, danger = true, enabled = some) { del = true } } } }
         if (ed.carried != null && !picking) Box(Modifier.align(Alignment.BottomCenter).padding(14.dp)) { CarriedPill(ed, true) { p -> spots.entries.firstOrNull { it.value.contains(p) }?.let { if (it.key.startsWith("s")) ed.stackOpen = it.key.drop(1) else ed.open(it.key, true) } } }
         androidx.compose.runtime.LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
         Toast(ed.message, if (picking || ed.carried != null) 110.dp else 24.dp)
     }
-    SetupScreen(ed); if (ed.news && !ed.welcome) NewsBanner(ed); if (ed.welcome) WelcomeScreen(ed)
+    Popup(out, close = { out = null }) { l, m -> ExportMany(l, m, { out = null }) { f, joined, share -> out = null; done(); export(l, f, joined, share) } }
+    SetupScreen(ed); NewsBanner(ed); if (ed.welcome) WelcomeScreen(ed)
     look?.let { (l, i) -> PreviewScreen(ed, l, i) { look = null } }
     HintLayer()
     if (create) NewCanvas(ed) { create = false }
@@ -103,6 +106,16 @@ fun GalleryScreen(ed: Editor) {
         MenuRow(Icons.Plus, "Nuova pila") { go(null) }; if (stack != null) MenuRow(Icons.Back, "Fuori dalle pile") { go("") }
         for ((k, n) in ed.stacks) if (k != stack && ed.artworks.any { it.stack == k }) MenuRow(Icons.Stack, n, count(ed.artworks.count { it.stack == k })) { go(k) } } }) }
     if (del) DeleteDialog(if (picked.size == 1) "Eliminare il disegno scelto?" else "Eliminare ${picked.size} disegni?", picked.size, { del = false }) { ed.deleteAll(picked); done() }
+}
+
+/** Cosa fare dei disegni scelti: un formato per tutti, da condividere o da salvare. */
+@Composable
+private fun ExportMany(l: List<Artwork>, m: Modifier, close: () -> Unit, go: (Format, Boolean, Boolean) -> Unit) = PanelCard(m.widthIn(max = 480.dp), if (l.size == 1) "Esporta “${l[0].name}”" else "Esporta ${l.size} disegni", trailing = { PillButton(Icons.Close, "Chiudi", size = 38.dp, onClick = close) }) {
+    @Composable fun line(name: String, note: String, f: Format, joined: Boolean) = Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { MenuRow(Icons.Share, name, note) { go(f, joined, true) } }; PillButton(Icons.Save, "Salva $name sul dispositivo", size = 42.dp) { go(f, joined, false) } }
+    Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) {
+        if (l.size > 1) line("Un solo PDF", "Una pagina per disegno, in sRGB", Format.PDF, true)
+        for (f in listOf(Format.PNG, Format.JPEG, Format.PSD, Format.ORA, Format.TIFF, Format.PDF)) line(f.label, f.note.takeIf { f != Format.PDF } ?: "Un PDF per disegno, con tutte le sue pagine", f, false)
+        Text("Tocca un formato per condividere, la freccia per salvare. I modelli 3D escono in GLB; nel PDF unico entra la loro anteprima.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim) }
 }
 
 private fun count(n: Int) = if (n == 1) "1 disegno" else "$n disegni"

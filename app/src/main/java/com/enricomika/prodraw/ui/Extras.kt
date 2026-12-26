@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -142,7 +143,7 @@ fun SavedPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.colle
 // ==== Azioni, gesti e tasti ====
 
 val Act.icon: ImageVector get() = when (this) {
-    Act.NONE -> Icons.Close; Act.QUICK -> Icons.Quick; Act.UNDO -> Icons.Undo; Act.REDO -> Icons.Redo; Act.PICK -> Icons.Dropper; Act.SWAP_COLOR -> Icons.Drop; Act.ERASER -> Icons.Eraser; Act.LAST_BRUSH, Act.BRUSHES -> Icons.Brush
+    Act.NONE -> Icons.Close; Act.QUICK, Act.NEXT_QUICK -> Icons.Quick; Act.UNDO -> Icons.Undo; Act.REDO -> Icons.Redo; Act.PICK -> Icons.Dropper; Act.SWAP_COLOR -> Icons.Drop; Act.ERASER -> Icons.Eraser; Act.LAST_BRUSH, Act.BRUSHES -> Icons.Brush
     Act.COLORS -> Icons.Drop; Act.LAYERS -> Icons.Layers; Act.NEW_LAYER -> Icons.Plus; Act.DUPLICATE, Act.COPY -> Icons.Copy; Act.MERGE_DOWN -> Icons.Merge; Act.ALPHA_LOCK -> Icons.Lock; Act.CLEAR -> Icons.Clear; Act.CLIPBOARD, Act.PASTE -> Icons.Paste; Act.CUT -> Icons.Cut
     Act.SELECT -> Icons.Select; Act.DESELECT -> Icons.Close; Act.TRANSFORM -> Icons.Transform; Act.FIT, Act.FULLSCREEN -> Icons.Fit; Act.MIRROR -> Icons.FlipH; Act.REFERENCE -> Icons.Image; Act.SAVE -> Icons.Save; Act.RECOLOR -> Icons.Bucket; Act.PHOTO -> Icons.Camera }
 
@@ -173,15 +174,30 @@ fun QuickMenu(ed: Editor) { val at = ed.quickAt ?: return; var change by remembe
     Layout({
         ed.quick.forEachIndexed { i, a -> Row(Modifier.pillSurface().combinedClickable(onLongClick = { change = i }) { ed.quickAt = null; ed.run(a, at) }.semantics { contentDescription = "Menu rapido: ${a.label}" }.padding(horizontal = 15.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(a.icon, null, Modifier.size(20.dp)); Text(a.label, Modifier.widthIn(max = 112.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         PillRow { PillButton(Icons.Close, "Chiudi il menu rapido", size = 38.dp) { ed.quickAt = null } }
+        QuickSwitch(ed)
     }, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } }) { m, c ->
         val edge = 10.dp.roundToPx(); val gap = 28.dp.roundToPx(); val p = m.map { it.measure(Constraints(maxWidth = max(1, c.maxWidth / 2 - gap - edge))) }; val up = 104.dp.roundToPx(); val mid = 40.dp.roundToPx()
         val left = maxOf(p[4].width, p[5].width) + gap; val right = maxOf(p[1].width, p[2].width) + gap; val tall = up + p[0].height
         val x = at.x.roundToInt().coerceIn(left + edge, max(left + edge, c.maxWidth - right - edge)); val y = at.y.roundToInt().coerceIn(tall + edge, max(tall + edge, c.maxHeight - tall - edge))
         layout(c.maxWidth, c.maxHeight) {
             fun put(i: Int, px: Int, cy: Int) = p[i].place(px, cy - p[i].height / 2)
-            put(0, x - p[0].width / 2, y - up); put(1, x + gap, y - mid); put(2, x + gap, y + mid); put(3, x - p[3].width / 2, y + up); put(4, x - gap - p[4].width, y + mid); put(5, x - gap - p[5].width, y - mid); put(6, x - p[6].width / 2, y) }
+            put(0, x - p[0].width / 2, y - up); put(1, x + gap, y - mid); put(2, x + gap, y + mid); put(3, x - p[3].width / 2, y + up); put(4, x - gap - p[4].width, y + mid); put(5, x - gap - p[5].width, y - mid); put(6, x - p[6].width / 2, y)
+            // Il nome del menu sta sotto l'ultima voce, o sopra la prima se lì non c'è posto.
+            val far = up + p[3].height / 2 + 10.dp.roundToPx() + p[7].height / 2; put(7, (x - p[7].width / 2).coerceIn(edge, max(edge, c.maxWidth - edge - p[7].width)), if (y + far + p[7].height / 2 + edge <= c.maxHeight) y + far else y - far) }
     }
     change?.let { i -> ActDialog("Voce del menu rapido", ed.quick[i], { change = null }) { ed.assignQuick(i, it) } }
+}
+
+/** Passa da un menu rapido all'altro, ne aggiunge e ne toglie. */
+@Composable
+private fun QuickSwitch(ed: Editor) { var list by remember { mutableStateOf(false) }; var name by remember { mutableStateOf(false) }; val many = ed.quicks.size > 1
+    PillRow { if (many) PillButton(Icons.Back, "Menu precedente", size = 34.dp) { ed.chooseQuick(ed.quickNow - 1) }
+        Box { Text(ed.quicks[ed.quickNow].name, Modifier.clip(CircleShape).clickable(onClickLabel = "Scegli il menu rapido") { list = true }.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 130.dp), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            DropdownMenu(list, { list = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 210.dp)) {
+                if (many) ed.quicks.forEachIndexed { i, q -> MenuRow(if (i == ed.quickNow) Icons.Check else Icons.Quick, q.name) { list = false; ed.chooseQuick(i) } }
+                MenuRow(Icons.Plus, "Nuovo menu rapido") { list = false; ed.addQuick() }; MenuRow(Icons.Pencil, "Rinomina questo") { list = false; name = true }; if (many) MenuRow(Icons.Trash, "Elimina questo", danger = true) { list = false; ed.dropQuick() } } } }
+        if (many) PillButton(Icons.Next, "Menu successivo", size = 34.dp) { ed.chooseQuick(ed.quickNow + 1) } }
+    if (name) NameDialog("Nome del menu rapido", ed.quicks[ed.quickNow].name, { name = false }) { ed.renameQuick(it) }
 }
 
 // ==== Finestra di riferimento ====

@@ -2,6 +2,26 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.4 - 2026-12-26
+
+### Novità
+- **Curva di pressione** della penna da modellare per punti, con un foglietto per provarla; il cursore di sensibilità resta per le regolazioni veloci.
+- **Più disegni insieme**: dalla selezione della galleria si condividono o si salvano in PNG, JPEG, PSD, OpenRaster, TIFF e PDF, oppure in un solo PDF. I modelli 3D escono in GLB.
+- **Mappa sfumatura personale**: fino a dieci colori da spostare sulla striscia, con sfumature da salvare.
+- **Più menu rapidi**, fino a dodici, con un nome; si cambia dal menu stesso o con l'azione “Menu rapido successivo”.
+- **Tratto assistito per livello**: guide e simmetria si accendono e si spengono su ogni livello.
+- **Tavolozza dalla fotocamera**: uno scatto diventa una tavolozza.
+- **Fluidifica**: Distorsione rende la spinta irregolare, Inerzia la fa continuare dopo aver alzato la penna.
+- **Altera** con griglia 3 × 3, 5 × 5 o 7 × 7.
+- **Texture separate** dei modelli 3D: per ogni parte colore, metallo, ruvidità e, se ci sono, rilievo e ombre.
+- **HEVC** per video e time-lapse, dove il dispositivo lo permette.
+
+### Problemi risolti
+- Le impostazioni della schermata iniziale e il riquadro delle novità comparivano di colpo: ora hanno la stessa animazione dei pannelli.
+- In Altera i punti della griglia stanno sul disegno, e spostarne uno muove solo le caselle vicine.
+- Nelle curve le maniglie agli angoli si vedevano a metà.
+- Il tasto Indietro durante un'esportazione lunga chiudeva l'app: ora la interrompe.
+
 ## 0.3 - 2026-12-26
 
 ### Novità

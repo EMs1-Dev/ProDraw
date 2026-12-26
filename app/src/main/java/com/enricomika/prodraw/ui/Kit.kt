@@ -1,6 +1,12 @@
 package com.enricomika.prodraw.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,12 +23,16 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -144,6 +154,7 @@ object Icons {
     val Stamp = i("M9,14c0,-3 -1.500,-4 -1.500,-6.500a4.500,4.500 0 0 1 9,0C16.500,10 15,11 15,14z", "M5.500,14h13v3.500h-13z", "M6.500,20.500h11")
     val Zoom = i("M12,9.500a2.500,2.500 0 1 0 0.010,0z", "M4,4l3.500,3.500", "M20,4l-3.500,3.500", "M4,20l3.500,-3.500", "M20,20l-3.500,-3.500")
     val Drop = i("M12,4c3.500,4 5.500,6.800 5.500,9.500a5.500,5.500 0 0 1 -11,0C6.500,10.800 8.500,8 12,4z")
+    val Curve = i("M4,20C12,20 12,4 20,4", "M4,4v16h16")
     val Quick = i("M12,9.500a2.500,2.500 0 1 0 0.010,0z", "M12,3v2.500", "M12,18.500V21", "M4.300,7.500l2.100,1.250", "M17.600,15.250l2.100,1.250", "M4.300,16.500l2.100,-1.250", "M17.600,8.750l2.100,-1.250")
     val Search = i("M10.500,5a5.500,5.500 0 1 0 0.010,0z", "M14.600,14.600L20,20")
     val Corner = i("M19,9L9,19", "M19,14l-5,5")
@@ -160,6 +171,16 @@ object Icons {
 /** Lo sfondo di un riquadro: toccarlo chiude. Il riquadro tiene per sé i suoi tocchi. */
 @Composable
 fun Modifier.tapOut(close: () -> Unit): Modifier { val f by rememberUpdatedState(close); return pointerInput(Unit) { detectTapGestures { f() } } }
+
+/**
+ * Un riquadro sopra uno sfondo scurito, che si apre e si chiude come i pannelli della tela. Si vede finché [item] non è nullo; mentre svanisce mostra ancora l'ultimo.
+ * Il contenuto applica al riquadro il [Modifier] che riceve: è lui a crescere, non lo sfondo.
+ */
+@Composable
+fun <T : Any> Popup(item: T?, align: Alignment = Alignment.Center, close: () -> Unit, content: @Composable (T, Modifier) -> Unit) { val last = remember { arrayOfNulls<Any>(1) }; if (item != null) last[0] = item; BackHandler(item != null, close)
+    AnimatedVisibility(item != null, enter = fadeIn(), exit = fadeOut()) {
+        @Suppress("UNCHECKED_CAST") Box(Modifier.fillMaxSize().background(Color(0x66000000)).tapOut(close).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), align) { content(last[0] as T, Modifier.animateEnterExit(scaleIn(initialScale = .95f), scaleOut(targetScale = .97f))) } }
+}
 
 fun Modifier.eatTouches() = pointerInput(Unit) { detectTapGestures { } }
 

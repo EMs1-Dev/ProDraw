@@ -151,8 +151,9 @@ class Yuv(private val w: Int, private val h: Int, private val old: Boolean = fal
 /** Quanto pesa un video: moltiplica i dati al secondo. */
 enum class FilmQuality(val label: String, val k: Float) { LIGHT("Leggera", .4f), GOOD("Buona", 1f), BEST("Massima", 2.5f) }
 
-/** Video H.264 con il codificatore del dispositivo. I pixel arrivano come YUV: niente superfici, quindi funziona da qualsiasi thread. */
-class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = FilmQuality.GOOD) : MotionWriter {
+/** Video H.264 o, con [light], HEVC: metà dei dati a parità di resa, ma non si apre ovunque. Usa il codificatore del dispositivo; se non sa fare HEVC di questa misura si torna a H.264, e [light] diventa falso. I pixel arrivano come YUV: niente superfici, quindi funziona da qualsiasi thread. */
+class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = FilmQuality.GOOD, light: Boolean = false) : MotionWriter {
+    var light = light; private set
     private val mux = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); private var codec: MediaCodec? = null
     private var w = 0; private var h = 0; private var track = -1; private var n = 0L; private var done = false
     private val info = MediaCodec.BufferInfo(); private lateinit var yuv: Yuv
@@ -164,15 +165,15 @@ class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = F
 
     private fun start(bw: Int, bh: Int): MediaCodec {
         // Misure pari, e più piccole se il codificatore non arriva a tanto.
-        for (k in floatArrayOf(1f, .75f, .5f, .35f, .25f)) { w = max(16, (bw * k).toInt() / 16 * 16).let { x -> if (k == 1f) max(16, bw / 2 * 2) else x }; h = max(16, Math.round(w.toFloat() * bh / bw) / 2 * 2)
+        for (hevc in if (light) listOf(true, false) else listOf(false)) for (k in if (hevc) floatArrayOf(1f) else floatArrayOf(1f, .75f, .5f, .35f, .25f)) { w = max(16, (bw * k).toInt() / 16 * 16).let { x -> if (k == 1f) max(16, bw / 2 * 2) else x }; h = max(16, Math.round(w.toFloat() * bh / bw) / 2 * 2)
             // Se la qualità massima è troppo per il codificatore, meglio scendere di qualità che di misura.
             for (exact in listOf(true, false)) for (q in setOf(quality.k, min(1f, quality.k))) { if (!exact) { w = w / 16 * 16; h = h / 16 * 16 }
-                val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible); setInteger(MediaFormat.KEY_BIT_RATE, (min(24_000_000L, max(2_000_000L, w.toLong() * h * fps / 7)) * q).toInt())
+                val f = MediaFormat.createVideoFormat(if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible); setInteger(MediaFormat.KEY_BIT_RATE, (min(24_000_000L, max(2_000_000L, w.toLong() * h * fps / 7)) * q * (if (hevc) .5f else 1f)).toInt())
                     setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1); setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709); setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED); setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO) }
                 // Il ritmo non può far parte della ricerca del codificatore: si imposta dopo.
                 val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(f) ?: continue; f.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 val c = MediaCodec.createByCodecName(name); if (runCatching { c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); c.start() }.isFailure) { c.release(); continue }
-                yuv = Yuv(w, h); codec = c; return c } }
+                yuv = Yuv(w, h); codec = c; light = hevc; return c } }
         error("Questo dispositivo non sa creare video") }
 
     private fun drain(c: MediaCodec, wait: Long = 0): Boolean { while (true) { val i = c.dequeueOutputBuffer(info, wait)
@@ -182,4 +183,6 @@ class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = F
     override fun finish() { val c = codec ?: error("Nessun fotogramma"); var i: Int; do { drain(c); i = c.dequeueInputBuffer(20_000) } while (i < 0); c.queueInputBuffer(i, 0, 0, n * 1_000_000 / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
         val t0 = System.nanoTime(); while (!drain(c, 20_000)) check(System.nanoTime() - t0 < 20_000_000_000) { "Il codificatore non risponde" }; mux.stop(); done = true }
     override fun close() { codec?.let { runCatching { it.stop() }; it.release() }; codec = null; runCatching { mux.release() } }
+
+    companion object { /** Il dispositivo ha un codificatore HEVC? */ val hasLight by lazy { runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { c -> c.isEncoder && c.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, true) } } }.getOrDefault(false) } }
 }

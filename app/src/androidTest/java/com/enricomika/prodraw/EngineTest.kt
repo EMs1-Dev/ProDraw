@@ -96,7 +96,7 @@ class EngineTest {
 
     @Test fun filtersRunAndCancel() {
         stroke(100f, 100f, 400f, 300f); val before = image()
-        for (f in Filter.entries) { assertTrue(wait { e.filterStart(f, it) }); val v = f.defaults(); val lut = if (f == Filter.CURVES) Curve.lut(listOf(listOf(0f to 1f, 1f to 0f)) + List(3) { listOf(0f to 0f, 1f to 1f) }) else Curve.gradient(Editor.gradients[0].second)
+        for (f in Filter.entries) { assertTrue(wait { e.filterStart(f, it) }); val v = f.defaults(); val lut = if (f == Filter.CURVES) Curve.lut(listOf(listOf(0f to 1f, 1f to 0f)) + List(3) { listOf(0f to 0f, 1f to 1f) }) else Curve.gradient(Editor.gradients[0].stops)
             for (m in 0 until maxOf(1, f.modes.size)) if (f == Filter.LIQUIFY) e.liquify(m, 250f, 200f, 40f, 0f, 200f, 1f) else e.filterUpdate(if (f == Filter.PERSPECTIVE) v + floatArrayOf(300f, 250f) else v, m, lut); e.filterEnd(false); idle(); assertTrue("$f $errors", errors.isEmpty() && before.sameAs(image())) }
         assertTrue(wait { e.filterStart(Filter.HSB, it) }); e.filterUpdate(floatArrayOf(1 / 3f, 1f, 0f), 0, null); e.filterEnd(true); idle(); near(0xFF00FF00.toInt(), image().getPixel(250, 200)); e.invert(); idle(); near(0xFFFF00FF.toInt(), image().getPixel(250, 200)) }
 

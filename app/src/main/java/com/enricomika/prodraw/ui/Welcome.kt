@@ -73,13 +73,11 @@ fun WelcomeScreen(ed: Editor) { val p = ed.prefs; BackHandler { ed.closeWelcome(
 
 /** Le novità, in basso sopra la galleria. */
 @Composable
-fun NewsBanner(ed: Editor) { BackHandler { ed.closeNews() }
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x55000000)).tapOut { ed.closeNews() }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.BottomCenter) {
-        Column(Modifier.widthIn(max = 560.dp).pillSurface(RoundedCornerShape(28.dp)).padding(20.dp), Arrangement.spacedBy(12.dp)) {
+fun NewsBanner(ed: Editor) = Popup(Unit.takeIf { ed.news && !ed.welcome }, Alignment.BottomCenter, { ed.closeNews() }) { _, m ->
+        Column(m.widthIn(max = 560.dp).pillSurface(RoundedCornerShape(28.dp)).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(40.dp); Text("Novità della versione ${WhatsNew.VERSION}", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
             Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) { Points(WhatsNew.news); if (WhatsNew.fixes.isNotEmpty()) { Text("Problemi risolti", Modifier.padding(top = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Points(WhatsNew.fixes) } }
             Box(Modifier.align(Alignment.End)) { Chip("Ho capito", true, Icons.Check) { ed.closeNews() } } } }
-}
 @Composable
 private fun Points(l: List<String>) = l.forEach { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("•", color = skin.accent, fontWeight = FontWeight.Bold); Text(it, fontSize = 14.sp, lineHeight = 19.sp) } }
 
@@ -98,12 +96,10 @@ fun ArrivedDialog(ed: Editor, l: List<android.net.Uri>) = androidx.compose.mater
 enum class Setup(val label: String) { PREFS("Preferenze"), HELP("Gesti"), KEYS("Tastiera"), INFO("Informazioni") }
 
 @Composable
-fun SetupScreen(ed: Editor) { val tab = ed.setup ?: return; BackHandler { ed.setup = null }
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x66000000)).tapOut { ed.setup = null }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.Center) {
-        PanelCard(Modifier.widthIn(max = 520.dp).fillMaxHeight(.94f), "Impostazioni", trailing = { PillButton(Icons.Close, "Chiudi le impostazioni", size = 38.dp) { ed.setup = null } }) {
+fun SetupScreen(ed: Editor) = Popup(ed.setup, close = { ed.setup = null }) { tab, m ->
+        PanelCard(m.widthIn(max = 520.dp).fillMaxHeight(.94f), "Impostazioni", trailing = { PillButton(Icons.Close, "Chiudi le impostazioni", size = 38.dp) { ed.setup = null } }) {
             Chips(Setup.entries, tab, { it.label }) { ed.setup = it }
             androidx.compose.runtime.key(tab) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { when (tab) { Setup.PREFS -> PrefsTab(ed); Setup.HELP -> GesturesTab(ed); Setup.KEYS -> KeysTab(); Setup.INFO -> InfoTab(ed) } } } } }
-}
 
 @Composable
 private fun InfoTab(ed: Editor) = Column(Modifier.padding(6.dp), Arrangement.spacedBy(14.dp)) { val uri = LocalUriHandler.current; fun open(u: String) { runCatching { uri.openUri(u) }.onFailure { ed.message = "Nessuna app può aprire il collegamento" } }

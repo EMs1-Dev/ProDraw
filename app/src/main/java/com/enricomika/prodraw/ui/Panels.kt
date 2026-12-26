@@ -189,7 +189,7 @@ private fun LayerRow(ed: Editor, l: Layer, active: Boolean, maskActive: Boolean,
         if (l.mask != null) Thumb(mask, maskActive, Modifier.alpha(if (l.maskOn) 1f else .4f)) { ed.engine.touch { it.copy(activeId = l.id, editMask = true) } }
         Column(Modifier.weight(1f)) {
             Text(l.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-            val info = listOfNotNull(l.blend.label.takeIf { l.blend != Blend.NORMAL }, "${(l.opacity * 100).roundToInt()}%".takeIf { l.opacity < 1f }, "testo".takeIf { l.text != null }, "materiale".takeIf { l.material }, "bloccato".takeIf { l.locked }, "privato".takeIf { l.secret }, "alfa".takeIf { l.alphaLock }, "riferimento".takeIf { l.reference }).joinToString(" · ")
+            val info = listOfNotNull(l.blend.label.takeIf { l.blend != Blend.NORMAL }, "${(l.opacity * 100).roundToInt()}%".takeIf { l.opacity < 1f }, "testo".takeIf { l.text != null }, "materiale".takeIf { l.material }, "bloccato".takeIf { l.locked }, "privato".takeIf { l.secret }, "alfa".takeIf { l.alphaLock }, "riferimento".takeIf { l.reference }, "non assistito".takeIf { ed.guide.type != com.enricomika.prodraw.engine.GuideType.NONE && ed.guide.assist && !l.assist }).joinToString(" · ")
             if (info.isNotEmpty()) Text(info, fontSize = 11.sp, color = s.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         PillButton(if (l.visible) Icons.Eye else Icons.EyeOff, if (l.visible) "Nascondi ${l.name}" else "Mostra ${l.name}", size = 34.dp, tint = if (l.visible) null else s.dim) { ed.engine.edit { it.update(l.id) { x -> x.copy(visible = !x.visible) } } }
         Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, "Trascina per riordinare", Modifier.size(18.dp), tint = s.dim) }
@@ -215,6 +215,7 @@ private fun LayerOptions(ed: Editor, l: Layer, below: Node?) {
             if (hasBelow) Chip("Ritaglio", l.clip, Icons.Clip) { set { it.copy(clip = !it.clip) } }
             if (l.mask == null) Chip("Maschera", icon = Icons.Mask) { e.addMask(l.id) }
             else { Chip("Maschera attiva", l.maskOn, Icons.Mask) { set { it.copy(maskOn = !it.maskOn) } }; Chip("Togli maschera", icon = Icons.Mask) { e.edit { it.update(l.id) { x -> x.copy(mask = null, maskOn = true) }.copy(editMask = false) } } }
+            if (ed.guide.type != com.enricomika.prodraw.engine.GuideType.NONE) Chip("Segui le guide", ed.guide.assist && l.assist, Icons.Magnet) { ed.assist(l, !(ed.guide.assist && l.assist)) }
             Chip("Riferimento", l.reference, Icons.Pin) { e.edit { d -> d.copy(layers = d.layers.map { it.copy(reference = it.id == l.id && !l.reference) }) } }
             Chip("Seleziona", icon = Icons.Select) { e.selectLayer(l.id); if (ed.mode != com.enricomika.prodraw.Mode.SELECT) ed.startSelect() }
             Chip("Riempi", icon = Icons.Bucket) { e.fillLayer(ed.ink) }
@@ -345,19 +346,9 @@ fun AdjustPanel(ed: Editor, modifier: Modifier) = PanelCard(modifier, "Regolazio
 /** Curve: un tocco aggiunge un punto, trascinandolo fuori lo si toglie. */
 @Composable
 fun CurveEditor(ed: Editor) {
-    var ch by remember { mutableStateOf(0) }; val names = listOf("Tutti", "Rosso", "Verde", "Blu"); val cols = listOf(skin.text, Color(0xFFFF6B6B), Color(0xFF5BD18B), Color(0xFF6BA8FF)); val curves by rememberUpdatedState(ed.curves); val line = skin.line
+    var ch by remember { mutableStateOf(0) }; val names = listOf("Tutti", "Rosso", "Verde", "Blu"); val cols = listOf(skin.text, Color(0xFFFF6B6B), Color(0xFF5BD18B), Color(0xFF6BA8FF)); val curves = ed.curves
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        var hit by remember { mutableStateOf(-1) }
-        Canvas(Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(skin.raised).track(ch, onStart = { p, s ->
-            val x = (p.x / s.width).coerceIn(0f, 1f); val y = 1 - (p.y / s.height).coerceIn(0f, 1f); val c = curves[ch]; val i = c.indexOfFirst { kotlin.math.abs(it.first - x) < .07f }
-            if (i >= 0) hit = i else if (c.size < 11) { val n = (c + (x to y)).sortedBy { it.first }; hit = n.indexOfFirst { it.first == x }; ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) n else v }) } else hit = -1 }) { p, s ->
-            val c = curves[ch]; if (hit !in c.indices) return@track; val y = 1 - p.y / s.height; val last = c.size - 1
-            if ((y < -.25f || y > 1.25f) && hit in 1 until last) { val h = hit; hit = -1; ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) v.filterIndexed { q, _ -> q != h } else v }) }
-            else { val x = if (hit == 0) 0f else if (hit == last) 1f else (p.x / s.width).coerceIn(c[hit - 1].first + .02f, maxOf(c[hit - 1].first + .02f, c[hit + 1].first - .02f)); ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) v.mapIndexed { q, o -> if (q == hit) x to y.coerceIn(0f, 1f) else o } else v }) } }) {
-            for (i in 1..3) { drawLine(line, Offset(size.width * i / 4, 0f), Offset(size.width * i / 4, size.height)); drawLine(line, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4)) }
-            for (k in 0..3) { if (k != ch && ed.curves[k].size == 2 && k != 0) continue; val v = com.enricomika.prodraw.engine.Curve.eval(ed.curves[k]); val path = androidx.compose.ui.graphics.Path(); v.forEachIndexed { i, y -> val o = Offset(i / 255f * size.width, (1 - y) * size.height); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
-                drawPath(path, cols[k].copy(alpha = if (k == ch) 1f else .35f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }
-            for ((x, y) in ed.curves[ch]) drawCircle(cols[ch], 6.dp.toPx(), Offset(x * size.width, (1 - y) * size.height)) }
+        CurveBox(curves[ch], cols[ch], Modifier.size(190.dp), ch, draw = { for (k in 0..3) if (k == ch || k == 0 || curves[k].size > 2) curveLine(com.enricomika.prodraw.engine.Curve.eval(curves[k]), cols[k].copy(alpha = if (k == ch) 1f else .35f)) }) { n -> ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) n else v }) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { names.forEachIndexed { i, n -> Chip(n, ch == i) { ch = i } } }
     }
 }
@@ -378,7 +369,7 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
             when (tab) {
                 ATab.ADD -> {
                     MenuRow(Icons.Image, "Inserisci una foto", "In un livello nuovo, pronta da posizionare") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    MenuRow(Icons.Camera, "Scatta una foto", "Si apre la fotocamera, e lo scatto finisce in un livello nuovo") { ed.openCamera() }
+                    MenuRow(Icons.Camera, "Scatta una foto", "Si apre la fotocamera, e lo scatto finisce in un livello nuovo") { ed.takePhoto(false) }
                     MenuRow(Icons.Text, "Aggiungi testo", "Resta modificabile dal pannello dei livelli") { ed.startText() }
                     MenuRow(Icons.Pencil, "Firma", if (ed.signature == null) "Creala una volta sola, poi la ritrovi qui" else "In un livello nuovo, del colore scelto") { if (ed.signature == null) sign = true else ed.insertSignature() }
                     MenuRow(Icons.Cut, "Taglia") { close { e.copy(true) } }; MenuRow(Icons.Copy, "Copia") { close { e.copy(false) } }
@@ -398,7 +389,7 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
                 ATab.SHARE -> { val now = ed.engine.state.collectAsState().value.doc; val moving = now?.animated == true || ed.hasModel; val pages = now?.paged == true
                     LaunchedEffect(Unit) { ed.refreshPreview() }; Text("Per portare un file in un'altra app a schermo diviso, tieni premuto un formato e trascinalo.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim)
                     if (pages) { Label("Tutte le pagine"); for ((f, n, t) in listOf(Triple(Format.PDF, "PDF di più pagine", "Tutte le pagine visibili, in ordine"), Triple(Format.FRAMES, "Immagini PNG", "Un'immagine per pagina, in un archivio"))) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, n, t) { onExport(f, true) } }; PillButton(Icons.Save, "Salva $n sul dispositivo", size = 42.dp) { onExport(f, false) } }; Label("Pagina attuale") }
-                    if (moving) { Label(if (ed.hasModel) "Video e immagini animate" else "Animazione"); Chips(listOf(720, 1080, 4096), ed.motionSide, { if (it > 2000) "Misura piena" else "Fino a $it px" }) { ed.motionSide = it }; Text("Qualità del video MP4", Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp), fontSize = 12.sp, color = skin.dim); Chips(com.enricomika.prodraw.io.FilmQuality.entries, ed.filmQuality, { it.label }) { ed.filmQuality = it } }
+                    if (moving) { Label(if (ed.hasModel) "Video e immagini animate" else "Animazione"); Chips(listOf(720, 1080, 4096), ed.motionSide, { if (it > 2000) "Misura piena" else "Fino a $it px" }) { ed.motionSide = it }; Text("Qualità del video MP4", Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp), fontSize = 12.sp, color = skin.dim); Chips(com.enricomika.prodraw.io.FilmQuality.entries, ed.filmQuality, { it.label }) { ed.filmQuality = it }; if (com.enricomika.prodraw.io.Mp4.hasLight) SwitchRow("Video leggero (HEVC)", ed.prefs.hevc, "Pesa fino alla metà; qualche programma vecchio non lo apre") { ed.prefs = ed.prefs.copy(hevc = it) } }
                     if (ed.hasModel && now?.scene?.moving != true) Text("Il video riprende il modello che si muove: scegli il movimento dal pulsante ▷ sotto il modello.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
                     for (f in Format.entries.filter { (moving || !it.moving) && (ed.hasModel || !it.solid) && !(pages && it == Format.PDF) }.sortedBy { !it.moving && !it.solid }) { if (f == Format.GLB) Label("Modello 3D"); if (f == Format.PNG && (moving || ed.hasModel)) Label(if (ed.hasModel) ed.parts.getOrNull(now?.part ?: 0)?.let { "Texture di “$it”" } ?: "Texture" else "Fotogramma attuale")
                     Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, f.label, f.note) { onExport(f, true) } }; PillButton(Icons.Save, "Salva ${f.label} sul dispositivo", size = 42.dp) { onExport(f, false) } } } }
@@ -445,7 +436,7 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label("Il dito disegna"); Chips(FingerMode.entries, p.finger, { it.label }) { ed.prefs = p.copy(finger = it, penSeen = if (it == FingerMode.AUTO) false else p.penSeen) }
         Text("Automatico: dopo il primo uso della penna le dita servono solo per i gesti, così il palmo non lascia segni.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
-        PillSlider("Sensibilità alla pressione", 2f - p.pressure, .2f, 1.8f, text = if (p.pressure in .97f..1.03f) "Normale" else if (p.pressure < 1) "Più leggera" else "Più decisa") { ed.prefs = p.copy(pressure = 2f - it) }
+        PressureEditor(ed)
         PillSlider("Stabilizzazione per tutti i pennelli", p.smooth, 0f, .95f) { ed.prefs = p.copy(smooth = it) }
         Label("Pulsante della penna"); Chips(listOf(0, 1, 3, 2), p.penButton, { listOf("Contagocce", "Gomma", "Niente", "Menu rapido")[it] }) { ed.prefs = p.copy(penButton = it) }
         SwitchRow("Tocca fuori per chiudere", p.tapOutside, "Un tocco del dito fuori dal pannello aperto lo chiude senza disegnare") { ed.prefs = p.copy(tapOutside = it) }

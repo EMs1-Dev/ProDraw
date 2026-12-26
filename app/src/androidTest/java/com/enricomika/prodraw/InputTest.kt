@@ -41,7 +41,7 @@ class InputTest {
     private val painted get() = app.engine.state.value.doc!!.active.tiles.count { it != null }
 
     @Before fun setup() { ui {
-        ed = Editor(app); ed.prefs = ed.prefs.copy(finger = FingerMode.AUTO, penSeen = false, smooth = 0f, pressure = 1f, rotate = true, holdShape = true); tc = TouchController(View(ins.targetContext), ed)
+        ed = Editor(app); ed.prefs = ed.prefs.copy(finger = FingerMode.AUTO, penSeen = false, smooth = 0f, pressure = 1f, curve = null, rotate = true, holdShape = true); tc = TouchController(View(ins.targetContext), ed)
         ed.resized(1000, 1000, 0f, 0f); ed.create(1000, 1000, 300, -1); ed.moveView(View2D()) }; idle(); t0 = SystemClock.uptimeMillis() }
     @After fun clean() { val id = ed.openId ?: return; val l = CountDownLatch(1); ui { ed.save { l.countDown() } }; l.await(20, TimeUnit.SECONDS); app.store.delete(id) }
 

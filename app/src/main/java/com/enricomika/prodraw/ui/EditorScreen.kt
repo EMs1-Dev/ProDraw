@@ -209,7 +209,7 @@ private fun Overlay(ed: Editor, sizing: Boolean) {
         ed.box?.takeIf { ed.mode == Mode.TRANSFORM }?.let { b ->
             val q = b.quad.map(view::toScreen); val p = Path()
             if (ed.tMode == TMode.WARP && b.warp != null) { val w = b.warp.map(view::toScreen)
-                for (r in 0..3) for (c in 0..3) { if (c < 3) drawLine(white.copy(alpha = .7f), w[r * 4 + c].o(), w[r * 4 + c + 1].o(), 1.4.dp.toPx()); if (r < 3) drawLine(white.copy(alpha = .7f), w[r * 4 + c].o(), w[r * 4 + c + 4].o(), 1.4.dp.toPx()) }; w.forEach { handle(it, r = 7.dp) } }
+                val n = b.side; for ((k, lw) in listOf(dark.copy(alpha = .45f) to 3.dp, white.copy(alpha = .85f) to 1.4.dp)) for (r in 0 until n) for (c in 0 until n) { val o = w[r * n + c].o(); if (c < n - 1) drawLine(k, o, w[r * n + c + 1].o(), lw.toPx()); if (r < n - 1) drawLine(k, o, w[r * n + c + n].o(), lw.toPx()) }; w.forEach { handle(it, r = if (n > 4) 5.5.dp else 7.dp) } }
             else { q.forEachIndexed { i, v -> if (i == 0) p.moveTo(v.x, v.y) else p.lineTo(v.x, v.y) }; p.close(); outline(p)
                 val top = view.toScreen(b.mid(0)); val out = top - view.toScreen(b.center); val rh = top + out * (Editor.HANDLE.dp.toPx() / max(1f, out.len)); drawLine(white, top.o(), rh.o(), 1.6.dp.toPx())
                 handle(rh, Color(0xFF7FD1C7)); q.forEach { handle(it) }; for (i in 0..3) handle(view.toScreen(b.mid(i)), r = 6.dp) } }
@@ -270,6 +270,7 @@ private fun SelectBar(ed: Editor, has: Boolean) = Bar(null, null, {}) { val e = 
 @Composable
 private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${(it.angle * 180 / PI).roundToInt()}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) {
     Chips(TMode.entries, ed.tMode, { it.label }) { ed.chooseTMode(it) }
+    if (ed.tMode == TMode.WARP) Chips(listOf(4, 6, 8), ed.box?.side, { "Griglia ${(it ?: 4) - 1} × ${(it ?: 4) - 1}" }) { n -> ed.edit { it.startWarp(n ?: 4) } }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         PillButton(Icons.FlipH, "Capovolgi in orizzontale", size = 40.dp) { ed.edit { it.flip(true) } }; PillButton(Icons.FlipV, "Capovolgi in verticale", size = 40.dp) { ed.edit { it.flip(false) } }
         PillButton(Icons.Rotate, "Ruota di 45°", size = 40.dp) { ed.edit { it.rotate((PI / 4).toFloat()) } }; PillButton(Icons.Fit, "Adatta alla tela", size = 40.dp) { val (w, h) = ed.desk(); ed.edit { it.fitTo(w, h) } }
@@ -286,7 +287,7 @@ private fun FilterBar(ed: Editor) { val f = ed.filter ?: return
         if (ed.fxPaint) Text("Dipingi dove vuoi l'effetto; la gomma lo toglie. Il pennello si sceglie come sempre.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
         if (f.modes.isNotEmpty()) Chips(f.modes.indices.toList(), ed.filterMode, { f.modes[it] }) { ed.chooseFilterMode(it) }
         if (f == Filter.CURVES) CurveEditor(ed)
-        if (f == Filter.GRADIENT) Chips(Editor.gradients, Editor.gradients.firstOrNull { it.second == ed.gradient } ?: Editor.gradients[0], { it.first }) { ed.chooseGradient(it.second) }
+        if (f == Filter.GRADIENT) GradientEditor(ed)
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> if (k.label != "Direzione" || ed.filterMode == 1) PillSlider(k.label, ed.knobs.getOrElse(i) { k.def }, k.min, k.max, text = ed.knobs.getOrElse(i) { k.def }.let { v -> if (k.label.startsWith("Angolo") || k.label == "Direzione") "${(v * 180 / PI).roundToInt()}°" else if (k.label == "Tonalità") "${(v * 360).roundToInt()}°" else pretty(v, k.min, k.max) }) { ed.knob(i, it) } } }
         if (f == Filter.PERSPECTIVE) Text(if (ed.filterMode == 1) "Sposta il cerchio e gira la maniglia per scegliere da che parte sfocare." else "Sposta il cerchio sul punto che resta nitido.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
         if (f == Filter.LIQUIFY) Text(when (ed.filterMode) { 5 -> "Trascina per spezzare i colori in schegge."; 6 -> "Trascina lungo una linea: ciò che sta ai lati si stringe verso di lei."; 7 -> "Trascina dove vuoi tornare all'originale."; else -> "Trascina sulla tela per deformare." }, Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
@@ -302,7 +303,7 @@ private fun GuideBar(ed: Editor) { val g = ed.guide; val d = ed.engine.state.val
             if (g.type == GuideType.GRID || g.type == GuideType.ISO) PillSlider("Passo", g.step, 16f, 600f, text = "${g.step.toInt()} px") { ed.updateGuide(g.copy(step = it)) }
             if (g.type != GuideType.PERSPECTIVE) PillSlider("Angolo", g.angle, (-PI / 2).toFloat(), (PI / 2).toFloat(), text = "${(g.angle * 180 / PI).roundToInt()}°") { ed.updateGuide(g.copy(angle = if (kotlin.math.abs(it) < .02f) 0f else it)) }
             PillSlider("Visibilità", g.alpha, 0f, 1f) { ed.updateGuide(g.copy(alpha = it)) }
-            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (g.type == GuideType.SYMMETRY) "Ripeti il tratto" else "Tratto assistito", g.assist, Icons.Magnet) { ed.updateGuide(g.copy(assist = !g.assist)) }; if (g.type == GuideType.SYMMETRY) Chip("Per rotazione", g.rotational, Icons.Rotate) { ed.updateGuide(g.copy(rotational = !g.rotational)) }; Chip("Usa il colore attuale") { ed.updateGuide(g.copy(color = ed.color)) } }
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (g.type == GuideType.SYMMETRY) "Ripeti il tratto" else "Tratto assistito", g.assist, Icons.Magnet) { ed.assistAll(!g.assist) }; if (g.assist && d != null) Chip("Su “${d.active.name}”", d.active.assist, Icons.Layers) { ed.assist(d.active, !d.active.assist) }; if (g.type == GuideType.SYMMETRY) Chip("Per rotazione", g.rotational, Icons.Rotate) { ed.updateGuide(g.copy(rotational = !g.rotational)) }; Chip("Usa il colore attuale") { ed.updateGuide(g.copy(color = ed.color)) } }
         }
     } }
 

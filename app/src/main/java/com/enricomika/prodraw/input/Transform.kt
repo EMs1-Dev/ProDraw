@@ -10,6 +10,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.math.sin
 
 /** Vista della tela: porta le coordinate tela sullo schermo. */
@@ -38,7 +40,7 @@ data class View2D(val scale: Float = 1f, val rot: Float = 0f, val tx: Float = 0f
 
 enum class TMode(val label: String) { FREE("Libera"), UNIFORM("Uniforme"), DISTORT("Distorci"), WARP("Altera") }
 
-/** Riquadro in trasformazione: quattro angoli (alto sx, alto dx, basso dx, basso sx) e, per Altera, 16 punti di controllo. */
+/** Riquadro in trasformazione: quattro angoli (alto sx, alto dx, basso dx, basso sx) e, per Altera, una maglia quadrata di punti di controllo. */
 data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: List<V>, val warp: List<V>? = null) {
     val center get() = quad.reduce(V::plus) * .25f
     val rotateHandle: V get() { val top = mid(0); val out = top - center; val l = max(out.len, 1f); return top + out * (1f / l) }
@@ -77,17 +79,19 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         return if (mode == TMode.UNIFORM) scale(k, o) else if (i % 2 == 0) scaleAxes(1f, k, o) else scaleAxes(k, 1f, o)
     }
 
-    fun startWarp(): TransformBox = if (warp != null) this else copy(warp = List(16) { bil(it % 4 / 3f, it / 4 / 3f) })
-    fun dragWarp(i: Int, to: V): TransformBox { val w = startWarp().warp!!.toMutableList(); val d = to - w[i]; w[i] = to
+    /** Punti di controllo per lato della maglia; 0 se non c'è. */
+    val side get() = warp?.let { sqrt(it.size.toFloat()).roundToInt() } ?: 0
+    /** La maglia di [n] punti per lato. Se ce n'era già una resta la sua forma, ripresa con i punti nuovi. */
+    fun startWarp(n: Int = side.coerceAtLeast(4)): TransformBox = if (side == n) this else copy(warp = List(n * n) { val u = it % n / (n - 1f); val v = it / n / (n - 1f); if (warp == null) bil(u, v) else surface(warp, side, u, v) })
+    fun dragWarp(i: Int, to: V): TransformBox { val b = startWarp(); val n = b.side; val w = b.warp!!.toMutableList(); val d = to - w[i]; w[i] = to
         // Muovendo un angolo i punti vicini lo seguono, così la maglia non si accartoccia.
-        val near = when (i) { 0 -> listOf(1, 4, 5); 3 -> listOf(2, 7, 6); 12 -> listOf(8, 13, 9); 15 -> listOf(14, 11, 10); else -> emptyList() }
-        near.forEach { w[it] = w[it] + d * .66f }
-        return copy(quad = listOf(w[0], w[3], w[15], w[12]), warp = w) }
+        val x = i % n; val y = i / n; if (x % (n - 1) == 0 && y % (n - 1) == 0) { val p = if (x == 0) 1 else x - 1; val q = if (y == 0) 1 else y - 1; for (k in listOf(y * n + p, q * n + x, q * n + p)) w[k] = w[k] + d * .66f }
+        return copy(quad = listOf(w[0], w[n - 1], w[n * n - 1], w[n * n - n]), warp = w) }
 
     private fun bil(u: Float, v: Float) = (quad[0] * (1 - u) + quad[1] * u) * (1 - v) + (quad[3] * (1 - u) + quad[2] * u) * v
 
-    fun flip(horizontal: Boolean) = if (horizontal) copy(quad = listOf(quad[1], quad[0], quad[3], quad[2]), warp = warp?.let { w -> List(16) { w[it / 4 * 4 + 3 - it % 4] } })
-        else copy(quad = listOf(quad[3], quad[2], quad[1], quad[0]), warp = warp?.let { w -> List(16) { w[(3 - it / 4) * 4 + it % 4] } })
+    fun flip(horizontal: Boolean) = if (horizontal) copy(quad = listOf(quad[1], quad[0], quad[3], quad[2]), warp = warp?.let { w -> val n = side; List(n * n) { w[it / n * n + n - 1 - it % n] } })
+        else copy(quad = listOf(quad[3], quad[2], quad[1], quad[0]), warp = warp?.let { w -> val n = side; List(n * n) { w[(n - 1 - it / n) * n + it % n] } })
 
     /** La stessa trasformazione come [a, b, c, d, tx, ty] sulla tela; nulla se deforma (distorsione, prospettiva, maglia). */
     fun affine(): FloatArray? { if (warp != null) return null; val e = quad[0] - quad[1] + quad[2] - quad[3]; if (e.len > .5f) return null
@@ -101,8 +105,8 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         val u0 = src.l.toFloat() / texW; val v0 = src.t.toFloat() / texH; val du = src.w.toFloat() / texW; val dv = src.h.toFloat() / texH
         val w = warp
         if (w != null) {
-            val n = 24; val o = FloatArray(n * n * 30); var k = 0
-            val g = Array(n + 1) { y -> Array(n + 1) { x -> bezier(w, x / n.toFloat(), y / n.toFloat()) } }
+            val m = side; val n = (m - 1) * 8; val o = FloatArray(n * n * 30); var k = 0
+            val g = Array(n + 1) { y -> Array(n + 1) { x -> surface(w, m, x / n.toFloat(), y / n.toFloat()) } }
             fun put(x: Int, y: Int) { val p = g[y][x]; o[k++] = p.x; o[k++] = p.y; o[k++] = 1f; o[k++] = u0 + du * x / n; o[k++] = v0 + dv * y / n }
             for (y in 0 until n) for (x in 0 until n) { put(x, y); put(x + 1, y); put(x, y + 1); put(x + 1, y); put(x + 1, y + 1); put(x, y + 1) }
             return o
@@ -118,10 +122,13 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         return o
     }
 
-    private fun bezier(w: List<V>, u: Float, v: Float): V {
-        fun b(t: Float) = floatArrayOf((1 - t) * (1 - t) * (1 - t), 3 * t * (1 - t) * (1 - t), 3 * t * t * (1 - t), t * t * t)
-        val bu = b(u); val bv = b(v); var x = 0f; var y = 0f
-        for (j in 0..3) for (i in 0..3) { val k = bu[i] * bv[j]; x += w[j * 4 + i].x * k; y += w[j * 4 + i].y * k }
+    /** Superficie morbida che passa per tutti gli [n]×[n] punti: spostarne uno muove solo le caselle vicine. */
+    private fun surface(w: List<V>, n: Int, u: Float, v: Float): V {
+        // Fuori dal bordo la maglia continua dritta, così una maglia non toccata non deforma niente.
+        fun at(x: Int, y: Int): V = if (x < 0) at(0, y) * 2f - at(1, y) else if (x >= n) at(n - 1, y) * 2f - at(n - 2, y) else if (y < 0) at(x, 0) * 2f - at(x, 1) else if (y >= n) at(x, n - 1) * 2f - at(x, n - 2) else w[y * n + x]
+        fun k(t: Float) = floatArrayOf((-t + 2 * t * t - t * t * t) / 2, (2 - 5 * t * t + 3 * t * t * t) / 2, (t + 4 * t * t - 3 * t * t * t) / 2, (t * t * t - t * t) / 2)
+        val gx = u * (n - 1); val gy = v * (n - 1); val x0 = gx.toInt().coerceIn(0, n - 2); val y0 = gy.toInt().coerceIn(0, n - 2); val kx = k(gx - x0); val ky = k(gy - y0); var x = 0f; var y = 0f
+        for (j in 0..3) for (i in 0..3) { val p = at(x0 + i - 1, y0 + j - 1); val c = kx[i] * ky[j]; x += p.x * c; y += p.y * c }
         return V(x, y)
     }
 

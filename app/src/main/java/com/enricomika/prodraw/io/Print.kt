@@ -57,14 +57,14 @@ object Print {
     }
 
     /** Un PDF scritto una pagina alla volta: in memoria c'è solo quella in corso. Con [press] i pixel sono in inchiostri. */
-    class Book(private val out: OutputStream, private val press: Press?, p3: Boolean, dpi: Int, author: String = "") { private val k = 72f / dpi; private val pos = ArrayList<Int>(); private var at = 0; private val pages = ArrayList<Int>(); private var info = 0
+    class Book(private val out: OutputStream, private val press: Press?, p3: Boolean, private val dpi: Int, author: String = "") { private val pos = ArrayList<Int>(); private var at = 0; private val pages = ArrayList<Int>(); private var info = 0
         private fun n(v: Float) = "%.4f".format(java.util.Locale.ROOT, v)
         private fun raw(b: ByteArray) { out.write(b); at += b.size }
         private fun txt(s: String) = raw(s.toByteArray(Charsets.ISO_8859_1))
         private fun obj(id: Int, dict: String, stream: ByteArray? = null) { while (pos.size < id) pos += 0; pos[id - 1] = at; txt("$id 0 obj\n"); if (stream == null) txt("<< $dict >>") else { txt("<< $dict /Length ${stream.size} >>\nstream\n"); raw(stream); txt("\nendstream") }; txt("\nendobj\n") }
         init { txt("%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n"); obj(1, "/Type /Catalog /Pages 2 0 R"); obj(3, if (press != null) "/N 4 /Alternate /DeviceCMYK" else "/N 3 /Alternate /DeviceRGB", press?.profile?.icc ?: Gamut.icc(p3)); if (author.isNotBlank()) { info = 4; obj(4, "/Author <FEFF${author.toByteArray(Charsets.UTF_16BE).joinToString("") { "%02X".format(it) }}> /Creator (ProDraw)") } }
 
-        fun page(img: Bitmap) {
+        fun page(img: Bitmap, dpi: Int = this.dpi) { val k = 72f / dpi
             // Una striscia per immagine: ogni XObject resta piccolo e si comprime in parallelo.
             val st = strips(img, press, flat = true); val me = pos.size + 1; pages += me; val w = img.width; val h = img.height; fun tall(i: Int) = minOf(ROWS, h - i * ROWS)
             obj(me, "/Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(w * k)} ${n(h * k)}] /Contents ${me + 1} 0 R /Resources << /XObject << ${st.indices.joinToString(" ") { "/I$it ${me + 2 + it} 0 R" }} >> >>")

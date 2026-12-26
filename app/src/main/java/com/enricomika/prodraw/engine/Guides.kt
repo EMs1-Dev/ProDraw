@@ -23,8 +23,9 @@ data class Guide(
     val alpha: Float = .55f,
     val thickness: Float = 1.5f,
 ) {
-    fun syms(): List<Sym> {
-        if (type != GuideType.SYMMETRY || !assist) return emptyList()
+    /** Le copie del tratto; [on]: il livello su cui si disegna segue le guide. */
+    fun syms(on: Boolean = true): List<Sym> {
+        if (type != GuideType.SYMMETRY || !assist || !on) return emptyList()
         val h = (PI / 2).toFloat(); val q = (PI / 4).toFloat()
         fun m(a: Float) = Sym(cx, cy, angle + a, true)
         fun r(a: Float) = Sym(cx, cy, a, false)

@@ -122,6 +122,8 @@ data class Layer(
     val text: TextSpec? = null,
     /** Materiale di un modello 3D: il rosso dice quanto è metallo, il verde quanto è ruvido. Non si mescola con i colori. */
     val material: Boolean = false,
+    /** I tratti su questo livello seguono le guide, se il tratto assistito è acceso. */
+    val assist: Boolean = true,
 ) {
     override fun equals(other: Any?) = this === other
     override fun hashCode() = System.identityHashCode(this)

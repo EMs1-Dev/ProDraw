@@ -22,7 +22,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
-import kotlin.math.pow
 
 /**
  * Interpreta i tocchi sulla tela: penna, dito, gesti a più dita e palmo.
@@ -160,7 +159,7 @@ class TouchController(private val view: View, private val ed: Editor) {
         fun ax(a: Int) = if (h < 0) e.getAxisValue(a, i) else e.getHistoricalAxisValue(a, i, h)
         val x = if (h < 0) e.getX(i) else e.getHistoricalX(i, h); val y = if (h < 0) e.getY(i) else e.getHistoricalY(i, h)
         val c = ed.view.toCanvas(x, y); val stylus = drawPen
-        val pr = if (stylus) ax(MotionEvent.AXIS_PRESSURE).coerceIn(0f, 1f).pow(ed.prefs.pressure) else .6f
+        val pr = if (stylus) ed.prefs.press(ax(MotionEvent.AXIS_PRESSURE)) else .6f
         return Pt(c.x, c.y, pr, if (stylus) ax(MotionEvent.AXIS_TILT) else 0f, if (stylus) ax(MotionEvent.AXIS_ORIENTATION) - (PI / 2).toFloat() - ed.view.rot else 0f, if (h < 0) e.eventTime else e.getHistoricalEventTime(h))
     }
 
