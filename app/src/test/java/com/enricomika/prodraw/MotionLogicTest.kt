@@ -40,6 +40,10 @@ class MotionLogicTest {
 
     @Test fun coloursReachTheHoles() { val p = IntArray(64 * 32); for (y in 0 until 32) for (x in 0 until 20) p[y * 64 + x] = 0xFFFF0000.toInt(); WebM.bleed(p, 64, 32); assertEquals(0xFFFF0000.toInt(), p[0]); assertEquals("trasparente, ma rosso", 0x00FF0000, p[21]); assertEquals(0x00FF0000, p[63]) }
 
+    @Test fun ditherCanBeOff() { val w = 64; val px = IntArray(w * w) { (255 shl 24) or ((it % w) * 4 shl 16) or ((it / w) * 4 shl 8) or ((it * 7) % 256) }; for (i in 0 until 400) px[i * 8] = 0xFF806040.toInt()
+        fun picks(d: Boolean) = Palettes.quantize(px, w, w, d).second.let { q -> (0 until 400).map { q[it * 8] }.distinct().size }
+        assertEquals("stesso colore, stesso posto", 1, picks(false)); assertTrue(picks(true) > 1) }
+
     @Test fun fewColoursStayExact() { val px = IntArray(100) { if (it == 0) 0 else (255 shl 24) or (it % 7 * 1000) }; val (pal, i) = Palettes.quantize(px, 10, 10); assertEquals(-1, i[0].toInt()); for (k in 1 until 100) assertEquals(px[k] and 0xFFFFFF, pal[i[k].toInt() and 255]) }
 
     @Test fun solidsAreWellFormed() {

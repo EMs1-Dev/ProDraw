@@ -4,6 +4,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,23 +93,27 @@ fun Modifier.track(key: Any? = Unit, onStart: (Offset, IntSize) -> Unit = { _, _
 internal fun DrawScope.knob(at: Offset, c: Color, r: Float = 13.dp.toPx()) { drawCircle(Color.Black.copy(alpha = .35f), r + 1.5.dp.toPx(), at); drawCircle(Color.White, r, at); drawCircle(c, r - 3.dp.toPx(), at) }
 
 @Composable
-fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit) {
+fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit, free: Boolean = false, handle: Modifier = Modifier, room: androidx.compose.ui.unit.Dp = 460.dp) {
     val paint = LocalPaint.current; var tab by rememberSaveable { mutableStateOf(CTab.DISC) }
     var hsv by remember { mutableStateOf(rgbToHsv(ed.tint).toList()) }
     if (hsvToRgb(hsv[0], hsv[1], hsv[2]) != ed.tint) hsv = rgbToHsv(ed.tint).let { n -> listOf(if (n[1] == 0f) hsv[0] else n[0], if (n[2] == 0f) hsv[1] else n[1], n[2]) }
     fun set(h: Float = hsv[0], s: Float = hsv[1], v: Float = hsv[2]) { hsv = listOf(h, s, v); ed.chooseTint(hsvToRgb(h, s, v)) }
 
-    PanelCard(modifier, "Colore", trailing = {
+    // Il pannello ancorato si stacca trascinandolo per il titolo, e resta dove lo si lascia.
+    val dens = androidx.compose.ui.platform.LocalDensity.current; var pull by remember { mutableStateOf(Offset.Zero) }; val spot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }; val home = { spot[0]?.takeIf { it.isAttached }?.positionInParentBox() ?: Offset.Zero }
+    val grip = if (free) handle else Modifier.pointerInput(Unit) { detectDragGestures(onDragCancel = { pull = Offset.Zero }, onDragEnd = { val p = pull; pull = Offset.Zero; val o = home() + p; if (p.getDistance() > 32.dp.toPx()) with(dens) { ed.freeColor(o.x.toDp().value to o.y.toDp().value) } }) { c, d -> c.consume(); pull += d } }.semantics { contentDescription = "Trascina per staccare il pannello dei colori" }
+    PanelCard(if (free) modifier else modifier.onGloballyPositioned { spot[0] = it }.graphicsLayer { translationX = pull.x; translationY = pull.y }, "Colore", handle = grip, trailing = {
         if (!ed.onSecond) Row(Modifier.clip(CircleShape).border(1.dp, skin.line, CircleShape)) {
             Box(Modifier.size(44.dp, 30.dp).background(paint(ed.tint)).semantics { contentDescription = "Colore attuale" })
             Box(Modifier.size(44.dp, 30.dp).background(paint(ed.previousColor)).clickable { ed.swapColor() }.semantics { contentDescription = "Colore precedente" }) }
+        Box(Modifier.size(4.dp)); if (free) { PillButton(Icons.Pin, "Riattacca il pannello dei colori", true, size = 34.dp) { ed.dockColor() }; PillButton(Icons.Close, "Chiudi i colori", size = 34.dp) { ed.toggleColor() } } else PillButton(Icons.Pin, "Stacca il pannello dei colori", size = 34.dp) { val o = home(); with(dens) { ed.freeColor(ed.colorSpot ?: (o.x.toDp().value - 24 to o.y.toDp().value + 24)) } }
     }) {
         // Il secondario si sceglie con gli stessi comandi; chiudendo il pannello si torna al principale.
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ed.onSecond = false } }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { TintChip("Principale", ed.color, !ed.onSecond, Modifier.weight(1f)) { ed.onSecond = false }; TintChip("Secondario", ed.second, ed.onSecond, Modifier.weight(1f)) { ed.onSecond = true }
             PillButton(Icons.Swap, "Scambia principale e secondario", size = 38.dp) { ed.swapTints() } }
         Chips(CTab.entries, tab, { it.label }) { tab = it }
-        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        Column(Modifier.heightIn(max = minOf(460.dp, room)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             when (tab) {
                 CTab.DISC -> Disc(hsv, ::set)
                 CTab.CLASSIC -> {
@@ -129,6 +139,21 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
         if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { for (c in ed.history) Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) } }
     }
 }
+
+/** Posto nella pagina dell'editor, tolto il margine che la circonda. */
+private fun androidx.compose.ui.layout.LayoutCoordinates.positionInParentBox(): Offset { var p: androidx.compose.ui.layout.LayoutCoordinates = this; while (true) { val q = p.parentLayoutCoordinates ?: break
+    if (q.size.width > size.width * 1.5f) { p = q; break }; p = q }; return p.localPositionOf(this, Offset.Zero) }
+
+/** I colori in una finestra che si sposta e resta aperta mentre si disegna. */
+@Composable
+fun ColorWindow(ed: Editor, w: Int, h: Int, share: (java.io.File, String) -> Unit) { if (!ed.prefs.colorFree || !ed.colorOpen) return
+    val dens = androidx.compose.ui.platform.LocalDensity.current; val px = { v: Float -> with(dens) { v.dp.toPx() } }; val first = ed.colorSpot ?: (90f to 90f)
+    var x by remember(ed.colorSpot) { mutableStateOf(px(first.first)) }; var y by remember(ed.colorSpot) { mutableStateOf(px(first.second)) }; var size by remember { mutableStateOf(IntSize.Zero) }
+    // Dopo una rotazione dello schermo resta comunque a portata.
+    fun atX() = x.coerceIn(0f, max(0f, w - size.width.toFloat()))
+    fun atY() = y.coerceIn(0f, max(0f, h - size.height.toFloat()))
+    val drag = Modifier.pointerInput(w, h) { detectDragGestures(onDragStart = { x = atX(); y = atY() }, onDragEnd = { with(dens) { ed.freeColor(atX().toDp().value to atY().toDp().value) } }) { c, d -> c.consume(); x += d.x; y += d.y } }.semantics { contentDescription = "Sposta la finestra dei colori" }
+    ColorPanel(ed, Modifier.offset { androidx.compose.ui.unit.IntOffset(Math.round(atX()), Math.round(atY())) }.onSizeChanged { size = it }.width(min(340f, w / dens.density - 8).dp), share, true, drag, (h / dens.density - 220).coerceAtLeast(80f).dp) }
 
 @Composable
 private fun TintChip(text: String, c: Int, active: Boolean, modifier: Modifier, on: () -> Unit) = Row(modifier.height(38.dp).clip(CircleShape).background(if (active) skin.raised else Color.Transparent).border(1.dp, if (active) skin.accent else skin.line, CircleShape).clickable(onClick = on).semantics { selected = active }.padding(start = 6.dp, end = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

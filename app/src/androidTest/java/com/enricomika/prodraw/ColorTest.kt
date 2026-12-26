@@ -95,10 +95,10 @@ class ColorTest {
         fun run(mode: Int, vararg v: Float): IntArray { assertTrue(wait { e.filterStart(Filter.NOISE, it) }); e.filterUpdate(v, mode, null); e.filterEnd(true); idle(); val b = image(); e.undo(); idle(); return IntArray(250_000).also { b.getPixels(it, 0, 500, 200, 200, 500, 500) } }
         fun gray(p: IntArray) = p.all { abs(Color.red(it) - Color.blue(it)) <= 1 && abs(Color.red(it) - Color.green(it)) <= 1 }
         fun rough(p: IntArray) = (0 until 499 * 500).sumOf { i -> if (i % 500 == 499) 0 else abs(Color.green(p[i]) - Color.green(p[i + 1])) }
-        for (m in 0..2) { val mono = run(m, 1f, 6f, 5f, 0f, 0f); val color = run(m, 1f, 6f, 5f, 0f, 1f); assertTrue("modo $m grigio", gray(mono)); assertFalse("modo $m a colori", gray(color)); assertTrue(mono.distinct().size > 20)
+        for (m in 0..3) { val mono = run(m, 1f, 6f, 5f, 0f, 0f); val color = run(m, 1f, 6f, 5f, 0f, 1f); assertTrue("modo $m grigio", gray(mono)); assertFalse("modo $m a colori", gray(color)); assertTrue(mono.distinct().size > 20)
             assertArrayEquals("come nella 0.4 senza i comandi nuovi", mono, run(m, 1f, 6f)) }
         val one = rough(run(1, 1f, 20f, 1f, 0f, 0f)); val many = rough(run(1, 1f, 20f, 8f, 0f, 0f)); assertTrue("più ottave, più dettagli: $one $many", many > one * 1.5); assertFalse("la turbolenza cambia il disegno", run(1, 1f, 20f, 3f, 0f, 0f).contentEquals(run(1, 1f, 20f, 3f, 1f, 0f)))
-        assertEquals(5, Filter.NOISE.defaults().size)
+        assertEquals(6, Filter.NOISE.defaults().size); assertEquals(4, Filter.NOISE.modes.size)
     }
 
     @Test fun veilIsKept() { ui { ed.prefs = ed.prefs.copy(veil = .9f) }; assertEquals(.9f, e.veil); assertEquals(.9f, Settings(app).prefs.veil); assertEquals(.5f, Prefs().veil) }

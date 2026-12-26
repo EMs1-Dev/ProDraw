@@ -58,17 +58,17 @@ object Export {
     /** Un colore del documento, con il suo spazio. */
     fun color(c: Int, cs: ColorSpace) = Color.pack((c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f, 1f, cs)
 
-    private fun onWhite(image: Bitmap) = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888, true, image.colorSpace ?: SRGB).also { b -> android.graphics.Canvas(b).apply { drawColor(-1); drawBitmap(image, 0f, 0f, null) } }
+    fun onWhite(image: Bitmap) = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888, true, image.colorSpace ?: SRGB).also { b -> android.graphics.Canvas(b).apply { drawColor(-1); drawBitmap(image, 0f, 0f, null) } }
 
     /** Con [press] i formati di stampa (TIFF e PDF) escono in CMYK con il profilo incorporato. [deep]: immagine finale a 16 bit, se il disegno lo è. */
-    fun write(f: Format, d: Doc, image: Bitmap, out: OutputStream, press: Press? = null, deep: Array<Tile?>? = null, author: String = "") {
+    fun write(f: Format, d: Doc, image: Bitmap, out: OutputStream, press: Press? = null, deep: Array<Tile?>? = null, author: String = "", pdf: PdfQuality = PdfQuality.BEST) {
         when (f) {
             Format.TIFF -> Print.tiff(d, image, press, out, deep, author)
             Format.PNG -> Credit.png(out, author).let { o -> if (deep != null) Deep.png(d, deep, o) else image.compress(Bitmap.CompressFormat.PNG, 100, o) }
             Format.JPEG -> {
                 val b = onWhite(image)
                 b.compress(Bitmap.CompressFormat.JPEG, 95, Credit.jpeg(out, author)); b.recycle() }
-            Format.PDF -> Print.Book(out, press, d.space.p3, d.dpi, author).run { page(image); finish() }
+            Format.PDF -> Print.Book(out, press, d.space.p3, d.dpi, author, pdf).run { page(image); finish() }
             Format.ORA -> ora(d, image, out, deep)
             Format.LAYERS -> layers(d, out)
             Format.MP4, Format.WEBM, Format.GIF, Format.APNG, Format.FRAMES -> error("Serve un'animazione")

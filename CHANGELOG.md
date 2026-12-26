@@ -2,6 +2,25 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.6 - 2026-12-27
+
+### Novità
+- **Bordi bruciati** nei pennelli: lungo il bordo del tratto il colore si scurisce, o si accende, con la fusione che si sceglie. Pennello nuovo: “Lavis bruciato”.
+- **Grana** dei pennelli con la sua fusione, un angolo e, se segue la punta, la rotazione con il tratto.
+- **Rotondità** della punta legata alla pressione e all'inclinazione, in un verso o nell'altro, e casuale. Come i bordi bruciati e la grana, si legge anche dai pennelli `.brush` e `.brushset`; dai `.abr` si leggono la rotondità e la fusione Sovrapponi della grana.
+- **Materiale del pennello**: sui modelli 3D un pennello può lasciare metallo e ruvidità suoi, con una grana a parte. Pennello nuovo: “Foglia d'oro”.
+- **Autore e firma del pennello**: nome, data di creazione e firma, letti anche dai pennelli importati e scritti nei `.probrush`. Un **punto di ripristino** conserva il pennello com'è, per tornarci dopo averlo ritoccato.
+- **Qualità del PDF**: Buona, Migliore o Massima (senza perdite). In CMYK resta sempre senza perdite.
+- **Retinatura nelle GIF** da accendere o spegnere.
+- **Pannello Colore staccabile**: una finestra da spostare, che resta aperta mentre si disegna.
+- **Annulla continuo**: si regolano l'attesa prima che cominci e la velocità.
+- **Aggancio** in Trasforma solo sotto una certa velocità di trascinamento.
+- **Rumore** additivo, che schiarisce soltanto, e la forma “Cumuli”.
+
+### Problemi risolti
+- Annullando il primo tratto con un materiale restava un livello “Materiale” vuoto.
+- Nel Rumore, “Creste” disegnava solchi: ora fa creste, e i solchi si chiamano “Cumuli”.
+
 ## 0.5 - 2026-12-26
 
 ### Novità

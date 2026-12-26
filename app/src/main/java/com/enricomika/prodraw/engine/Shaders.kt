@@ -19,18 +19,43 @@ void main(){ vec2 t=vec2(textureSize(uTex,0)); vec2 st=t/uOutSize; vec2 p=gl_Fra
 
     // ---- Timbri ----
     const val DAB_VS = "#version 300 es\n" + """
-layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
-uniform vec2 uSize; out vec2 vUv; out vec2 vPx; flat out vec4 vCol; flat out vec3 vG;
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d;
+uniform vec2 uSize; out vec2 vUv; out vec2 vPx; flat out vec4 vCol; flat out vec3 vG; flat out vec2 vTurn;
 void main(){ vec2 k=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; float r=max(a.z,.5); float pad=1.+1.5/r; vec2 l=k*pad;
  float ry=max(r*b.x,.5); vec2 q=l*vec2(r,ry); float cs=cos(a.w),sn=sin(a.w); vec2 p=a.xy+vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);
- vUv=vec2(l.x*(c.w<0.?-1.:1.),l.y); vPx=p; vCol=vec4(c.rgb,b.y*min(1.,a.z*a.z*4.)); vG=vec3(b.zw,r); gl_Position=vec4(p/uSize*2.-1.,0.,1.); }"""
+ vUv=vec2(l.x*(c.w<0.?-1.:1.),l.y); vPx=p; vCol=vec4(c.rgb,b.y*min(1.,a.z*a.z*4.)); vG=vec3(b.zw,r); vTurn=vec2(cos(d.x),sin(d.x)); gl_Position=vec4(p/uSize*2.-1.,0.,1.); }"""
 
-    private const val TIP = """
-uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving; uniform float uHard; uniform vec4 uGr;
+    private const val BLEND = """
+float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
+vec3 clipC(vec3 c){float l=lum(c),n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b)); if(n<0.)c=l+(c-l)*l/(l-n); if(x>1.)c=l+(c-l)*(1.-l)/(x-l); return c;}
+vec3 setLum(vec3 c,float l){return clipC(c+(l-lum(c)));}
+float sat(vec3 c){return max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));}
+vec3 setSat(vec3 c,float s){float n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b)); return x>n?(c-n)*s/(x-n):vec3(0.);}
+float dodge(float b,float s){return b<=0.?0.:s>=1.?1.:min(1.,b/(1.-s));}
+float burn(float b,float s){return b>=1.?1.:s<=0.?0.:1.-min(1.,(1.-b)/s);}
+float soft(float b,float s){ if(s<=.5)return b-(1.-2.*s)*b*(1.-b); float d=b<=.25?((16.*b-12.)*b+4.)*b:sqrt(b); return b+(2.*s-1.)*(d-b);}
+float vivid(float b,float s){return s<=.5?burn(b,2.*s):dodge(b,2.*s-1.);}
+vec3 blend(int m,vec3 b,vec3 s){
+ switch(m){
+ case 1:return b*s; case 2:return min(b,s); case 3:return vec3(burn(b.r,s.r),burn(b.g,s.g),burn(b.b,s.b)); case 4:return max(b+s-1.,0.);
+ case 5:return lum(b)<lum(s)?b:s; case 6:return max(b,s); case 7:return b+s-b*s; case 8:return vec3(dodge(b.r,s.r),dodge(b.g,s.g),dodge(b.b,s.b));
+ case 9:return min(b+s,1.); case 10:return lum(b)>lum(s)?b:s; case 11:return mix(2.*b*s,1.-2.*(1.-b)*(1.-s),step(.5,b));
+ case 12:return vec3(soft(b.r,s.r),soft(b.g,s.g),soft(b.b,s.b)); case 13:return mix(2.*b*s,1.-2.*(1.-b)*(1.-s),step(.5,s));
+ case 14:return vec3(vivid(b.r,s.r),vivid(b.g,s.g),vivid(b.b,s.b)); case 15:return clamp(b+2.*s-1.,0.,1.);
+ case 16:return mix(min(b,2.*s),max(b,2.*s-1.),step(.5,s)); case 17:return step(1.,b+s); case 18:return abs(b-s); case 19:return b+s-2.*b*s;
+ case 20:return max(b-s,0.); case 21:return min(b/max(s,vec3(.0001)),1.); case 22:return setLum(setSat(s,sat(b)),lum(b));
+ case 23:return setLum(setSat(b,sat(s)),lum(b)); case 24:return setLum(s,lum(b)); case 25:return setLum(b,lum(s)); }
+ return s; }
+"""
+
+    private const val TIP = BLEND + """
+uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; flat in vec2 vTurn;
 float tip(vec2 uv,vec2 px,vec3 g){ float m;
  if(uHasShape){ vec2 t=uv*.5+.5; m=(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))?0.:texture(uShape,t).r; }
  else { float d=length(uv); float cov=clamp((1.-d)/max(fwidth(d),1e-4)+.5,0.,1.); float t=clamp((d-uHard)/max(1.-uHard,1e-3),0.,1.); float f=1.-t*t*(3.-2.*t); m=mix(f*f*cov,cov,step(.985,uHard)); }
- if(uHasGrain){ vec2 s=uMoving?(uv*g.z+g.xy*512.):px; float v=texture(uGrain,s/(512.*uGr.y)).r; v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.); m*=mix(1.,v,uGr.x); }
+ if(uHasGrain){ vec2 s=uMoving?uv*g.z:px; s=vec2(s.x*vTurn.x+s.y*vTurn.y,s.y*vTurn.x-s.x*vTurn.y); if(uMoving)s+=g.xy*512.; float v=texture(uGrain,s/(512.*uGr.y)).r; v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.);
+  // Le fusioni che schiariscono non devono riempire il vuoto attorno alla punta.
+  if(uGrMode<2)m*=mix(1.,v,uGr.x); else m=mix(m,clamp(blend(uGrMode,vec3(m),vec3(v)).r,0.,1.)*min(1.,m*4.),uGr.x); }
  return m; }
 """
     /** Pennelli doppi: come la copertura b della seconda punta cambia quella a della prima. 5 = si sommano. */
@@ -57,28 +82,6 @@ void main(){ vec2 t=gl_FragCoord.xy/uRes; vec2 l=(t*2.-1.)*vec2(uFlip,1.)*vec2(u
  vec2 p=uDab.xy+vec2(l.x*c-l.y*s,l.x*s+l.y*c); vec4 L=textureLod(uUnder,p/vec2(textureSize(uUnder,0)),0.); o=mix(L,texture(uCarry,t),uPull); }"""
 
     // ---- Composizione ----
-    private const val BLEND = """
-float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
-vec3 clipC(vec3 c){float l=lum(c),n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b)); if(n<0.)c=l+(c-l)*l/(l-n); if(x>1.)c=l+(c-l)*(1.-l)/(x-l); return c;}
-vec3 setLum(vec3 c,float l){return clipC(c+(l-lum(c)));}
-float sat(vec3 c){return max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));}
-vec3 setSat(vec3 c,float s){float n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b)); return x>n?(c-n)*s/(x-n):vec3(0.);}
-float dodge(float b,float s){return b<=0.?0.:s>=1.?1.:min(1.,b/(1.-s));}
-float burn(float b,float s){return b>=1.?1.:s<=0.?0.:1.-min(1.,(1.-b)/s);}
-float soft(float b,float s){ if(s<=.5)return b-(1.-2.*s)*b*(1.-b); float d=b<=.25?((16.*b-12.)*b+4.)*b:sqrt(b); return b+(2.*s-1.)*(d-b);}
-float vivid(float b,float s){return s<=.5?burn(b,2.*s):dodge(b,2.*s-1.);}
-vec3 blend(int m,vec3 b,vec3 s){
- switch(m){
- case 1:return b*s; case 2:return min(b,s); case 3:return vec3(burn(b.r,s.r),burn(b.g,s.g),burn(b.b,s.b)); case 4:return max(b+s-1.,0.);
- case 5:return lum(b)<lum(s)?b:s; case 6:return max(b,s); case 7:return b+s-b*s; case 8:return vec3(dodge(b.r,s.r),dodge(b.g,s.g),dodge(b.b,s.b));
- case 9:return min(b+s,1.); case 10:return lum(b)>lum(s)?b:s; case 11:return mix(2.*b*s,1.-2.*(1.-b)*(1.-s),step(.5,b));
- case 12:return vec3(soft(b.r,s.r),soft(b.g,s.g),soft(b.b,s.b)); case 13:return mix(2.*b*s,1.-2.*(1.-b)*(1.-s),step(.5,s));
- case 14:return vec3(vivid(b.r,s.r),vivid(b.g,s.g),vivid(b.b,s.b)); case 15:return clamp(b+2.*s-1.,0.,1.);
- case 16:return mix(min(b,2.*s),max(b,2.*s-1.),step(.5,s)); case 17:return step(1.,b+s); case 18:return abs(b-s); case 19:return b+s-2.*b*s;
- case 20:return max(b-s,0.); case 21:return min(b/max(s,vec3(.0001)),1.); case 22:return setLum(setSat(s,sat(b)),lum(b));
- case 23:return setLum(setSat(b,sat(s)),lum(b)); case 24:return setLum(s,lum(b)); case 25:return setLum(b,lum(s)); }
- return s; }
-"""
     /**
      * Un livello, con il tratto in corso già applicato. uOut: 0 fusione con lo sfondo, 1 pixel del livello
      * (per confermare il tratto), 2 valore della maschera, 3 sorgente premoltiplicata per la fusione normale,
@@ -86,11 +89,12 @@ vec3 blend(int m,vec3 b,vec3 s){
      * Anteprima e risultato finale passano da qui, quindi coincidono sempre.
      */
     const val LAYER_FS = HEAD + BLEND + DUAL + """
-uniform sampler2D uLayer,uMask,uStroke,uSel,uBack,uFx,uFxMask; uniform bool uFxOn,uHasMask,uOnMask,uHasSel,uAlphaLock,uAtop; uniform int uStrokeMode,uStrokeBlend,uMode,uOut; uniform float uStrokeOpacity,uOpacity,uWetEdge,uEdgeR; uniform vec2 uClone; uniform bool uFlatOn; uniform vec3 uFlatC; out vec4 o;
-float wet(ivec2 q){ ivec2 z=textureSize(uStroke,0)-1; float s=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996,r=uEdgeR*sqrt((float(i)+.5)/16.); s+=min(texelFetch(uStroke,clamp(q+ivec2(round(vec2(cos(a),sin(a))*r)),ivec2(0),z),0).a,1.);} return smoothstep(.05,.62,1.-s/16.); }
+uniform sampler2D uLayer,uMask,uStroke,uSel,uBack,uFx,uFxMask; uniform bool uFxOn,uHasMask,uOnMask,uHasSel,uAlphaLock,uAtop; uniform int uStrokeMode,uStrokeBlend,uMode,uOut; uniform float uStrokeOpacity,uOpacity,uWetEdge,uEdgeR; uniform vec2 uClone; uniform bool uFlatOn; uniform vec3 uFlatC,uSheen; uniform sampler2D uSheenTex; uniform float uBurn,uBurnR; uniform int uBurnMode; out vec4 o;
+float wet(ivec2 q,float R,int N){ ivec2 z=textureSize(uStroke,0)-1; float s=0.; for(int i=0;i<N;i++){ float a=float(i)*2.39996,r=R*sqrt((float(i)+.5)/float(N)); s+=min(texelFetch(uStroke,clamp(q+ivec2(round(vec2(cos(a),sin(a))*r)),ivec2(0),z),0).a,1.);} return smoothstep(.05,.62,1.-s/float(N)); }
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uLayer,q,0); float m=uHasMask?texelFetch(uMask,q,0).r:1.;
  vec4 S=vec4(0.);
- if(uStrokeMode!=0){ S=clamp(texelFetch(uStroke,q,0),0.,1.); if(uDualMode!=0){ vec4 T=clamp(texelFetch(uDual,q,0),0.,1.); if(uDualMode==5)S+=T*(1.-S.a); else S*=S.a>0.?dual(S.a,T.a)/S.a:0.; } if(uWetEdge>0.)S*=mix(1.,.42+.58*wet(q),uWetEdge); S*=uStrokeOpacity; if(uFlatOn)S.rgb=uFlatC*S.a; if(uHasSel)S*=texelFetch(uSel,q,0).r;
+ if(uStrokeMode!=0){ S=clamp(texelFetch(uStroke,q,0),0.,1.); if(uDualMode!=0){ vec4 T=clamp(texelFetch(uDual,q,0),0.,1.); if(uDualMode==5)S+=T*(1.-S.a); else S*=S.a>0.?dual(S.a,T.a)/S.a:0.; } if(uWetEdge>0.||uBurn>0.){ if(uWetEdge>0.)S*=mix(1.,.42+.58*wet(q,uEdgeR,16),uWetEdge); if(uBurn>0.&&S.a>0.){ float e=wet(q,uBurnR,40)*uBurn; vec3 k=min(S.rgb/S.a,1.),c=k; for(int i=0;i<2;i++)c=mix(c,clamp(blend(uBurnMode,c,k),0.,1.),e); float a=mix(S.a,1.-(1.-S.a)*(1.-S.a),e); S=vec4(c*a,a); } } S*=uStrokeOpacity;
+  if(uFlatOn){ vec2 k=uFlatC.rg; if(uSheen.x+uSheen.y>0.)k*=mix(vec2(1.),vec2(texture(uSheenTex,gl_FragCoord.xy/(512.*uSheen.z)).r),uSheen.xy); S.rgb=vec3(k,uFlatC.b)*S.a; } if(uHasSel)S*=texelFetch(uSel,q,0).r;
   if(uFxOn){}
   else if(uOnMask){ m=uStrokeMode==2?m*(1.-S.a):m*(1.-S.a)+lum(S.rgb); }
   else if(uStrokeMode==2){ if(!uAlphaLock)L*=1.-S.a; }
@@ -298,7 +302,7 @@ k+=.35*(vec3(P[0],P[1],P[2])*s+vec3(P[3],P[4],P[5])*m+vec3(P[6],P[7],P[8])*h); r
 vec4 s=vec4(0.); for(float i=0.;i<32.;i++) s+=at(c+d*(1.-a*((i+.5)/32.-.5))); return s/32.;""")
     val NOISE = fx("""vec4 c=texelFetch(uSrc,q,0); vec3 k=un(c); vec2 p=uv/max(P[1],1.); vec3 n=vec3(0.); if(P[2]<.5){ n=vec3(h21(floor(p)),h21(floor(p)+71.3),h21(floor(p)+133.7)); }
 else { vec2 w=p*.12; if(P[5]>0.) w+=(vec2(vn(w*1.3+5.2)+.5*vn(w*2.9+31.7),vn(w*1.3+91.4)+.5*vn(w*2.9+57.1))-.75)*P[5]*5.;
-for(int j=0;j<(P[3]<.5?1:3);j++){ float a=0.,g=.5,t=0.; vec2 z=w+float(j)*vec2(37.1,81.7); for(int i=0;i<int(P[4]+.5);i++){ float v=vn(z); a+=g*(P[2]<1.5?v:abs(v*2.-1.)); t+=g; z=z*2.03+17.; g*=.5; } n[j]=a/t*.96875; } } if(P[3]<.5)n=vec3(n.r); k+=(n-.5)*P[0]; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
+for(int j=0;j<(P[3]<.5?1:3);j++){ float a=0.,g=.5,t=0.; vec2 z=w+float(j)*vec2(37.1,81.7); for(int i=0;i<int(P[4]+.5);i++){ float v=vn(z); a+=g*(P[2]<1.5?v:P[2]<2.5?abs(v*2.-1.):1.-abs(v*2.-1.)); t+=g; z=z*2.03+17.; g*=.5; } n[j]=a/t*.96875; } } if(P[3]<.5)n=vec3(n.r); k+=(P[6]>.5?n:n-.5)*P[0]; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
     val SHARPEN = fx("""vec4 c=texelFetch(uSrc,q,0); float r=P[1]; vec4 b=(at(uv+vec2(r,0))+at(uv-vec2(r,0))+at(uv+vec2(0,r))+at(uv-vec2(0,r)))*.15+(at(uv+vec2(r,r)*.7)+at(uv-vec2(r,r)*.7)+at(uv+vec2(r,-r)*.7)+at(uv+vec2(-r,r)*.7))*.1; vec3 k=un(c)+(un(c)-un(b))*P[0]*3.; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
     val BRIGHT = fx("""vec4 c=texelFetch(uSrc,q,0); return c*smoothstep(P[1]-.15,P[1]+.15,lum(un(c)));""")
     val BLOOM = fx("""vec4 c=texelFetch(uOrig,q,0),b=texelFetch(uSrc,q,0)*P[2]*2.; return vec4(1.-(1.-c.rgb)*(1.-min(b.rgb,1.)),max(c.a,min(1.,c.a+b.a*(1.-c.a))));""")

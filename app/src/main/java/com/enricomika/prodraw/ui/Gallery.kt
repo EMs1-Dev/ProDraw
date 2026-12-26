@@ -97,7 +97,7 @@ fun GalleryScreen(ed: Editor, export: (List<Artwork>, Format, Boolean, Boolean) 
         androidx.compose.runtime.LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
         Toast(ed.message, if (picking || ed.carried != null) 110.dp else 24.dp)
     }
-    Popup(out, close = { out = null }) { l, m -> ExportMany(l, m, { out = null }) { f, joined, share -> out = null; done(); export(l, f, joined, share) } }
+    Popup(out, close = { out = null }) { l, m -> ExportMany(ed, l, m, { out = null }) { f, joined, share -> out = null; done(); export(l, f, joined, share) } }
     SetupScreen(ed); NewsBanner(ed); if (ed.welcome) WelcomeScreen(ed)
     look?.let { (l, i) -> PreviewScreen(ed, l, i) { look = null } }
     HintLayer()
@@ -110,11 +110,12 @@ fun GalleryScreen(ed: Editor, export: (List<Artwork>, Format, Boolean, Boolean) 
 
 /** Cosa fare dei disegni scelti: un formato per tutti, da condividere o da salvare. */
 @Composable
-private fun ExportMany(l: List<Artwork>, m: Modifier, close: () -> Unit, go: (Format, Boolean, Boolean) -> Unit) = PanelCard(m.widthIn(max = 480.dp), if (l.size == 1) "Esporta “${l[0].name}”" else "Esporta ${l.size} disegni", trailing = { PillButton(Icons.Close, "Chiudi", size = 38.dp, onClick = close) }) {
+private fun ExportMany(ed: Editor, l: List<Artwork>, m: Modifier, close: () -> Unit, go: (Format, Boolean, Boolean) -> Unit) = PanelCard(m.widthIn(max = 480.dp), if (l.size == 1) "Esporta “${l[0].name}”" else "Esporta ${l.size} disegni", trailing = { PillButton(Icons.Close, "Chiudi", size = 38.dp, onClick = close) }) {
     @Composable fun line(name: String, note: String, f: Format, joined: Boolean) = Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { MenuRow(Icons.Share, name, note) { go(f, joined, true) } }; PillButton(Icons.Save, "Salva $name sul dispositivo", size = 42.dp) { go(f, joined, false) } }
     Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) {
         if (l.size > 1) line("Un solo PDF", "Una pagina per disegno, in sRGB", Format.PDF, true)
         for (f in listOf(Format.PNG, Format.JPEG, Format.PSD, Format.ORA, Format.TIFF, Format.PDF)) line(f.label, f.note.takeIf { f != Format.PDF } ?: "Un PDF per disegno, con tutte le sue pagine", f, false)
+        PdfPicker(ed)
         Text("Tocca un formato per condividere, la freccia per salvare. I modelli 3D escono in GLB; nel PDF unico entra la loro anteprima.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim) }
 }
 

@@ -48,7 +48,18 @@ data class Prefs(
     val snapTurn: Boolean = false,
     /** Quanto si vela ciò che sta fuori dalla selezione. */
     val veil: Float = .5f,
+    /** Trascinando più in fretta di così, in dp al secondo, l'aggancio non trattiene. Al massimo aggancia sempre. */
+    val snapSpeed: Float = SNAP_ALWAYS,
+    /** Annulla continuo: quanti passi al secondo, e dopo quanti secondi comincia. */
+    val undoRate: Float = 9f,
+    val undoWait: Float = .62f,
+    val pdf: PdfQuality = PdfQuality.BEST,
+    /** Le GIF imitano con puntini i colori che mancano. */
+    val dither: Boolean = true,
+    /** Il pannello dei colori è una finestra che resta aperta mentre si disegna. */
+    val colorFree: Boolean = false,
 ) {
+    companion object { const val SNAP_ALWAYS = 1500f }
     private val table by lazy { curve?.let(Curve::eval) }
     /** Dalla forza sulla punta (0..1) a quella del tratto. */
     fun press(v: Float): Float { val p = v.coerceIn(0f, 1f); val t = table ?: return p.pow(pressure); val x = p * 255; val i = x.toInt().coerceAtMost(254); return t[i] + (t[i + 1] - t[i]) * (x - i) }
@@ -78,14 +89,18 @@ class Settings(ctx: Context) {
 
     var prefs: Prefs
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
-            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f)) }
+            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f),
+            getFloat("snapSpeed", Prefs.SNAP_ALWAYS), getFloat("undoRate", 9f), getFloat("undoWait", .62f), runCatching { PdfQuality.valueOf(getString("pdfQuality", "BEST")!!) }.getOrDefault(PdfQuality.BEST), getBoolean("dither", true), getBoolean("colorFree", false)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
-            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil).apply() }
+            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil)
+            .putFloat("snapSpeed", p.snapSpeed).putFloat("undoRate", p.undoRate).putFloat("undoWait", p.undoWait).putString("pdfQuality", p.pdf.name).putBoolean("dither", p.dither).putBoolean("colorFree", p.colorFree).apply() }
 
     private fun points(s: String?) = runCatching { s!!.split(" ").map { it.split(",").let { (x, y) -> x.toFloat() to y.toFloat() } }.takeIf { it.size > 1 } }.getOrNull()
 
     var color: Int get() = sp.getInt("color", 0xFF1F2937.toInt()); set(v) = sp.edit().putInt("color", v).apply()
     var second: Int get() = sp.getInt("secondColor", 0xFFE4572E.toInt()); set(v) = sp.edit().putInt("secondColor", v).apply()
+    /** Dove sta la finestra dei colori, in dp. */
+    var colorSpot: Pair<Float, Float>? get() = if (sp.contains("colorX")) sp.getFloat("colorX", 0f) to sp.getFloat("colorY", 0f) else null; set(v) = sp.edit().run { if (v == null) remove("colorX").remove("colorY") else putFloat("colorX", v.first).putFloat("colorY", v.second) }.apply()
     var history: List<Int> get() = ints(sp.getString("history", null)); set(v) = sp.edit().putString("history", JSONArray(v).toString()).apply()
     private fun ints(s: String?) = if (s == null) emptyList() else JSONArray(s).let { a -> List(a.length()) { a.getInt(it) } }
 
@@ -143,10 +158,10 @@ class Settings(ctx: Context) {
 
     companion object {
         fun json(b: Brush): JSONObject = JSONObject().put("id", b.id).put("name", b.name).put("set", b.set).put("shape", b.shape).put("grain", b.grain).put("custom", b.custom).put("size", b.size.toDouble()).put("opacity", b.opacity.toDouble())
-            .put("values", JSONObject().apply { b.values.forEach { (k, v) -> put(k.name, v.toDouble()) } }).apply { b.dual?.let { put("dual", json(it)) } }
+            .put("values", JSONObject().apply { b.values.forEach { (k, v) -> put(k.name, v.toDouble()) } }).apply { b.dual?.let { put("dual", json(it)) }; if (b.sheen.isNotEmpty()) put("sheen", b.sheen); if (b.author.isNotEmpty()) put("author", b.author); if (b.made > 0) put("made", b.made); if (b.sign.isNotEmpty()) put("sign", b.sign); b.back?.let { put("back", json(it)) } }
 
         fun brush(j: JSONObject): Brush { val v = j.getJSONObject("values")
-            return Brush(j.getString("id"), j.getString("name"), j.getString("set"), j.optString("shape"), j.optString("grain"), P.entries.filter { v.has(it.name) }.associateWith { v.getDouble(it.name).toFloat() }, j.optBoolean("custom"), j.optDouble("size", .3).toFloat(), j.optDouble("opacity", 1.0).toFloat(), j.optJSONObject("dual")?.let { brush(it) }) }
+            return Brush(j.getString("id"), j.getString("name"), j.getString("set"), j.optString("shape"), j.optString("grain"), P.entries.filter { v.has(it.name) }.associateWith { v.getDouble(it.name).toFloat() }, j.optBoolean("custom"), j.optDouble("size", .3).toFloat(), j.optDouble("opacity", 1.0).toFloat(), j.optJSONObject("dual")?.let { brush(it) }, j.optString("sheen"), j.optString("author"), j.optLong("made"), j.optString("sign"), j.optJSONObject("back")?.let { brush(it) }) }
 
         private fun h(vararg s: String) = s.map { (0xFF000000 or it.toLong(16)).toInt() }
         val defaultPalettes = listOf(

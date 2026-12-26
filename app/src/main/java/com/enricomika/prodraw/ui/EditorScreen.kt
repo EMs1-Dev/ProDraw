@@ -154,6 +154,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 if (animated && ed.mode == Mode.DRAW && !ed.filling) { if (st.doc!!.paged) Pages(ed, st.doc!!) else Timeline(ed, st.doc!!) }
             }
             ReferenceWindow(ed, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() })
+            ColorWindow(ed, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() }, share)
             // Pannelli
             // Posto e misure dipendono dal pannello, non da quello aperto: chi si sta chiudendo resta dov'è mentre svanisce.
             for (p in Panel.entries) { val left = p == Panel.ACTIONS || p == Panel.ADJUST; val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else h * .62f
@@ -178,7 +179,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
 @Composable
 private fun ColorButton(ed: Editor, onDrop: (Offset?) -> Unit) {
     val paint = LocalPaint.current; var at by remember { mutableStateOf(Offset.Zero) }
-    fun toggle() { ed.panel = if (ed.panel == Panel.COLOR) null else Panel.COLOR }
+    fun toggle() = ed.toggleColor()
     Box(Modifier.size(44.dp).hoverName("Colore").onGloballyPositioned { at = it.positionInRoot() }.semantics { contentDescription = "Colore"; onClick { toggle(); true } }.pointerInput(Unit) {
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume(); var drag = false; var long = false; val t0 = d.uptimeMillis
@@ -190,7 +191,7 @@ private fun ColorButton(ed: Editor, onDrop: (Offset?) -> Unit) {
             }
             onDrop(null)
         }
-    }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.panel == Panel.COLOR) skin.accent else skin.text.copy(alpha = .55f), CircleShape))
+    }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.colorShown) skin.accent else skin.text.copy(alpha = .55f), CircleShape))
         // Con un pennello a due colori si vede anche il secondario.
         if (ed.tool == Tool.BRUSH && ed.brush.twoTone) Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(16.dp).clip(CircleShape).background(paint(ed.second)).border(1.5.dp, skin.text.copy(alpha = .7f), CircleShape)) }
 }
@@ -283,7 +284,8 @@ private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt(
         PillButton(Icons.Magnet, "Aggancio", p.snap || p.snapTurn, size = 40.dp) { snap = !snap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { it.reset() }; if (ed.tMode == TMode.WARP) ed.chooseTMode(TMode.WARP) }
         listOf("Netto", "Lineare", "Bicubico").forEachIndexed { i, n -> Chip(n, ed.interp == i) { ed.chooseInterp(i) } } }
     if (snap) { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (ed.solid) "Allinea allo schermo" else "Allinea a tela e livelli", p.snap) { ed.prefs = p.copy(snap = !p.snap) }; Chip("Ruota a scatti di 15°", p.snapTurn) { ed.prefs = p.copy(snapTurn = !p.snapTurn) } }
-        if (p.snap) PillSlider("Distanza di aggancio", p.snapReach, 4f, 100f, text = "${p.snapReach.roundToInt()} px") { ed.prefs = ed.prefs.copy(snapReach = it) } }
+        if (p.snap) PillSlider("Distanza di aggancio", p.snapReach, 4f, 100f, text = "${p.snapReach.roundToInt()} px") { ed.prefs = ed.prefs.copy(snapReach = it) }
+        if (p.snap) PillSlider("Aggancia solo sotto questa velocità", p.snapSpeed, 50f, com.enricomika.prodraw.io.Prefs.SNAP_ALWAYS, text = if (p.snapSpeed >= com.enricomika.prodraw.io.Prefs.SNAP_ALWAYS) "sempre" else "${p.snapSpeed.roundToInt()} dp/s") { ed.prefs = ed.prefs.copy(snapSpeed = it) } }
 }
 
 @Composable

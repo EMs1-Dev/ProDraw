@@ -131,7 +131,10 @@ internal object Abr {
         fun Obj?.jitter() = (this?.num("jitter") ?: 0.0) / 100
         if (o.on("useTipDynamics")) {
             val z = o.obj("szVr"); val least = (o.num("minimumDiameter") ?: 0.0) / 100; if (z.by() == 2) p.put(P.PRESS_SIZE, 1 - least) else if (z.by() == 3) p.put(P.TILT_SIZE, (o.num("tiltScale") ?: 100.0) / 100); p.put(P.SIZE_J, z.jitter() * (1 - least))
-            val a = o.obj("angleDynamics"); when (a.by()) { 5, 6 -> p[P.FOLLOW] = 1f; 3, 7, 8 -> p[P.AZIMUTH] = 1f }; p.put(P.SCATTER, a.jitter()); if (o.on("flipX") || o.on("flipY")) p[P.FLIP] = 1f }
+            val a = o.obj("angleDynamics"); when (a.by()) { 5, 6 -> p[P.FOLLOW] = 1f; 3, 7, 8 -> p[P.AZIMUTH] = 1f }; p.put(P.SCATTER, a.jitter())
+            // A mano leggera la punta si chiude fino al minimo, premendo si apre.
+            val round = o.obj("roundnessDynamics"); val flat = 1 - (o.num("minimumRoundness") ?: 100.0) / 100; if (round.by() == 2) p.put(P.PRESS_ROUND, -flat) else if (round.by() == 3) p.put(P.TILT_ROUND, flat); p.put(P.ROUND_J, round.jitter() * flat)
+            if (o.on("flipX") || o.on("flipY")) p[P.FLIP] = 1f }
         else if (tool?.on("usePressureOverridesSize") == true) p[P.PRESS_SIZE] = 1f
         // Lì flusso e opacità rispondono alla penna separatamente, qui insieme: vale il più deciso dei due.
         val op = o.obj("opVr"); val fl = o.obj("prVr")
@@ -144,7 +147,7 @@ internal object Abr {
         // La trama: in quei modi anche una profondità bassa si vede bene.
         val paper = if (o.on("useTexture")) o.obj("Txtr")?.str("Idnt")?.let { papers[it] } else null
         if (paper != null) { val d = (o.num("textureDepth") ?: 100.0) / 100; val m = o.str("textureBlendMode"); val soft = m == "Mltp" || m == "Ovrl" || m == "Sbtr"; p.put(P.GRAIN_DEPTH, if (soft) d else sqrt(d)); p.put(P.GRAIN_SCALE, max(paper.w, paper.h) * (o.num("textureScale") ?: 100.0) / 100 / 512)
-            p.put(P.GRAIN_CONTRAST, (1 + (o.num("textureContrast") ?: 0.0) / 100) * if (soft) 1.0 else if (m == "hardMix") 2.5 else 1.5); p.put(P.GRAIN_BRIGHT, (o.num("textureBrightness") ?: 0.0) / 255) }
+            p.put(P.GRAIN_CONTRAST, (1 + (o.num("textureContrast") ?: 0.0) / 100) * if (soft) 1.0 else if (m == "hardMix") 2.5 else 1.5); p.put(P.GRAIN_BRIGHT, (o.num("textureBrightness") ?: 0.0) / 255); if (m == "Ovrl") p[P.GRAIN_BLEND] = Blend.OVERLAY.id.toFloat() }
         if (tool != null) { p.put(P.FLOW, tool.num("flow")?.div(100)?.coerceAtLeast(.02)); blends[tool.str("Md  ")]?.let { p[P.BLEND] = it.id.toFloat() }
             if (tool.type == "MixB") { p[P.WET] = 1f; p.put(P.PULL, tool.num("mix")?.div(100)); p.put(P.DILUTION, tool.num("wetness")?.div(100)); p.put(P.CHARGE, tool.num("dryness")?.div(100)?.coerceAtLeast(.05)) } }
         // Il pennello doppio: la seconda punta misura quanto dice il file rispetto alla prima.

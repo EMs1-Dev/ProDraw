@@ -25,7 +25,7 @@ interface MotionWriter : AutoCloseable { fun add(b: Bitmap, ticks: Int = 1); fun
 internal fun Bitmap.argb() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
 /** GIF animata: 255 colori scelti per ogni fotogramma, con diffusione dell'errore quando non bastano. */
-class Gif(private val o: OutputStream, private val fps: Int, private val repeat: Boolean) : MotionWriter {
+class Gif(private val o: OutputStream, private val fps: Int, private val repeat: Boolean, private val dither: Boolean = true) : MotionWriter {
     private var w = 0; private var h = 0; private var time = 0
     private var last: IntArray? = null
     private fun short(v: Int) { o.write(v and 255); o.write(v shr 8 and 255) }
@@ -41,7 +41,7 @@ class Gif(private val o: OutputStream, private val fps: Int, private val repeat:
         var l = 0; var t = 0; var r = w; var m = h
         if (!clear && prev != null) { l = w; t = h; r = 0; m = 0; for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] != prev[y * w + x]) { if (x < l) l = x; if (x >= r) r = x + 1; if (y < t) t = y; if (y >= m) m = y + 1 }; if (r <= l) { l = 0; t = 0; r = 1; m = 1 } }
         val iw = r - l; val ih = m - t; val sub = if (iw == w && ih == h) px else IntArray(iw * ih) { px[(t + it / iw) * w + l + it % iw] }
-        val (pal, idx) = Palettes.quantize(sub, iw, ih)
+        val (pal, idx) = Palettes.quantize(sub, iw, ih, dither)
         o.write(byteArrayOf(0x21, -7, 4)); o.write(if (clear) 2 shl 2 or 1 else 1 shl 2); short(delay); o.write(255); o.write(0)
         o.write(0x2C); short(l); short(t); short(iw); short(ih); o.write(0x87)
         for (i in 0..255) { val c = pal.getOrElse(i) { 0 }; o.write(c shr 16 and 255); o.write(c shr 8 and 255); o.write(c and 255) }
@@ -77,7 +77,8 @@ object Palettes {
         val score get() = if (span == 0) 0.0 else span * Math.sqrt(n.toDouble())
     }
 
-    fun quantize(px: IntArray, w: Int, h: Int): Pair<IntArray, ByteArray> {
+    /** Con [dither] i colori che mancano si imitano mescolando puntini di quelli vicini; senza, le zone restano piatte. */
+    fun quantize(px: IntArray, w: Int, h: Int, dither: Boolean = true): Pair<IntArray, ByteArray> {
         // Pochi colori: si tengono esatti.
         val exact = LinkedHashMap<Int, Int>(); for (c in px) if (c ushr 24 >= 128) { if ((c and 0xFFFFFF) !in exact) { exact[c and 0xFFFFFF] = exact.size; if (exact.size > 255) break } }
         if (exact.size <= 255) return exact.keys.toIntArray() to ByteArray(px.size) { val c = px[it]; if (c ushr 24 < 128) -1 else exact.getValue(c and 0xFFFFFF).toByte() }
@@ -95,7 +96,7 @@ object Palettes {
             for (i in pal.indices) { val p = pal[i]; val dr = (p shr 16 and 255) - r; val dg = (p shr 8 and 255) - g; val db = (p and 255) - b; val d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = i } }; near[k] = best.toShort(); return best }
         val idx = ByteArray(px.size); var e0 = IntArray((w + 2) * 3); var e1 = IntArray((w + 2) * 3)
         for (y in 0 until h) { for (x in 0 until w) { val i = y * w + x; val c = px[i]; if (c ushr 24 < 128) { idx[i] = -1; continue }; val q = (x + 1) * 3
-                val r = ((c shr 16 and 255) + e0[q] / 16).coerceIn(0, 255); val g = ((c shr 8 and 255) + e0[q + 1] / 16).coerceIn(0, 255); val b = ((c and 255) + e0[q + 2] / 16).coerceIn(0, 255); val n = find(cell(r, g, b)); idx[i] = n.toByte(); val p = pal[n]
+                val r = ((c shr 16 and 255) + e0[q] / 16).coerceIn(0, 255); val g = ((c shr 8 and 255) + e0[q + 1] / 16).coerceIn(0, 255); val b = ((c and 255) + e0[q + 2] / 16).coerceIn(0, 255); val n = find(cell(r, g, b)); idx[i] = n.toByte(); if (!dither) continue; val p = pal[n]
                 for (k in 0..2) { val d = when (k) { 0 -> r - (p shr 16 and 255); 1 -> g - (p shr 8 and 255); else -> b - (p and 255) }; e0[q + 3 + k] += d * 7; e1[q - 3 + k] += d * 3; e1[q + k] += d * 5; e1[q + 3 + k] += d } }
             val t = e0; e0 = e1; e1 = t; e1.fill(0) }
         return pal to idx

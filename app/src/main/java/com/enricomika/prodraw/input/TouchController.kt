@@ -268,7 +268,7 @@ class TouchController(private val view: View, private val ed: Editor) {
         state = S.GESTURE; drawId = -1
         maxFingers = maxOf(maxFingers, fingers.size)
         measure(); scrubX = gCenter.x
-        ui.removeCallbacks(repeatTimer); if (repeats() != null) ui.postDelayed(repeatTimer, 620)
+        ui.removeCallbacks(repeatTimer); if (repeats() != null) ui.postDelayed(repeatTimer, (ed.prefs.undoWait * 1000).toLong())
     }
 
     private fun measure() {
@@ -313,7 +313,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     private val repeatTimer = object : Runnable {
         override fun run() {
             if (state != S.GESTURE || gestureMoved) return
-            val a = repeats() ?: return; gestureDone = true; ed.run(a); ui.postDelayed(this, 110)
+            val a = repeats() ?: return; gestureDone = true; ed.run(a); ui.postDelayed(this, (1000 / ed.prefs.undoRate).toLong())
         }
     }
 

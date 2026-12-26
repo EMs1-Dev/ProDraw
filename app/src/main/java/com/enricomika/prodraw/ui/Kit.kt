@@ -204,9 +204,9 @@ fun PillButton(icon: ImageVector, label: String, active: Boolean = false, enable
 
 /** Pannello a scomparsa accanto alle pillole. */
 @Composable
-fun PanelCard(modifier: Modifier = Modifier, title: String? = null, trailing: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
+fun PanelCard(modifier: Modifier = Modifier, title: String? = null, trailing: @Composable RowScope.() -> Unit = {}, handle: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.pillSurface(RoundedCornerShape(28.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
-        if (title != null) Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold); trailing() }
+        if (title != null) Row(handle.fillMaxWidth().height(36.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold); trailing() }
         content()
     }
 

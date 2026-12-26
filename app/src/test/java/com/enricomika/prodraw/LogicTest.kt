@@ -51,15 +51,26 @@ class LogicTest {
         val r = { i: Int -> o.data[i * Dabs.STRIDE + 2] }; assertTrue(r(o.n - 2) > r(o.n / 4) * 2)
     }
 
+    @Test fun penFlattensTheTip() { fun round(b: Brush, tilt: Float = 0f, p: (Int) -> Float) = run(spec(b), line(p = p).map { Pt(it.x, it.y, it.p, tilt, t = it.t) }).out.let { o -> List(o.n) { o.data[it * Dabs.STRIDE + 4] } }
+        assertTrue(round(plain) { it / 40f }.all { it == 1f })
+        val press = round(plain.with(P.PRESS_ROUND, 1f)) { it / 40f }; assertTrue("$press", press.first() > .9f && press.last() < .12f)
+        val open = round(plain.with(P.PRESS_ROUND, -.8f)) { it / 40f }; assertTrue("$open", open.first() in .19f..(.3f) && open.last() > .9f)
+        val lean = round(plain.with(P.TILT_ROUND, 1f), (PI / 2).toFloat()) { 1f }; assertTrue("$lean", lean.all { it in .05f..(.3f) }); val j = round(plain.with(P.ROUND_J, .5f)) { 1f }; assertTrue(j.all { it in .5f..1f } && j.distinct().size > 10) }
+
+    @Test fun grainTurns() { fun turn(b: Brush, down: Boolean = true) = run(spec(b), line().map { if (down) Pt(50f, it.x, it.p, t = it.t) else it }).out.let { o -> o.data[(o.n - 3) * Dabs.STRIDE + 12] }
+        val deg = (PI / 180).toFloat()
+        assertEquals(0f, turn(plain), 0f); assertEquals(30 * deg, turn(plain.with(P.GRAIN_ANGLE, 30f)), 1e-4f); assertEquals("ferma sulla tela non gira", 0f, turn(plain.with(P.GRAIN_TURN, 1f)), 0f)
+        val m = plain.with(P.GRAIN_MOVING, 1f); assertEquals(90 * deg, turn(m.with(P.GRAIN_TURN, 1f)), .01f); assertEquals(-45 * deg, turn(m.with(P.GRAIN_TURN, -.5f)), .01f); assertEquals(0f, turn(m.with(P.GRAIN_TURN, 1f), false), .01f) }
+
     @Test fun strokeIsDeterministicForEveryBrush() {
-        for (b in Defaults.brushes) { val a = run(spec(b), line()); val c = run(spec(b), line()); assertTrue(b.name, a.out.n > 0 && a.out.n == c.out.n); assertArrayEquals(b.name, a.out.data, c.out.data, 0f); assertTrue(b.name, a.out.data.take(a.out.n * 12).all { it.isFinite() }) }
+        for (b in Defaults.brushes) { val a = run(spec(b), line()); val c = run(spec(b), line()); assertTrue(b.name, a.out.n > 0 && a.out.n == c.out.n); assertArrayEquals(b.name, a.out.data, c.out.data, 0f); assertTrue(b.name, a.out.data.take(a.out.n * Dabs.STRIDE).all { it.isFinite() }) }
     }
 
     @Test fun tapLeavesOneDab() { assertEquals(1, run(spec(plain), listOf(Pt(5f, 5f, .5f))).out.n) }
 
     @Test fun endTaperShrinks() {
         val b = plain.with(P.TAPER_OUT, .3f); val len = run(spec(b), line()).length; val o = run(spec(b), line(), len).out
-        assertTrue(o.data[(o.n - 1) * 12 + 2] < o.data[(o.n / 4) * 12 + 2] * .4f)
+        assertTrue(o.data[(o.n - 1) * Dabs.STRIDE + 2] < o.data[(o.n / 4) * Dabs.STRIDE + 2] * .4f)
     }
 
     @Test fun symmetryMirrors() {

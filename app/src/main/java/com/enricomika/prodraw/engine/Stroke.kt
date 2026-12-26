@@ -16,18 +16,18 @@ import kotlin.random.Random
 /** Un punto della penna in coordinate tela. [tilt] in radianti (0 = verticale), [az] orientamento. */
 class Pt(val x: Float, val y: Float, val p: Float, val tilt: Float = 0f, val az: Float = 0f, val t: Long = 0)
 
-/** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso. */
+/** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione della grana. */
 class Dabs {
     var data = FloatArray(STRIDE * 256)
     var n = 0
-    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float) {
+    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f) {
         if ((n + 1) * STRIDE > data.size) data = data.copyOf(data.size * 2)
         val i = n++ * STRIDE
         data[i] = x; data[i + 1] = y; data[i + 2] = r; data[i + 3] = rot; data[i + 4] = round; data[i + 5] = alpha
-        data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip
+        data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip; data[i + 12] = turn
     }
     fun clear() { n = 0 }
-    companion object { const val STRIDE = 12 }
+    companion object { const val STRIDE = 16 }
 }
 
 /** Copia speculare o ruotata attorno a (cx, cy). */
@@ -91,8 +91,6 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
 
     /** Il colore di un timbro, con pressione [p] e inclinazione [k] in 0..1. */
     private fun tint(p: Float, k: Float): Int {
-        // Sotto lo zero il verso si inverte: a mano leggera il secondario, premendo il principale.
-        fun part(a: Float, t: Float) = if (a >= 0f) a * t else -a * (1f - t)
         val w = 1f - (1f - part(b[P.PRESS_SEC], p)) * (1f - b[P.TILT_SEC] * k) * (1f - if (b[P.SEC_J] > 0f) rnd.nextFloat() * b[P.SEC_J] else 0f)
         val c = if (w > 0f) blend(tone, s.second, w) else tone
         val h = (rnd.nextFloat() - .5f) * b[P.HUE_J] + (b[P.PRESS_HUE] * p + b[P.TILT_HUE] * k) * .5f
@@ -201,11 +199,14 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         }
         if (b[P.FADE] > 0f) alpha *= (1f - dabAt / (s.diameter * (8f + 80f * (1f - b[P.FADE])))).coerceIn(0f, 1f)
         size = max(size, .6f)
+        val flat = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], p)) * (1f - b[P.TILT_ROUND] * k)
+        val turn = b[P.GRAIN_ANGLE] * DEG + if (b.on(P.GRAIN_MOVING)) b[P.GRAIN_TURN] * dir else 0f
         val count = b[P.COUNT].toInt().coerceAtLeast(1)
         repeat(count) {
             var r = size * .5f; var al = alpha
             if (b[P.SIZE_J] > 0) r *= 1f - rnd.nextFloat() * b[P.SIZE_J]
             if (b[P.FLOW_J] > 0) al *= 1f - rnd.nextFloat() * b[P.FLOW_J]
+            val round = (if (b[P.ROUND_J] > 0) flat * (1f - rnd.nextFloat() * b[P.ROUND_J]) else flat).coerceAtLeast(.05f)
             var rot = b[P.ANGLE] * DEG
             if (b.on(P.FOLLOW)) rot += dir
             if (b.on(P.AZIMUTH) && s.pen) rot += q.az
@@ -217,8 +218,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             val gx = rnd.nextFloat(); val gy = rnd.nextFloat()
             val c = if (lively) tint(p, k) else tone
             val cr = (c shr 16 and 255) / 255f; val cg = (c shr 8 and 255) / 255f; val cb = (c and 255) / 255f
-            out.add(x, y, r, rot, b[P.ROUNDNESS], al, gx, gy, cr, cg, cb, flip)
-            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), b[P.ROUNDNESS], al, gx, gy, cr, cg, cb, sy.flip(flip))
+            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn)
+            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn)
         }
         val spacing = if (s.wetMinSpacing) max(.07f, b[P.SPACING]) else b[P.SPACING]
         return max(if (s.wetMinSpacing) 1f else .4f, size * spacing)
@@ -229,6 +230,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     companion object {
         const val DEG = (PI / 180).toFloat()
         fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
+        /** Quanto pesa un effetto [a] con la pressione [t]. Sotto lo zero il verso si inverte: tutto a mano leggera, niente premendo. */
+        fun part(a: Float, t: Float) = if (a >= 0f) a * t else -a * (1f - t)
         fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }
         /** Da [a] a [b], come mescolando due luci dello stesso peso. */
         fun blend(a: Int, b: Int, t: Float): Int { val w = t.coerceIn(0f, 1f); return intArrayOf(16, 8, 0).fold(255 shl 24) { o, n -> val x = a shr n and 255; val y = b shr n and 255; o or ((x + (y - x) * w + .5f).toInt() shl n) } }

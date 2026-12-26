@@ -12,6 +12,9 @@ import java.nio.ByteOrder
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 
+/** Quanto si comprimono le immagini dentro un PDF. [jpeg] nullo: nessuna perdita. */
+enum class PdfQuality(val label: String, val note: String, val jpeg: Int?) { GOOD("Buona", "File leggero, da leggere sullo schermo o spedire", 75), BETTER("Migliore", "Le perdite non si vedono a occhio nudo", 93), BEST("Massima", "Ogni pixel resta com'è: per la stampa, ma pesa di più", null) }
+
 /** Formati per la stampa: TIFF e PDF con i pixel già in inchiostri. */
 object Print {
     private const val ROWS = 64
@@ -57,7 +60,7 @@ object Print {
     }
 
     /** Un PDF scritto una pagina alla volta: in memoria c'è solo quella in corso. Con [press] i pixel sono in inchiostri. */
-    class Book(private val out: OutputStream, private val press: Press?, p3: Boolean, private val dpi: Int, author: String = "") { private val pos = ArrayList<Int>(); private var at = 0; private val pages = ArrayList<Int>(); private var info = 0
+    class Book(private val out: OutputStream, private val press: Press?, p3: Boolean, private val dpi: Int, author: String = "", private val quality: PdfQuality = PdfQuality.BEST) { private val pos = ArrayList<Int>(); private var at = 0; private val pages = ArrayList<Int>(); private var info = 0
         private fun n(v: Float) = "%.4f".format(java.util.Locale.ROOT, v)
         private fun raw(b: ByteArray) { out.write(b); at += b.size }
         private fun txt(s: String) = raw(s.toByteArray(Charsets.ISO_8859_1))
@@ -65,6 +68,10 @@ object Print {
         init { txt("%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n"); obj(1, "/Type /Catalog /Pages 2 0 R"); obj(3, if (press != null) "/N 4 /Alternate /DeviceCMYK" else "/N 3 /Alternate /DeviceRGB", press?.profile?.icc ?: Gamut.icc(p3)); if (author.isNotBlank()) { info = 4; obj(4, "/Author <FEFF${author.toByteArray(Charsets.UTF_16BE).joinToString("") { "%02X".format(it) }}> /Creator (ProDraw)") } }
 
         fun page(img: Bitmap, dpi: Int = this.dpi) { val k = 72f / dpi
+            // Gli inchiostri restano sempre senza perdite: il JPEG di Android sa solo RGB.
+            if (quality.jpeg != null && press == null) { val me = pos.size + 1; pages += me; val s = ByteArrayOutputStream().also { o -> val b = Export.onWhite(img); b.compress(Bitmap.CompressFormat.JPEG, quality.jpeg, o); b.recycle() }.toByteArray()
+                obj(me, "/Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(img.width * k)} ${n(img.height * k)}] /Contents ${me + 1} 0 R /Resources << /XObject << /I0 ${me + 2} 0 R >> >>"); obj(me + 1, "", "q ${n(img.width * k)} 0 0 ${n(img.height * k)} 0 0 cm /I0 Do Q".toByteArray())
+                obj(me + 2, "/Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /BitsPerComponent 8 /ColorSpace [/ICCBased 3 0 R] /Filter /DCTDecode", s); return }
             // Una striscia per immagine: ogni XObject resta piccolo e si comprime in parallelo.
             val st = strips(img, press, flat = true); val me = pos.size + 1; pages += me; val w = img.width; val h = img.height; fun tall(i: Int) = minOf(ROWS, h - i * ROWS)
             obj(me, "/Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(w * k)} ${n(h * k)}] /Contents ${me + 1} 0 R /Resources << /XObject << ${st.indices.joinToString(" ") { "/I$it ${me + 2 + it} 0 R" }} >> >>")

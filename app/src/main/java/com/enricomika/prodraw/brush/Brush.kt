@@ -3,7 +3,7 @@ package com.enricomika.prodraw.brush
 /** Gruppi dell'editor pennelli. */
 enum class Group(val label: String) {
     STROKE("Tracciato"), STABLE("Stabilizzazione"), TAPER("Estremità"), SHAPE("Forma"), GRAIN("Grana"),
-    RENDER("Resa"), WET("Colore bagnato"), COLOR("Variazione colore"), DYNAMICS("Dinamica"), PEN("Penna"), DUAL("Doppio"), PROPS("Proprietà")
+    RENDER("Resa"), WET("Colore bagnato"), COLOR("Variazione colore"), DYNAMICS("Dinamica"), PEN("Penna"), DUAL("Doppio"), MATTER("Materiale 3D"), PROPS("Proprietà"), ABOUT("Informazioni")
 }
 
 /** Ogni parametro si descrive da solo: l'editor e il salvataggio si generano da questa tabella. */
@@ -34,11 +34,19 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     GRAIN_SCALE(Group.GRAIN, "Scala", .1f, 4f, 1f),
     GRAIN_CONTRAST(Group.GRAIN, "Contrasto", .2f, 5f, 1f),
     GRAIN_BRIGHT(Group.GRAIN, "Luminosità", -1f, 1f, 0f),
+    /** Numero di una fusione dei livelli: come la grana agisce sulla punta. */
+    GRAIN_BLEND(Group.GRAIN, "Fusione della grana", 1f, 21f, 1f),
+    GRAIN_ANGLE(Group.GRAIN, "Angolo della grana", -180f, 180f, 0f),
     GRAIN_MOVING(Group.GRAIN, "La grana segue la punta", 0f, 1f, 0f, true),
+    /** Solo se la grana segue la punta: sotto lo zero gira al contrario. */
+    GRAIN_TURN(Group.GRAIN, "Rotazione con il tratto", -1f, 1f, 0f),
 
     FLOW(Group.RENDER, "Flusso", .01f, 1f, 1f),
     GLAZE(Group.RENDER, "Velatura uniforme", 0f, 1f, 0f, true),
     WET_EDGE(Group.RENDER, "Bordi bagnati", 0f, 1f, 0f),
+    BURN(Group.RENDER, "Bordi bruciati", 0f, 1f, 0f),
+    /** Con quale fusione il colore si scurisce, o si accende, su se stesso lungo il bordo. */
+    BURN_MODE(Group.RENDER, "Fusione dei bordi bruciati", 1f, 21f, 1f),
     /** Numero di una fusione dei livelli: come il tratto si unisce a ciò che c'è già sul livello. */
     BLEND(Group.RENDER, "Fusione del tratto", 0f, 25f, 0f),
 
@@ -70,16 +78,28 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     SPEED_FLOW(Group.DYNAMICS, "Velocità → flusso", -1f, 1f, 0f),
     SIZE_J(Group.DYNAMICS, "Dimensione casuale", 0f, 1f, 0f),
     FLOW_J(Group.DYNAMICS, "Flusso casuale", 0f, 1f, 0f),
+    ROUND_J(Group.DYNAMICS, "Rotondità casuale", 0f, 1f, 0f),
 
     PRESS_SIZE(Group.PEN, "Pressione → dimensione", 0f, 1f, 0f),
     PRESS_OPACITY(Group.PEN, "Pressione → opacità", 0f, 1f, 0f),
     PRESS_CURVE(Group.PEN, "Curva di pressione", .3f, 3f, 1f),
     TILT_SIZE(Group.PEN, "Inclinazione → dimensione", 0f, 5f, 0f),
     TILT_OPACITY(Group.PEN, "Inclinazione → trasparenza", 0f, 1f, 0f),
+    /** Sopra lo zero premendo la punta si schiaccia; sotto è schiacciata a mano leggera e premendo si apre. */
+    PRESS_ROUND(Group.PEN, "Pressione → schiacciamento", -1f, 1f, 0f),
+    TILT_ROUND(Group.PEN, "Inclinazione → schiacciamento", 0f, 1f, 0f),
 
     /** Come si combina la seconda punta: vedi [Brush.dual]. */
     DUAL_MODE(Group.DUAL, "Combinazione", 1f, 5f, 1f),
     DUAL_SIZE(Group.DUAL, "Dimensione della seconda punta", .1f, 3f, 1f),
+
+    // Sui modelli 3D: il tratto lascia anche questo materiale. La grana lo toglie dove è scura.
+    MATTER(Group.MATTER, "Dipingi anche il materiale", 0f, 1f, 0f, true),
+    METAL(Group.MATTER, "Metallo", 0f, 1f, 1f),
+    METAL_GRAIN(Group.MATTER, "Grana nel metallo", 0f, 1f, 0f),
+    ROUGH(Group.MATTER, "Ruvidità", 0f, 1f, .3f),
+    ROUGH_GRAIN(Group.MATTER, "Grana nella ruvidità", 0f, 1f, 0f),
+    MATTER_SCALE(Group.MATTER, "Scala della grana", .1f, 4f, 1f),
 
     MIN_SIZE(Group.PROPS, "Dimensione minima (px)", .5f, 500f, 1f),
     MAX_SIZE(Group.PROPS, "Dimensione massima (px)", 4f, 2000f, 100f),
@@ -99,7 +119,22 @@ data class Brush(
     val opacity: Float = 1f,
     /** Seconda punta di un pennello doppio: corre insieme alla prima e ne cambia la copertura. */
     val dual: Brush? = null,
+    /** Grana di metallo e ruvidità, con gli stessi nomi di [grain]. */
+    val sheen: String = "",
+    val author: String = "",
+    /** Quando è nato, in millisecondi; 0 se non si sa. */
+    val made: Long = 0,
+    /** La firma di chi l'ha fatto: tratti (vedi io.Signature) oppure "file:..." per un'immagine. */
+    val sign: String = "",
+    /** Com'era quando si è creato il punto di ripristino. */
+    val back: Brush? = null,
 ) {
+    /** Solo ciò che cambia il tratto. */
+    val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null)
+    /** Le immagini che usa, con quelle della seconda punta e del punto di ripristino. */
+    val files: List<String> get() = (listOf(shape, grain, sheen, sign) + dual?.files.orEmpty() + back?.files.orEmpty()).filter { it.startsWith("file:") }
+    /** Metallo e ruvidità scritti come un colore, se il pennello li dipinge. */
+    val finish: Int? get() = if (!on(P.MATTER)) null else (255 shl 24) or ((this[P.METAL] * 255 + .5f).toInt() shl 16) or ((this[P.ROUGH] * 255 + .5f).toInt() shl 8)
     /** Dove compare nell'elenco: i pennelli di serie ritoccati e copiati stanno tra i personali. */
     val category get() = if (custom && set in Defaults.sets) MINE else set
     operator fun get(p: P) = values[p] ?: p.def
@@ -155,6 +190,7 @@ object Defaults {
         b("acquerello", "Lavatura", "Acquerello", "macchia", "carta", .5f, .55f, P.SPACING to .06f, P.SCATTER to 1f, P.FLOW to .35f, P.WET_EDGE to .85f, P.GRAIN_DEPTH to .3f, P.GRAIN_SCALE to 1.4f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .4f, P.VAL_J to .03f, P.MAX_SIZE to 320f),
         b("acquerello-tondo", "Acquerello tondo", "Acquerello", "", "nuvole", .4f, .6f, P.SPACING to .05f, P.HARDNESS to .7f, P.FLOW to .4f, P.WET_EDGE to 1f, P.GRAIN_DEPTH to .45f, P.GRAIN_SCALE to 1.5f, P.PRESS_SIZE to .8f, P.TAPER_OUT to .1f, P.MAX_SIZE to 200f),
         b("sbavatura", "Sbavatura d'acqua", "Acquerello", "macchia", "nuvole", .55f, .4f, P.SPACING to .25f, P.JITTER to .4f, P.SCATTER to 1f, P.SIZE_J to .5f, P.FLOW to .3f, P.WET_EDGE to .7f, P.GRAIN_DEPTH to .6f, P.MAX_SIZE to 420f),
+        b("bordi-bruciati", "Lavis bruciato", "Acquerello", "macchia", "carta", .45f, .8f, P.SPACING to .06f, P.SCATTER to 1f, P.FLOW to .5f, P.WET_EDGE to .3f, P.BURN to .8f, P.GRAIN_DEPTH to .25f, P.GRAIN_SCALE to 1.3f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .3f, P.MAX_SIZE to 300f),
         // Aerografo
         b("aero-morbido", "Morbido", "Aerografo", size = .5f, opacity = .6f, v = arrayOf(P.SPACING to .06f, P.HARDNESS to 0f, P.FLOW to .18f, P.PRESS_OPACITY to .8f, P.STREAMLINE to 0f, P.MAX_SIZE to 800f)),
         b("aero-medio", "Medio", "Aerografo", size = .45f, opacity = .8f, v = arrayOf(P.SPACING to .05f, P.HARDNESS to .5f, P.FLOW to .3f, P.PRESS_OPACITY to .6f, P.STREAMLINE to 0f, P.MAX_SIZE to 600f)),
@@ -180,6 +216,7 @@ object Defaults {
         // Effetti
         b("coriandoli", "Coriandoli", "Effetti", size = .3f, v = arrayOf(P.SPACING to .7f, P.JITTER to 2.4f, P.SCATTER to 1f, P.ROUNDNESS to .5f, P.SIZE_J to .5f, P.HUE_J to 1f, P.MAX_SIZE to 120f)),
         b("stelle", "Stelle", "Effetti", "stella", "", .35f, 1f, P.SPACING to .8f, P.JITTER to 2.5f, P.SCATTER to 1f, P.SIZE_J to .9f, P.FLOW_J to .5f, P.MAX_SIZE to 140f),
+        b("foglia-oro", "Foglia d'oro", "Effetti", "macchia", "nuvole", .4f, 1f, P.SPACING to .06f, P.SCATTER to 1f, P.PRESS_SIZE to .3f, P.GRAIN_DEPTH to .55f, P.GRAIN_CONTRAST to 2.6f, P.GRAIN_BRIGHT to .3f, P.VAL_J to .08f, P.MATTER to 1f, P.METAL to 1f, P.ROUGH to .45f, P.ROUGH_GRAIN to .7f, P.MAX_SIZE to 260f).copy(sheen = "nuvole"),
         b("neon", "Luce al neon", "Effetti", size = .4f, opacity = .9f, v = arrayOf(P.SPACING to .05f, P.HARDNESS to .15f, P.FLOW to .35f, P.STREAMLINE to .6f, P.MAX_SIZE to 200f)),
     )
 
