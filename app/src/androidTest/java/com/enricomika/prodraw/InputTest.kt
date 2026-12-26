@@ -175,6 +175,22 @@ class InputTest {
             ui { ed.open(first) }; until { ed.openId == first && ed.busy == null }; assertNull(ed.refImage); assertFalse(ed.reference); idle()
         } finally { f.delete(); if (second.isNotEmpty()) app.store.delete(second) } }
 
+    @Test fun filesTravelBetweenApps() {
+        fun png(n: String, w: Int, h: Int, c: Int) = java.io.File(app.cacheDir, n).apply { outputStream().use { android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(c) }.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        val a = png("uno.png", 80, 40, 0xFFFF0000.toInt()); val b = png("due.png", 40, 80, 0xFF0000FF.toInt()); val uris = listOf(a, b).map { android.net.Uri.fromFile(it) }; val first = ed.openId!!; val made = HashSet<String>()
+        fun read(p: com.enricomika.prodraw.ui.Parcel): Pair<ByteArray, String> { val u = com.enricomika.prodraw.io.HandOver.offer(app, p.name, p.mime, p.make); assertEquals(p.mime, app.contentResolver.getType(u)); val n = app.contentResolver.query(u, null, null, null, null)!!.use { it.moveToFirst(); it.getString(0) }; return app.contentResolver.openInputStream(u)!!.use { it.readBytes() } to n }
+        try {
+            // In un disegno aperto due immagini diventano due livelli interi, senza toccare l'animazione.
+            ui { ed.received(uris) }; until("livelli") { doc.layers.size == 3 && ed.busy == null }; assertNull(doc.anim)
+            // Un livello esce da solo in PNG, col suo nome e con la trasparenza intorno.
+            val red = doc.layers[1]; val (one, n) = read(ed.parcel(red, null)!!); assertEquals("Immagine 1.png", n); val x = android.graphics.BitmapFactory.decodeByteArray(one, 0, one.size); assertEquals(1000, x.width); assertEquals(0xFFFF0000.toInt(), x.getPixel(500, 500)); assertEquals(0, x.getPixel(500, 100)); assertNull("i livelli privati non escono", ed.parcel(red.copy(secret = true), null))
+            val pdf = read(ed.parcel(com.enricomika.prodraw.io.Format.PDF, null)).first; assertEquals("%PDF", String(pdf, 0, 4)); until("pronto") { ed.busy == null }
+            var done = false; ui { ed.close { done = true } }; until("chiuso") { done }
+            // Dalla galleria un disegno si legge anche senza aprirlo; due file si importano uno dopo l'altro.
+            val art = app.store.list().first { it.id == first }; val whole = read(ed.parcel(art)).first; val y = android.graphics.BitmapFactory.decodeByteArray(whole, 0, whole.size); assertEquals(1000, y.width); assertEquals(0xFF0000FF.toInt(), y.getPixel(500, 500)); until("chiuso di nuovo") { ed.busy == null }; assertNull(ed.openId)
+            val before = app.store.list().map { it.id }.toSet(); ui { ed.received(uris) }; until("secondo file") { ed.openId != null && ed.title == "due" && ed.busy == null }; ui { done = false; ed.close { done = true } }; until("chiuso") { done }; val got = app.store.list().filter { it.id !in before }; made += got.map { it.id }; assertEquals(setOf("uno", "due"), got.map { it.name }.toSet())
+        } finally { a.delete(); b.delete(); made.forEach(app.store::delete); app.store.delete(first) } }
+
     private fun until(why: String, ms: Long = 40000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; var ok = false; while (!ok && SystemClock.uptimeMillis() < end) { ui { ok = f() }; if (!ok) SystemClock.sleep(50) }; assertTrue("$why: ${ed.message}", ok); idle() }
 
     @Test fun modelIsTurnedByFingersAndPaintedByPen() {

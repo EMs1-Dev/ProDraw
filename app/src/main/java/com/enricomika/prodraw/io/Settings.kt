@@ -44,6 +44,9 @@ class Settings(ctx: Context) {
     private val seen = java.io.File(ctx.noBackupFilesDir, "benvenuto")
     var fresh: Boolean get() = !seen.exists(); set(v) { if (v) seen.delete() else runCatching { seen.createNewFile() } }
 
+    /** Numero dell'ultima versione di cui si sono viste le novità; 0 per chi arriva da prima che si contasse. */
+    var lastSeen: Int get() = sp.getInt("lastSeenVersion", 0); set(v) = sp.edit().putInt("lastSeenVersion", v).apply()
+
     var prefs: Prefs
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
             getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true)) }

@@ -170,7 +170,23 @@ data class Doc(
     val anim: Anim? = null,
     /** Metallo e ruvidità di un modello 3D dove nessun livello di materiale dice altro. */
     val metal: Float = 0f, val rough: Float = .6f,
+    /** Di un modello 3D: quale parte si sta dipingendo, i disegni delle altre (nullo al posto di questa) e se questa è nascosta. */
+    val part: Int = 0, val rest: List<Doc?> = emptyList(), val veiled: Boolean = false,
+    /** Luci e ambiente: valgono per tutto il modello. */
+    val scene: Scene = Scene(),
 ) {
+    // ---- parti di un modello ----
+    /** Il disegno di ogni parte, compresa questa. */
+    val sheets: List<Doc> get() = if (rest.isEmpty()) listOf(this) else rest.map { it ?: this }
+    /** Lo stesso modello, ma si dipinge la parte [k]. */
+    fun turned(k: Int): Doc { val n = rest.getOrNull(k) ?: return this; return n.copy(part = k, rest = rest.mapIndexed { i, o -> if (i == k) null else if (i == part) alone() else o }, scene = scene) }
+    /** Solo questa parte. */
+    fun alone() = copy(part = 0, rest = emptyList(), scene = Scene())
+    fun updatePart(k: Int, f: (Doc) -> Doc) = if (k == part) f(this) else copy(rest = rest.mapIndexed { i, o -> if (i == k && o != null) f(o) else o })
+    val veils: Set<Int> get() = sheets.withIndex().filter { it.value.veiled }.map { it.index }.toSet()
+    /** Vero se le due parti si vedono allo stesso modo. */
+    fun looks(o: Doc) = layers === o.layers && groups === o.groups && background == o.background && backgroundVisible == o.backgroundVisible && metal == o.metal && rough == o.rough && w == o.w && h == o.h && depth == o.depth
+
     /** Byte per pixel dei livelli; le maschere ne usano sempre uno. */
     val bpp get() = if (depth == 16) 8 else 4
     val cols get() = (w + TILE - 1) / TILE
@@ -189,7 +205,7 @@ data class Doc(
     /** Com'è il disegno per gli altri: i livelli privati sono nascosti. */
     fun hiding() = if (hasSecret) copy(layers = layers.map { if (it.secret) it.copy(visible = false) else it }) else this
     /** Come [hiding], ma i livelli privati (e quelli ritagliati su di essi) spariscono proprio. */
-    fun public(): Doc {
+    fun public(): Doc { if (rest.isNotEmpty()) return alone().public()
         if (layers.none { it.secret || it.material }) return this
         val gone = HashSet<Int>()
         fun walk(ns: List<Node>) { var cut = false; for (n in ns) { if (n is Node.Leaf && n.layer.material) { gone += n.id; continue }; val s = n is Node.Leaf && n.layer.secret; if (!n.clip) cut = s; if (cut || s) gone += n.id; if (n is Node.Branch) walk(n.children) } }

@@ -36,5 +36,11 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <!-- I file trascinati in altre app: si leggono solo con il permesso che accompagna il trascinamento. -->
+        <provider
+            android:name=".io.HandOver"
+            android:authorities="${applicationId}.drag"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

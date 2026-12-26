@@ -33,6 +33,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.enricomika.prodraw.engine.Fmt
 import com.enricomika.prodraw.engine.Mesh
 import com.enricomika.prodraw.engine.Program
+import com.enricomika.prodraw.engine.Scene
+import com.enricomika.prodraw.engine.reliefOf
+import com.enricomika.prodraw.engine.wrap
 import com.enricomika.prodraw.engine.Shaders
 import com.enricomika.prodraw.engine.Tex
 import com.enricomika.prodraw.io.Finish
@@ -62,7 +65,8 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /** Quello che la realtà aumentata deve mostrare: una copia, indipendente dal disegno aperto. */
-class ArScene(val mesh: Mesh, val colors: Bitmap, val finish: Finish) { companion object { @Volatile var now: ArScene? = null } }
+class ArSheet(val colors: Bitmap, val finish: Finish, val shown: Boolean = true)
+class ArScene(val mesh: Mesh, val sheets: List<ArSheet>, val light: Scene = Scene()) { companion object { @Volatile var now: ArScene? = null } }
 
 /** Il modello appoggiato su una superficie vera, vista dalla fotocamera. Un tocco lo mette, un dito lo sposta, due lo ingrandiscono e lo girano. */
 class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
@@ -80,7 +84,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         view = GLSurfaceView(this).apply { preserveEGLContextOnPause = true; setEGLContextClientVersion(3); setEGLConfigChooser(8, 8, 8, 8, 16, 0); setRenderer(this@ArActivity); setOnTouchListener { _, e -> touch(e); true } }
         setContent { ProTheme(false) { Box(Modifier.fillMaxSize()) { AndroidView({ FrameLayout(it).apply { addView(view, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)) } }, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
-                PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, "Chiudi la realtà aumentata") { finish() }; if (placed) PillButton(Icons.Reset, "Rimetti da capo") { commands += { anchor?.detach(); anchor = null; grow = 1f; spin = 0f; placed = false } } }
+                PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, "Chiudi la realtà aumentata") { finish() }; if (placed) PillButton(Icons.Reset, "Rimetti da capo") { commands += { anchor?.detach(); anchor = null; grow = 1f; spin = 0f; placed = false } }; if (placed && scene?.light?.take?.let { it >= 0 } == true) PillButton(if (playing) Icons.Pause else Icons.Play, if (playing) "Ferma" else "Riproduci") { playing = !playing } }
                 if (hint.isNotEmpty()) PillRow(Modifier.align(Alignment.BottomCenter)) { Text(hint, Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 14.sp) } } } } }
     }
 
@@ -127,7 +131,8 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
     private var grow = 1f; private var spin = 0f; private var face = 0f
     private var width = 1; private var height = 1
     private var back = 0; private lateinit var backProg: Program; private lateinit var solidProg: Program; private lateinit var floorProg: Program
-    private var tex: Tex? = null; private var shine: Tex? = null
+    private var tex: List<Tex> = emptyList(); private var shine: List<Tex?> = emptyList(); private var relief: List<Tex?> = emptyList(); private var from = 0L
+    private var playing by mutableStateOf(true)
     private val bufs = IntArray(3)
     private val screen = floats(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); private val seen = floats(FloatArray(8))
     private val base = scene?.mesh?.data?.let { d -> var m = Float.MAX_VALUE; for (i in d.indices step 8) m = minOf(m, d[i + 1]); m } ?: 0f
@@ -145,8 +150,8 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         for (p in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p, GL_CLAMP_TO_EDGE)
         backProg = Program(Shaders.AR_BACK_VS, Shaders.AR_BACK_FS); solidProg = Program(Shaders.AR_VS, Shaders.AR_FS); floorProg = Program(Shaders.AR_VS, Shaders.AR_FLOOR_FS)
         fun up(b: Bitmap): Tex { val a = if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false); val q = ByteBuffer.allocateDirect(a.rowBytes * a.height); a.copyPixelsToBuffer(q); q.flip(); return Tex(a.width, a.height, Fmt.RGBA8, mips = true).apply { upload(0, 0, w, h, q); genMips() } }
-        tex = up(s.colors); shine = s.finish.map?.let(::up); glGenBuffers(3, bufs, 0)
-        val v = floats(s.mesh.data); glBindBuffer(GL_ARRAY_BUFFER, bufs[0]); glBufferData(GL_ARRAY_BUFFER, s.mesh.data.size * 4, v, GL_STATIC_DRAW); glBindBuffer(GL_ARRAY_BUFFER, 0)
+        tex = s.sheets.map { up(it.colors) }; shine = s.sheets.map { it.finish.map?.let(::up) }; relief = s.mesh.pieces.map { runCatching { reliefOf(it) }.getOrNull() }; glGenBuffers(3, bufs, 0)
+        val v = floats(s.mesh.data); glBindBuffer(GL_ARRAY_BUFFER, bufs[0]); glBufferData(GL_ARRAY_BUFFER, s.mesh.data.size * 4, v, if (s.mesh.rig != null) GL_DYNAMIC_DRAW else GL_STATIC_DRAW); glBindBuffer(GL_ARRAY_BUFFER, 0)
         val i = ByteBuffer.allocateDirect(s.mesh.idx.size * 4).order(ByteOrder.nativeOrder()); i.asIntBuffer().put(s.mesh.idx); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufs[1]); glBufferData(GL_ELEMENT_ARRAY_BUFFER, i.capacity(), i, GL_STATIC_DRAW); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0) }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { width = w; height = h; glViewport(0, 0, w, h) }
@@ -167,9 +172,12 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         val m = FloatArray(16); a.pose.toMatrix(m, 0); val pos = floatArrayOf(m[12], m[13], m[14]); val k = SIZE * grow; Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, pos[0], pos[1], pos[2]); Matrix.rotateM(m, 0, Math.toDegrees((face + spin).toDouble()).toFloat(), 0f, 1f, 0f); Matrix.scaleM(m, 0, k, k, k)
         val sh = m.copyOf(); Matrix.translateM(m, 0, 0f, -base, 0f); quad(sh, vp)
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); val sc = scene!!
-        solidProg.use(); solidProg.tex("uTex", 0, tex).tex("uMat", 1, shine).i("uHasMat", shine != null).f("uFinish", sc.finish.metal, sc.finish.rough).f("uEye", c.pose.tx(), c.pose.ty(), c.pose.tz()).f("uBright", (.55f + light).coerceIn(.35f, 1.25f)); matrices(solidProg, m, vp)
+        val take = sc.mesh.rig?.takes?.getOrNull(sc.light.take); if (take != null && playing) { val now = android.os.SystemClock.uptimeMillis(); if (from == 0L) from = now; val v = floats(sc.mesh.posed(sc.light.take, wrap((now - from) / 1000f * sc.light.speed, take.seconds)).data); glBindBuffer(GL_ARRAY_BUFFER, bufs[0]); glBufferData(GL_ARRAY_BUFFER, v.capacity() * 4, v, GL_DYNAMIC_DRAW) }
+        // Le luci scelte dall'utente stanno attorno al modello, dalla parte di chi l'ha appoggiato.
+        solidProg.use(); sc.light.copy(follow = false).apply(solidProg, floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), face); solidProg.f("uEye", c.pose.tx(), c.pose.ty(), c.pose.tz()).f("uBright", (.55f + light).coerceIn(.35f, 1.25f)); matrices(solidProg, m, vp)
         glBindBuffer(GL_ARRAY_BUFFER, bufs[0]); for ((i, n) in intArrayOf(3, 3, 2).withIndex()) { glEnableVertexAttribArray(i); glVertexAttribPointer(i, n, GL_FLOAT, false, 32, i * 12) }
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufs[1]); glDrawElements(GL_TRIANGLES, sc.mesh.idx.size, GL_UNSIGNED_INT, 0); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0); glBindBuffer(GL_ARRAY_BUFFER, 0); for (i in 0..2) glDisableVertexAttribArray(i); glDisable(GL_DEPTH_TEST) }
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufs[1]); for ((k, p) in sc.mesh.pieces.withIndex()) { val q = sc.sheets[k]; if (!q.shown) continue
+            solidProg.tex("uTex", 0, tex[k]).tex("uMat", 1, shine[k]).i("uHasMat", shine[k] != null).f("uFinish", q.finish.metal, q.finish.rough).tex("uRelief", 2, relief[k]).i("uHasRelief", relief[k] != null); glDrawElements(GL_TRIANGLES, p.to - p.from, GL_UNSIGNED_INT, p.from * 4) }; glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0); glBindBuffer(GL_ARRAY_BUFFER, 0); for (i in 0..2) glDisableVertexAttribArray(i); glDisable(GL_DEPTH_TEST) }
 
     private fun matrices(p: Program, m: FloatArray, vp: FloatArray) { glUniformMatrix4fv(glGetUniformLocation(p.id, "uModel"), 1, false, m, 0); glUniformMatrix4fv(glGetUniformLocation(p.id, "uVP"), 1, false, vp, 0) }
 

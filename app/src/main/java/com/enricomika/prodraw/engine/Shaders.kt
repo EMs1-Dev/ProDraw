@@ -112,34 +112,45 @@ vec3 enc(vec3 c){ c=clamp(c,0.,1.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))
 uniform mat3 uRot; uniform vec2 uC,uScreen; uniform float uS;
 vec4 eye(vec3 p){ vec3 q=uRot*p; float w=1.-q.z/4.; return vec4(uC*w+uS*vec2(q.x,-q.y),3.3333*w-3.0333,w); }"""
     const val MODEL_VS = "#version 300 es\n" + """
-layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; out vec2 vUv; out vec3 vN;
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; out vec2 vUv; out vec3 vN,vP;
 """+EYE+"""
-void main(){ vec4 e=eye(p); vUv=t; vN=uRot*n; gl_Position=vec4(e.xy/uScreen*2.-e.w,e.z,e.w); }"""
+void main(){ vec4 e=eye(p); vUv=t; vN=uRot*n; vP=uRot*p; gl_Position=vec4(e.xy/uScreen*2.-e.w,e.z,e.w); }"""
     const val NONE_FS = HEAD + "void main(){}"
-    /** Luce su una superficie: colore, metallo e ruvidità. L'ambiente è un cielo chiaro sopra un piano scuro, più sfocato dove è ruvido. */
+    /** Luce su una superficie: colore, metallo e ruvidità. L'ambiente ha un sopra, un sotto, un orizzonte e un bagliore, più sfocati dove è ruvido. */
     private const val LIT = """
-vec3 sky(vec3 r,float g){ float w=.05+g*.95; float e=mix(.16,.95,smoothstep(-w,w,r.y+.08)); e-=.22*(1.-g)*smoothstep(.25,0.,abs(r.y+.06)); return vec3(e)*mix(vec3(1.05,1.,.94),vec3(.95,1.,1.06),smoothstep(-.4,.6,r.y)); }
-vec3 lit(vec3 k,vec3 n,vec3 v,vec3 L,float side,float m,float g){ float nv=max(dot(n,v),.02),d=max(dot(n,L),0.),nh=max(dot(n,normalize(L+v)),0.),a=max(g*g,.03),a2=a*a,q=nh*nh*(a2-1.)+1.; float D=min(a2/(3.14159*q*q)*.25*d,6.);
- float s=mix(.37+.11*n.y+.5*d,.2+.05*n.y+.76*d,side); vec3 F0=mix(vec3(.04),k,m); vec3 F=F0+(max(vec3(1.-g),F0)-F0)*pow(1.-nv,5.);
- vec3 c=k*s*(1.-m)+F*(sky(reflect(-v,n),g)*mix(1.,.6,side)+D*1.6);
+uniform vec3 uLow,uHigh,uFloor,uSky,uBand,uGlow,uGlowAt; uniform float uWide,uExposure; uniform int uLights; uniform vec3 uL[6],uLC[6]; uniform mat3 uAround;
+vec3 sky(vec3 r,float g){ float w=.05+g*.95; vec3 e=mix(uFloor,uSky,smoothstep(-w,w,r.y+.08)); e+=uBand*(1.-g)*smoothstep(.25,0.,abs(r.y+.06)); float k=uWide+g*g*.8; return max(e+uGlow*exp(-(1.-dot(r,uGlowAt))/(k*k))*min(1.,uWide*1.5/k+.12),0.); }
+vec3 squash(vec3 c){ return mix(c,1.-.15*exp(-(c-.85)/.15),step(.85,c)); }
+vec3 lit(vec3 k,vec3 n,vec3 v,float m,float g,float ao){ float nv=max(dot(n,v),.02),a=max(g*g,.03),a2=a*a; vec3 F0=mix(vec3(.04),k,m),F=F0+(max(vec3(1.-g),F0)-F0)*pow(1.-nv,5.),kd=k*(1.-m); vec3 wn=uAround*n;
+ vec3 c=(kd*mix(uLow,uHigh,wn.y*.5+.5)+F*sky(uAround*reflect(-v,n),g))*ao;
+ for(int i=0;i<uLights;i++){ vec3 L=uL[i]; float d=max(dot(n,L),0.),nh=max(dot(n,normalize(L+v)),0.),q=nh*nh*(a2-1.)+1.,D=min(a2/(3.14159*q*q)*.25*d,6.); c+=uLC[i]*(kd*d*.5+F*D*1.6); }
  // Le luci forti si comprimono invece di bruciare.
- return mix(c,1.-.15*exp(-(c-.85)/.15),step(.85,c)); }
+ return squash(c*uExposure); }
+"""
+    /** Il rilievo del file: la direzione delle coordinate si ricava dai pixel vicini. */
+    private const val BUMP = """
+uniform sampler2D uRelief; uniform bool uHasRelief;
+vec3 bump(vec3 n,vec3 p,vec2 u,out float ao){ ao=1.; if(!uHasRelief) return n; vec3 t=texture(uRelief,u).xyz; ao=t.z; vec2 q=t.xy*2.-1.; if(dot(q,q)<.0004) return n; vec3 dx=dFdx(p),dy=dFdy(p); vec2 a=dFdx(u),b=dFdy(u); float det=a.x*b.y-a.y*b.x; if(det==0.) return n; det=sign(det);
+ vec3 T=(dx*b.y-dy*a.y)*det,B=(dy*a.x-dx*b.x)*det; T-=n*dot(n,T); B-=n*dot(n,B); float l=dot(T,T),m=dot(B,B); if(l==0.||m==0.) return n; return normalize(T*inversesqrt(l)*q.x-B*inversesqrt(m)*q.y+n*sqrt(max(1.-dot(q,q),.01))); }
 """
     const val MODEL_FS = HEAD + """
-in vec2 vUv; in vec3 vN; uniform sampler2D uTex,uMat,uSel; uniform bool uHasMat,uHasSel; uniform vec2 uFinish; uniform int uLight; out vec4 o;
-"""+LIT+"""
-void main(){ vec4 c=texture(uTex,vUv); if(uLight<0){ o=c; return; } vec3 k=c.rgb+vec3(.74)*(1.-c.a); vec2 mg=uHasMat?texture(uMat,vUv).rg:uFinish;
- if(uLight>0){ vec3 n=normalize(vN); if(n.z<0.) n=-n; k=lit(k,n,vec3(0.,0.,1.),uLight==1?normalize(vec3(.38,.62,.68)):normalize(vec3(-.86,.4,.32)),uLight==1?0.:1.,mg.x,mg.y); }
+in vec2 vUv; in vec3 vN,vP; uniform sampler2D uTex,uMat,uSel; uniform bool uHasMat,uHasSel,uLit,uFade; uniform vec2 uFinish; out vec4 o;
+"""+LIT+BUMP+"""
+void main(){ vec4 c=texture(uTex,vUv); if(uFade){ o=c; return; } vec3 k=c.rgb+vec3(.74)*(1.-c.a); vec2 mg=uHasMat?texture(uMat,vUv).rg:uFinish;
+ if(uLit){ vec3 n=normalize(vN); if(n.z<0.) n=-n; float ao; n=bump(n,vP,vUv,ao); k=lit(k,n,vec3(0.,0.,1.),mg.x,mg.y,ao); }
  if(uHasSel){ float s=texture(uSel,vUv).r; vec2 f=gl_FragCoord.xy; float st=smoothstep(.42,.5,abs(fract((f.x-f.y)/14.)-.5)); k=mix(mix(k*.72,mix(k,vec3(.55,.6,.7),.55),st),k,s); float g=length(vec2(dFdx(s),dFdy(s))); k=mix(k,vec3(1.,.72,.42),clamp(g*2.,0.,.9)); }
  o=vec4(k,1.); }"""
+    /** L'ambiente come sfondo, sfocato perché resti dietro. */
+    const val BACKDROP_FS = HEAD + "uniform vec2 uScreen; out vec4 o;\n" + LIT + """
+void main(){ vec2 p=(gl_FragCoord.xy*2.-uScreen)/min(uScreen.x,uScreen.y); o=vec4(squash(sky(uAround*normalize(vec3(p.x*.55,-p.y*.55,-1.)),.42)*uExposure),1.); }"""
     // ---- Realtà aumentata ----
     const val AR_VS = "#version 300 es\n" + """
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; uniform mat4 uModel,uVP; out vec2 vUv; out vec3 vN,vP;
 void main(){ vec4 w=uModel*vec4(p,1.); vP=w.xyz; vN=mat3(uModel)*n; vUv=t; gl_Position=uVP*w; }"""
     const val AR_FS = HEAD + """
 in vec2 vUv; in vec3 vN,vP; uniform sampler2D uTex,uMat; uniform bool uHasMat; uniform vec2 uFinish; uniform vec3 uEye; uniform float uBright; out vec4 o;
-"""+LIT+"""
-void main(){ vec4 c=texture(uTex,vUv); vec3 k=c.rgb+vec3(.74)*(1.-c.a); vec2 mg=uHasMat?texture(uMat,vUv).rg:uFinish; vec3 v=normalize(uEye-vP),n=normalize(vN); if(dot(n,v)<0.) n=-n; o=vec4(lit(k,n,v,normalize(vec3(.4,.8,.45)),0.,mg.x,mg.y)*uBright,1.); }"""
+"""+LIT+BUMP+"""
+void main(){ vec4 c=texture(uTex,vUv); vec3 k=c.rgb+vec3(.74)*(1.-c.a); vec2 mg=uHasMat?texture(uMat,vUv).rg:uFinish; vec3 v=normalize(uEye-vP),n=normalize(vN); if(dot(n,v)<0.) n=-n; float ao; n=bump(n,vP,vUv,ao); o=vec4(lit(k,n,v,mg.x,mg.y,ao)*uBright,1.); }"""
     /** Macchie sul pavimento: l'ombra sotto il modello, o la superficie trovata. */
     const val AR_FLOOR_FS = HEAD + """
 in vec2 vUv; in vec3 vN,vP; uniform vec4 uTint; uniform bool uShadow; out vec4 o;

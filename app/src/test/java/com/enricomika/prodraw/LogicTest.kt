@@ -24,6 +24,12 @@ class LogicTest {
     private fun run(s: StrokeSpec, pts: List<Pt>, total: Float = -1f) = StrokeBuilder(s, total).apply { pts.forEach { add(it) }; finish() }
     private fun line(n: Int = 40, p: (Int) -> Float = { 1f }) = (0..n).map { Pt(10f + it * 5f, 50f, p(it), t = it * 8L) }
 
+    @Test fun newsFollowTheVersion() {
+        assertEquals("le novità sono di un'altra versione", BuildConfig.VERSION_NAME, WhatsNew.VERSION); assertTrue(WhatsNew.news.isNotEmpty())
+        val log = java.io.File("../CHANGELOG.md").readText(); assertTrue("manca la sezione ${BuildConfig.VERSION_NAME} nel CHANGELOG", Regex("(?m)^## ${Regex.escape(BuildConfig.VERSION_NAME)} - ").containsMatchIn(log))
+        assertEquals(WhatsNew.Intro.Welcome, WhatsNew.intro(0, 2, true)); assertEquals("chi arriva dalla 0.1 non ha nessun numero", WhatsNew.Intro.News, WhatsNew.intro(0, 2, false)); assertEquals(WhatsNew.Intro.News, WhatsNew.intro(1, 2, false)); assertEquals(WhatsNew.Intro.None, WhatsNew.intro(2, 2, false))
+    }
+
     @Test fun strokeReachesBothEndsWithoutGaps() {
         for (b in listOf(plain, plain.with(P.STREAMLINE, .8f), plain.with(P.STABILIZE, 1f))) {
             val o = run(spec(b), line()).out; val xs = (0 until o.n).map { o.data[it * Dabs.STRIDE] }

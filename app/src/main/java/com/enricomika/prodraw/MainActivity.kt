@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.content.ClipDescription
+import android.view.DragEvent
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
@@ -73,11 +75,23 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(ed.openId) { canvas.visibility = if (ed.openId == null) View.INVISIBLE else View.VISIBLE }
                 LaunchedEffect(ed.space.p3) { window.colorMode = if (ed.space.p3) android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT }
                 if (ed.openId == null) GalleryScreen(ed) else EditorScreen(ed, ::export, ::share) { ed.exportLapse(it.first, deliver(it.second)) }
-                ed.busy?.let { Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { Text(it) } } }
+                ed.ask?.let { com.enricomika.prodraw.ui.VariantsDialog(it) }
+                ed.video?.let { com.enricomika.prodraw.ui.VideoDialog(ed, it) }
+                if (ed.dropping) com.enricomika.prodraw.ui.DropHere(ed)
+                ed.busy?.let { Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(it); if (ed.canQuit) androidx.compose.material3.TextButton(ed::quitWork) { Text("Annulla") } } } } }
             }
         } }
-        setContentView(FrameLayout(this).apply { addView(canvas, FrameLayout.LayoutParams(-1, -1)); addView(ui, FrameLayout.LayoutParams(-1, -1)) })
+        setContentView(FrameLayout(this).apply { setOnDragListener { _, e -> drop(e) }; addView(canvas, FrameLayout.LayoutParams(-1, -1)); addView(ui, FrameLayout.LayoutParams(-1, -1)) })
     }
+
+    /** File lasciati da un'altra app. I nostri, che hanno un segno, non rientrano. */
+    private fun drop(e: DragEvent): Boolean { when (e.action) {
+        DragEvent.ACTION_DRAG_STARTED -> return e.localState == null && e.clipDescription?.let { d -> (0 until d.mimeTypeCount).any { !d.getMimeType(it).startsWith("text/") || d.getMimeType(it) == ClipDescription.MIMETYPE_TEXT_URILIST } } == true
+        DragEvent.ACTION_DRAG_ENTERED -> ed.dropping = true
+        DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> ed.dropping = false
+        // Il permesso di leggere i file dura finché vive l'attività.
+        DragEvent.ACTION_DROP -> { ed.dropping = false; val l = e.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }.orEmpty().filter { it.scheme == "content" }; if (l.isEmpty()) return false; requestDragAndDropPermissions(e); ed.received(l) } }
+        return true }
 
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
         if (ed.openId != null) when (e.actionMasked) { MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT -> touch.onHover(e) }

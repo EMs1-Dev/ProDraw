@@ -82,6 +82,7 @@ import com.enricomika.prodraw.engine.Layer
 import com.enricomika.prodraw.engine.Textures
 import com.enricomika.prodraw.io.FingerMode
 import com.enricomika.prodraw.engine.animated
+import com.enricomika.prodraw.engine.paged
 import com.enricomika.prodraw.io.Format
 import kotlin.math.roundToInt
 
@@ -119,6 +120,7 @@ fun LayersPanel(ed: Editor, modifier: Modifier) {
         if (ed.hasModel) PillButton(Icons.Shine, "Nuovo livello di materiale", size = 38.dp) { e.addMaterial() }
         PillButton(Icons.Plus, "Nuovo livello", size = 38.dp) { e.addLayer() }
     }) {
+        PartsRow(ed, doc)
         Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) {
             var n = -1
             rows.forEach { r -> androidx.compose.runtime.key(r.node.id) { val node = r.node; val id = node.id; val dragged = drag == id
@@ -183,7 +185,7 @@ private fun LayerRow(ed: Editor, l: Layer, active: Boolean, maskActive: Boolean,
     val s = skin; val sh = RoundedCornerShape(18.dp)
     Row(Modifier.fillMaxWidth().padding(start = if (l.clip) 16.dp else 0.dp).height(56.dp).clip(sh).alpha(if (faded) .55f else 1f).background(if (active) s.accent.copy(alpha = .22f) else if (picked) s.accent.copy(alpha = .16f) else s.raised).border(if (active || picked) 1.5.dp else 0.dp, if (active) s.accent else if (picked) s.accent.copy(alpha = .7f) else Color.Transparent, sh).then(swipe).clickable(onClick = onClick).padding(horizontal = 7.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (l.clip) Icon(Icons.Clip, "Maschera di ritaglio", Modifier.size(16.dp), tint = s.dim)
-        Thumb(thumb, active && !maskActive && l.mask != null) { if (l.mask == null) onClick() else ed.engine.touch { it.copy(activeId = l.id, editMask = false) } }
+        Thumb(thumb, active && !maskActive && l.mask != null, Modifier.dragOut(l) { ed.parcel(l, thumb) }) { if (l.mask == null) onClick() else ed.engine.touch { it.copy(activeId = l.id, editMask = false) } }
         if (l.mask != null) Thumb(mask, maskActive, Modifier.alpha(if (l.maskOn) 1f else .4f)) { ed.engine.touch { it.copy(activeId = l.id, editMask = true) } }
         Column(Modifier.weight(1f)) {
             Text(l.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
@@ -389,11 +391,13 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
                     if (ed.space.cmyk) SwitchRow("Anteprima di stampa", ed.proof, "Mostra i colori come usciranno dagli inchiostri") { ed.showProof(it) }
                     MenuRow(Icons.Info, "Informazioni e statistiche", ed.space.kind.label) { info = true } }
                 ATab.VIDEO -> VideoTab(ed)
-                ATab.SHARE -> { val moving = ed.engine.state.collectAsState().value.doc?.animated == true
-                    if (moving) { Label("Animazione"); Chips(listOf(720, 1080, 4096), ed.motionSide, { if (it > 2000) "Misura piena" else "Fino a $it px" }) { ed.motionSide = it } }
-                    if (ed.hasModel) Label("Modello 3D")
-                    for (f in Format.entries.filter { (moving || !it.moving) && (ed.hasModel || !it.solid) }.sortedBy { !it.moving && !it.solid }) { if (f == Format.PNG && (moving || ed.hasModel)) Label(if (ed.hasModel) "Texture" else "Fotogramma attuale")
-                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { MenuRow(Icons.Share, f.label, f.note) { onExport(f, true) } }; PillButton(Icons.Save, "Salva ${f.label} sul dispositivo", size = 42.dp) { onExport(f, false) } } } }
+                ATab.SHARE -> { val now = ed.engine.state.collectAsState().value.doc; val moving = now?.animated == true || ed.hasModel; val pages = now?.paged == true
+                    LaunchedEffect(Unit) { ed.refreshPreview() }; Text("Per portare un file in un'altra app a schermo diviso, tieni premuto un formato e trascinalo.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim)
+                    if (pages) { Label("Tutte le pagine"); for ((f, n, t) in listOf(Triple(Format.PDF, "PDF di più pagine", "Tutte le pagine visibili, in ordine"), Triple(Format.FRAMES, "Immagini PNG", "Un'immagine per pagina, in un archivio"))) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, n, t) { onExport(f, true) } }; PillButton(Icons.Save, "Salva $n sul dispositivo", size = 42.dp) { onExport(f, false) } }; Label("Pagina attuale") }
+                    if (moving) { Label(if (ed.hasModel) "Video e immagini animate" else "Animazione"); Chips(listOf(720, 1080, 4096), ed.motionSide, { if (it > 2000) "Misura piena" else "Fino a $it px" }) { ed.motionSide = it } }
+                    if (ed.hasModel && now?.scene?.moving != true) Text("Il video riprende il modello che si muove: scegli il movimento dal pulsante ▷ sotto il modello.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+                    for (f in Format.entries.filter { (moving || !it.moving) && (ed.hasModel || !it.solid) && !(pages && it == Format.PDF) }.sortedBy { !it.moving && !it.solid }) { if (f == Format.GLB) Label("Modello 3D"); if (f == Format.PNG && (moving || ed.hasModel)) Label(if (ed.hasModel) ed.parts.getOrNull(now?.part ?: 0)?.let { "Texture di “$it”" } ?: "Texture" else "Fotogramma attuale")
+                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, f.label, f.note) { onExport(f, true) } }; PillButton(Icons.Save, "Salva ${f.label} sul dispositivo", size = 42.dp) { onExport(f, false) } } } }
                 ATab.PREFS -> PrefsTab(ed)
                 ATab.HELP -> GesturesTab(ed)
                 ATab.KEYS -> KeysTab()

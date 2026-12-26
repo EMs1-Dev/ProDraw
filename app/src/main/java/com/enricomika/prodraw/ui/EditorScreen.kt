@@ -76,7 +76,8 @@ import com.enricomika.prodraw.engine.Masks
 import com.enricomika.prodraw.engine.SymType
 import com.enricomika.prodraw.engine.Tool
 import com.enricomika.prodraw.engine.V
-import com.enricomika.prodraw.engine.animated
+import com.enricomika.prodraw.engine.framed
+import com.enricomika.prodraw.engine.paged
 import com.enricomika.prodraw.input.TMode
 import com.enricomika.prodraw.io.Format
 import kotlin.math.PI
@@ -136,14 +137,14 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 if (more) PillButton(Icons.Quick, "Menu rapido", ed.quickAt != null) { ed.run(com.enricomika.prodraw.Act.QUICK) }
             }
             // Barra della modalità in corso, e sotto i fotogrammi
-            val animated = st.doc?.animated == true
+            val animated = st.doc?.framed == true
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 66.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 when { ed.filling -> FillBar(ed); ed.mode == Mode.SELECT -> SelectBar(ed, st.doc?.selection != null); ed.mode == Mode.TRANSFORM -> TransformBar(ed); ed.mode == Mode.FILTER -> FilterBar(ed); ed.mode == Mode.GUIDE -> GuideBar(ed); ed.mode == Mode.CROP -> CropBar(ed); ed.mode == Mode.SHAPE -> ShapeBar(ed)
                     ed.shapeLabel != null -> PillRow { Text(ed.shapeLabel ?: "", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 14.sp) }
                     ed.drawn != null && ed.panel == null && ed.mode == Mode.DRAW -> PillRow { Text(ed.drawn?.shape?.label ?: "", Modifier.padding(start = 14.dp, end = 6.dp), fontSize = 14.sp); Chip("Modifica", true, Icons.Pencil) { ed.startShape() } }
                     ed.carried != null && ed.panel == null && ed.mode == Mode.DRAW -> CarriedPill(ed, false) { ed.dropCarried(true) } }
                 if (ed.hasModel && ed.mode == Mode.DRAW && !ed.filling) ModelBar(ed)
-                if (animated && ed.mode == Mode.DRAW && !ed.filling) Timeline(ed, st.doc!!)
+                if (animated && ed.mode == Mode.DRAW && !ed.filling) { if (st.doc!!.paged) Pages(ed, st.doc!!) else Timeline(ed, st.doc!!) }
             }
             ReferenceWindow(ed, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() })
             // Pannelli
@@ -153,7 +154,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                     else Modifier.align(if (left) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (left) 64.dp else 0.dp, bottom = if (left) 0.dp else 64.dp).fillMaxWidth().heightIn(max = tall)
                 AnimatedVisibility(ed.panel == p, m, enter = fadeIn() + scaleIn(initialScale = .95f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
                 val f = Modifier.fillMaxWidth()
-                when (p) { Panel.BRUSHES -> BrushPanel(ed, f, share); Panel.STUDIO -> StudioPanel(ed, f); Panel.LAYERS -> LayersPanel(ed, f); Panel.COLOR -> ColorPanel(ed, f, share); Panel.ACTIONS -> ActionsPanel(ed, f, onExport); Panel.ADJUST -> AdjustPanel(ed, f); Panel.TEXT -> TextPanel(ed, f); Panel.SAVED -> SavedPanel(ed, f); Panel.MATERIAL -> MaterialPanel(ed, f)
+                when (p) { Panel.BRUSHES -> BrushPanel(ed, f, share); Panel.STUDIO -> StudioPanel(ed, f); Panel.LAYERS -> LayersPanel(ed, f); Panel.COLOR -> ColorPanel(ed, f, share); Panel.ACTIONS -> ActionsPanel(ed, f, onExport); Panel.ADJUST -> AdjustPanel(ed, f); Panel.TEXT -> TextPanel(ed, f); Panel.SAVED -> SavedPanel(ed, f); Panel.MATERIAL -> MaterialPanel(ed, f); Panel.LIGHT -> LightPanel(ed, f); Panel.MOVE -> MovePanel(ed, f)
                     Panel.CLIPBOARD -> PanelCard(f, "Copia e incolla") { val e = ed.engine; fun go(x: () -> Unit) { ed.panel = null; x() }
                         MenuRow(Icons.Cut, "Taglia") { go { e.copy(true) } }; MenuRow(Icons.Copy, "Copia") { go { e.copy(false) } }; MenuRow(Icons.Layers, "Copia tutto") { go { e.copy(false, true) } }; MenuRow(Icons.Clip, "Taglia e incolla") { go { e.copy(true); e.paste() } }; MenuRow(Icons.Paste, "Incolla") { go { e.paste() } } } }
             } }

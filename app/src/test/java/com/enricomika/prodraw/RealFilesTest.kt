@@ -4,7 +4,9 @@ import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.P
 import com.enricomika.prodraw.engine.*
 import com.enricomika.prodraw.io.Import
+import com.enricomika.prodraw.io.Models
 import com.enricomika.prodraw.io.Psd
+import com.enricomika.prodraw.io.Usd
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
@@ -26,6 +28,12 @@ class RealFilesTest {
     }
 
     @Test fun singleBrush() { val b = Import.brushes(file(".brush").readBytes(), "x").single().brush; println(b); assertTrue(b.name.startsWith("Just")); assertEquals("Personali", b.set); assertEquals(1f, b[P.HARDNESS]); assertEquals(1f, b[P.PRESS_CURVE], .01f); assertTrue(b.diameter(b.size) in 60f..90f) }
+
+    /** Un modello della galleria di Apple: due varianti di materiale, con immagini per colore, metallo e ruvidità. */
+    @Test fun appleGlove() { val all = Models.unzip(file(".usdz").readBytes()); val b = all.entries.first { it.key.endsWith(".usdc") }.value; val u = Usd.read(b)
+        val c = u.choices.single(); assertEquals("Material", c.name); assertEquals(listOf("New", "Worn"), c.options); assertEquals("New", c.chosen)
+        val at = "/glove_baseball/geo/glove_baseball/entity_grp/geometry_grp/glove_baseball_mesh"; val m = u.prims.getValue(at); assertEquals(30812, m.ints("faceVertexCounts")!!.size); assertEquals(92436, m.ints("faceVertexIndices")!!.size); assertEquals(listOf("/glove_baseball/mtl/glove_new_mat_1"), m.links["material:binding"])
+        val worn = Usd.read(b, mapOf("${c.where}{${c.name}=" to "Worn")); assertEquals("Worn", worn.choices.single().chosen); assertTrue(worn.prims.getValue(at).links["material:binding"]!!.single().contains("worn")) }
 
     private fun psd(end: String, room: Int): Pair<Psd.Result, Long> { val f = file(end); val t = System.nanoTime(); val swap = Swap(File(System.getProperty("java.io.tmpdir"), "prova-psd"), chunk = Long.MAX_VALUE, limit = 4L shl 30)
         return RandomAccessFile(f, "r").use { Psd.read(it.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length()), 8192, true, { _, _, _ -> room }, { t -> t.spill(swap) }) { error("niente CMYK") } } to (System.nanoTime() - t) / 1_000_000 }

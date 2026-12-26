@@ -123,6 +123,7 @@ class Program(vs: String, fs: String) {
     fun f(n: String, a: Float, b: Float, c: Float, d: Float) = apply { glUniform4f(loc(n), a, b, c, d) }
     fun fv(n: String, v: FloatArray) = apply { glUniform1fv(loc(n), v.size, v, 0) }
     fun v2(n: String, v: FloatArray) = apply { glUniform2fv(loc(n), v.size / 2, v, 0) }
+    fun v3(n: String, v: FloatArray) = apply { glUniform3fv(loc(n), v.size / 3, v, 0) }
     fun v4(n: String, v: FloatArray) = apply { glUniform4fv(loc(n), v.size / 4, v, 0) }
     fun m3(n: String, v: FloatArray) = apply { glUniformMatrix3fv(loc(n), 1, false, v, 0) }
     fun tex(n: String, unit: Int, t: Tex?) = apply {

@@ -124,9 +124,9 @@ class Apng(out: OutputStream, private val frames: Int, private val fps: Int, pri
 }
 
 /** Un PNG per fotogramma, numerati, in un archivio. */
-class FrameZip(out: OutputStream) : MotionWriter {
+class FrameZip(out: OutputStream, private val name: String = "") : MotionWriter {
     private val z = ZipOutputStream(out).apply { setLevel(1) }; private var n = 0
-    override fun add(b: Bitmap, ticks: Int) = repeat(ticks) { z.putNextEntry(ZipEntry("%04d.png".format(++n))); b.compress(Bitmap.CompressFormat.PNG, 100, z); z.closeEntry() }
+    override fun add(b: Bitmap, ticks: Int) = repeat(ticks) { z.putNextEntry(ZipEntry((if (name.isEmpty()) "" else "$name ") + "%04d.png".format(++n))); b.compress(Bitmap.CompressFormat.PNG, 100, z); z.closeEntry() }
     override fun finish() { z.finish(); z.flush() }
     override fun close() = z.close()
 }

@@ -126,7 +126,7 @@ class Engine(private val app: Context) {
     private fun initGl() {
         egl = Egl()
         programs.clear(); shapeTex.clear(); grainTex.clear(); gpu.clear()
-        comp = null; tmp = null; groups.clear(); stroke = null; stroke2 = null; sel = null; over.clear(); floatTex = null; cutTex = null; floatInk = null; floatCam = null; floatMesh = null; fxShot = null; fxBase = null; shineTex = null; filmTex = null; disp = null; fxTmp = null; predTex = null; predRect = IRect.EMPTY; lut = null; selNew = true
+        comp = null; tmp = null; groups.clear(); stroke = null; stroke2 = null; sel = null; over.clear(); floatTex = null; cutTex = null; floatInk = null; floatCam = null; floatMesh = null; fxShot = null; fxBase = null; shineTex = null; films.clear(); reelTex = null; worn.clear(); disp = null; fxTmp = null; predTex = null; predRect = IRect.EMPTY; lut = null; selNew = true
         val v = IntArray(1); glGetIntegerv(GL_MAX_TEXTURE_SIZE, v, 0); maxTexture = v[0]
         val ext = glGetString(GL_EXTENSIONS) ?: ""; val ver = glGetString(GL_VERSION) ?: ""
         halfFloat = ext.contains("GL_EXT_color_buffer_half_float") || ext.contains("GL_EXT_color_buffer_float") || Regex("ES 3\\.[2-9]").containsMatchIn(ver)
@@ -184,7 +184,7 @@ class Engine(private val app: Context) {
     }
 
     /** Aggiorna l'immagine composta dove è cambiata. */
-    private fun refresh() { if (dirty.isEmpty) return; val d = doc!!; composite(dirty, onion = showing < 0, frame = if (showing in d.frames.indices) showing else d.frameIndex); solid?.let { it.finish = d.metal to d.rough; it.changed(comp!!, gloss(d, dirty), dirty) }; dirty = IRect.EMPTY }
+    private fun refresh() { if (dirty.isEmpty) return; val d = doc!!; composite(dirty, onion = showing < 0 && !d.paged, frame = if (showing in d.frames.indices) showing else d.frameIndex); solid?.let { it.finish(d.part, d.metal, d.rough); it.changed(comp!!, gloss(d, dirty), dirty) }; dirty = IRect.EMPTY }
 
     // ---- materiali del modello ----
     /** I livelli di materiale uniti: metallo nel rosso, ruvidità nel verde. Nullo se non ce ne sono. */
@@ -198,7 +198,25 @@ class Engine(private val app: Context) {
     }
     private fun materials(d: Doc, t: Tex, r: IRect) { if (r.isEmpty) return; t.clear(d.metal, d.rough, 0f, 1f, r); compose(d.matTree, t, r, 0) }
     /** Metallo e ruvidità da esportare con il modello; nullo se valgono quelli generali. */
-    fun renderFinish(cb: (Bitmap?) -> Unit) = post { val d = doc?.hiding(); if (d == null || solid == null || !d.hasMaterial) return@post cb(null); val t = Tex(d.w, d.h, cf); materials(d, t, IRect(0, 0, d.w, d.h)); val b = bitmap(t, cs = SRGB); t.release(); cb(b) }
+    fun renderFinish(cb: (Bitmap?) -> Unit) = post { val d = doc?.hiding(); cb(if (d == null || solid == null) null else finishOf(d)) }
+    private fun finishOf(d: Doc): Bitmap? { if (!d.hasMaterial) return null; val t = Tex(d.w, d.h, cf); materials(d, t, IRect(0, 0, d.w, d.h)); return bitmap(t, cs = SRGB).also { t.release() } }
+
+    // ---- parti del modello ----
+    /** Per ogni parte che non si sta dipingendo, il disegno che la sua texture mostra. */
+    private val worn = HashMap<Int, Doc>()
+    /** Esegue [f] con le tele di un altro disegno al posto di quelle aperte. */
+    private fun <T> aside(o: Doc, f: (Doc) -> T): T { val d0 = doc; val g0 = HashMap(gpu); val c0 = comp; val t0 = tmp; val h0 = ArrayList(groups); val s0 = sel; val x0 = shineTex
+        doc = o; gpu.clear(); comp = null; groups.clear(); sel = null; shineTex = null; tmp = Tex(o.w, o.h, cf)
+        try { for (l in o.layers) { val g = GpuLayer(Tex(o.w, o.h, cf).apply { clear() }, l.mask?.let { Tex(o.w, o.h, Fmt.R8).apply { clear() } }); gpu[l.id] = g; for (i in l.tiles.indices) if (l.tiles[i] != null) uploadTile(g.color, o.tileRect(i), l.tiles[i]); l.mask?.forEachIndexed { i, t -> if (t != null) uploadTile(g.mask!!, o.tileRect(i), t) } }; return f(o) }
+        finally { for (g in gpu.values) { g.color.release(); g.mask?.release() }; (groups + listOf(tmp, comp, shineTex)).forEach { it?.release() }; gpu.clear(); groups.clear(); gpu.putAll(g0); groups.addAll(h0); doc = d0; comp = c0; tmp = t0; sel = s0; shineTex = x0 } }
+    /** Veste le parti il cui disegno è cambiato. */
+    private fun dress(d: Doc) { val so = solid ?: return; so.scene = d.scene; so.hidden = d.veils; so.part = d.part; worn.remove(d.part)
+        for ((k, o) in d.rest.withIndex()) { if (o == null || k >= so.mesh.pieces.size || worn[k]?.looks(o) == true) continue; worn[k] = o
+            aside(o) { val all = IRect(0, 0, o.w, o.h); val t = Tex(o.w, o.h, cf); composite(all, t, true, o); so.finish(k, o.metal, o.rough); val m = if (o.hasMaterial) Tex(o.w, o.h, cf).also { materials(o, it, all) } else null; so.changed(t, m, all, k); t.release(); m?.release() } } }
+    /** Applica [f] al disegno di ogni parte. */
+    private fun everywhere(d: Doc, f: (Doc) -> Doc): Doc = f(d).let { n -> if (d.rest.isEmpty()) n else n.copy(rest = d.rest.map { o -> o?.let { aside(it, f) } }) }
+    /** Colori e materiali di ogni parte, uno alla volta, senza i livelli privati. */
+    fun renderSheets(cb: (Int, Bitmap, Bitmap?) -> Unit) = post { val d = doc ?: return@post; d.sheets.forEachIndexed { k, o -> fun one(q: Doc) { val t = Tex(q.w, q.h, cf); composite(IRect(0, 0, q.w, q.h), t, true, q); val b = bitmap(t); t.release(); cb(k, b, finishOf(q)) }; if (o === d) one(d.hiding()) else aside(o.hiding()) { one(it) } } }
     /** Unendo colori e materiali non resterebbe né l'uno né l'altro. */
     private fun mixed(ls: List<Layer>): Boolean { val m = ls.any { it.material } && ls.any { !it.material }; if (m) main.post { onError("Un livello di materiale non si può unire a uno di colore") }; return m }
 
@@ -208,7 +226,7 @@ class Engine(private val app: Context) {
         val c = if (d != null && so != null && ca == null && d.active.material) shineTex ?: comp else comp // in piano, di un livello di materiale si vede il materiale
         if (d == null || c == null) { glClearColor(bg[0], bg[1], bg[2], 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         if (so != null && ca != null) { val chosen = sel != null && maskVisible && floatTex == null; if (chosen && selNew) { so.select(sel); selNew = false } else if (sel == null) { so.select(null); selNew = true }
-            so.look(ca, sw, sh); val t = so.render(comp!!, bg, chosen); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); rect(prog(Shaders.SHOW_FS).tex("uTex", 0, t).f("uH", sh.toFloat()), IRect(0, 0, sw, sh), sw, sh); return }
+            so.look(ca, sw, sh); val t = so.render(bg, chosen); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); rect(prog(Shaders.SHOW_FS).tex("uTex", 0, t).f("uH", sh.toFloat()), IRect(0, 0, sw, sh), sw, sh); return }
         val g = guide; val pr = press?.takeIf { proofOn && d.space.cmyk }
         if (pr != null && lut == null) lut = Lut3(pr.proof, Cmyk.GRID)
         val p = prog(Shaders.PRESENT_FS).tex("uTex", 0, c).tex("uSel", 1, sel).m3("uInv", viewInv).f("uScreen", sw.toFloat(), sh.toFloat())
@@ -238,22 +256,33 @@ class Engine(private val app: Context) {
         if (floatCam != null && m != null && on3d != null) { renderFloat(m, floatInterp); invalidateAll() }
         else if (fxShot != null) filter?.let { f -> fxStale = true; if (f.kind == Filter.PERSPECTIVE) fxArgs?.let { (v, k) -> runFilter(f.kind, v, k, null); invalidateAll() } } }
     /** Il modello su cui la tela fa da texture. */
-    fun setModel(m: Mesh?) = post { solid?.release(); solid = m?.let { Solid(it, this) }; selNew = true; if (m == null) cam = null; invalidateAll(); schedule() }
+    fun setModel(m: Mesh?) = post { solid?.release(); worn.clear(); solid = m?.let { Solid(it, this) }; selNew = true; if (m == null) cam = null; doc?.let(::dress); invalidateAll(); schedule() }
+    /** Lo stesso modello in un'altra posa. */
+    fun setPose(m: Mesh) = post { solid?.let { it.reshape(m); schedule() } }
     /** Punto di vista; nullo per vedere la texture in piano. */
     fun setCam(c: Cam?) = post { if (live == null && !((floatTex != null || filter != null) && (c == null) != (cam == null))) { val n = c.takeIf { solid != null }; if (n != cam) turned = true; cam = n }; schedule() }
     /** Dove cade sulla tela un punto dello schermo, se si sta guardando il modello. */
-    private fun onCanvas(x: Float, y: Float): V? { val s = solid; val c = cam; val d = doc!!; if (s == null || c == null) return V(x, y); return c.hit(s.mesh, x, y, sw, sh)?.let { V((it.x * d.w).coerceIn(0f, d.w - 1f), (it.y * d.h).coerceIn(0f, d.h - 1f)) } }
+    private fun onCanvas(x: Float, y: Float): V? { val s = solid; val c = cam; val d = doc!!; if (s == null || c == null) return V(x, y); return c.strike(s.mesh, x, y, sw, sh, hidden = d.veils)?.takeIf { it.first == d.part }?.second?.let { V((it.x * d.w).coerceIn(0f, d.w - 1f), (it.y * d.h).coerceIn(0f, d.h - 1f)) } }
     /** Il modello dipinto, su sfondo trasparente e senza i livelli privati. */
-    fun picture(w: Int, h: Int, view: Cam, cb: (Bitmap?) -> Unit) = post { val s = solid; val d = doc; if (s == null || d == null) return@post cb(null); if (!dirty.isEmpty) { refresh(); schedule() }; val t = Tex(d.w, d.h, cf); composite(IRect(0, 0, d.w, d.h), t, true, d.hiding()); val b = runCatching { s.picture(t, w, h, view) { bitmap(it) } }.getOrNull(); t.release(); cb(b) }
+    fun picture(w: Int, h: Int, view: Cam, cb: (Bitmap?) -> Unit) = post { val s = solid; val d = doc; if (s == null || d == null) return@post cb(null); if (!dirty.isEmpty) { refresh(); schedule() }; val own = bare(d); val b = runCatching { s.picture(own, w, h, view) { bitmap(it) } }.getOrNull(); own.values.forEach { it.release() }; cb(b) }
+    /** Le texture delle parti che hanno livelli privati, senza. */
+    private fun bare(d: Doc): Map<Int, Tex> { val m = HashMap<Int, Tex>(); fun put(k: Int, o: Doc) { m[k] = Tex(o.w, o.h, cf).also { composite(IRect(0, 0, o.w, o.h), it, true, o) } }; d.sheets.forEachIndexed { k, o -> if (o.hasSecret) { if (o === d) put(k, d.hiding()) else aside(o.hiding()) { put(k, it) } } }; return m }
+    /** Il modello che si muove, un'immagine alla volta e senza i livelli privati: [shape] è la posa. Alla fine serve [reelEnd]. */
+    fun reel(shape: Mesh, w: Int, h: Int, view: Cam, background: Boolean, cb: (Bitmap?) -> Unit) = post { cb(runCatching { val s = solid!!; if (!dirty.isEmpty) { refresh(); schedule() }; if (reelTex == null) reelTex = bare(doc!!); s.reshape(shape); s.film(reelTex!!, w, h, view, if (background) this.background else null) { bitmap(it) } }.onFailure { Log.e("ProDraw", "reel", it) }.getOrNull()) }
+    private var reelTex: Map<Int, Tex>? = null
+    fun reelEnd(shape: Mesh?) = post { reelTex?.values?.forEach { it.release() }; reelTex = null; solid?.cut(); if (shape != null) solid?.reshape(shape); schedule() }
 
-    private var filmTex: Tex? = null
-    private var filmed = 0L
+    private class Film(val t: Tex) { var seen = 0L }
+    private val films = HashMap<Int, Film>()
     /** Il modello con [b] come texture: un'immagine del time-lapse. Finito il video serve [filmEnd]. */
-    fun film(b: Bitmap, w: Int, h: Int, c: Cam, cb: (Bitmap?) -> Unit) = post { cb(runCatching { val s = solid!!; if (!dirty.isEmpty) { refresh(); schedule() }
-        val t = filmTex?.takeIf { it.w == b.width && it.h == b.height } ?: Tex(b.width, b.height, Fmt.RGBA8).also { filmTex?.release(); filmTex = it; filmed = 0L }; val now = (System.identityHashCode(b).toLong() shl 32) or (b.generationId.toLong() and 0xFFFFFFFFL)
-        if (filmed != now) { val bb = ByteBuffer.allocateDirect(b.rowBytes * b.height); b.copyPixelsToBuffer(bb); bb.flip(); t.upload(0, 0, t.w, t.h, bb); filmed = now }
-        s.film(t, w, h, c, background) { bitmap(it, cs = SRGB) } }.onFailure { Log.e("ProDraw", "film", it) }.getOrNull()) }
-    fun filmEnd() = post { solid?.cut(); filmTex?.release(); filmTex = null; filmed = 0L }
+    fun film(b: Bitmap, w: Int, h: Int, c: Cam, cb: (Bitmap?) -> Unit) = film(mapOf(0 to b), w, h, c, cb)
+    /** [sheets]: la texture di ogni parte; quelle che mancano restano come sono adesso. */
+    fun film(sheets: Map<Int, Bitmap>, w: Int, h: Int, c: Cam, cb: (Bitmap?) -> Unit) = post { cb(runCatching { val s = solid!!; if (!dirty.isEmpty) { refresh(); schedule() }
+        for ((k, b) in sheets) { val f = films[k]?.takeIf { it.t.w == b.width && it.t.h == b.height } ?: Film(Tex(b.width, b.height, Fmt.RGBA8)).also { films.put(k, it)?.t?.release() }; val now = (System.identityHashCode(b).toLong() shl 32) or (b.generationId.toLong() and 0xFFFFFFFFL)
+            if (f.seen != now) { val bb = ByteBuffer.allocateDirect(b.rowBytes * b.height); b.copyPixelsToBuffer(bb); bb.flip(); f.t.upload(0, 0, f.t.w, f.t.h, bb); f.seen = now } }
+        s.film(sheets.keys.associateWith { films.getValue(it).t }, w, h, c, background) { bitmap(it, cs = SRGB) } }.onFailure { Log.e("ProDraw", "film", it) }.getOrNull()) }
+    private fun freeFilms() { films.values.forEach { it.t.release() }; films.clear() }
+    fun filmEnd() = post { solid?.cut(); freeFilms() }
 
     // ---- anteprima di stampa ----
     private var press: Press? = null
@@ -290,7 +319,7 @@ class Engine(private val app: Context) {
         val r = area.clip(d.w, d.h); if (r.isEmpty) return
         if (withBackground && d.backgroundVisible) { val b = d.background; target.clear((b shr 16 and 255) / 255f, (b shr 8 and 255) / 255f, (b and 255) / 255f, 1f, r) }
         else target.clear(rect = r)
-        if (d.animated) composeFrame(d, frame, target, r, onion) else compose(d.paintTree, target, r, 0)
+        if (d.framed) composeFrame(d, frame, target, r, onion) else compose(d.paintTree, target, r, 0)
     }
 
     private fun helper(depth: Int): Tex { val d = doc!!; while (groups.size <= depth) groups += Tex(d.w, d.h, cf); return groups[depth] }
@@ -393,6 +422,8 @@ class Engine(private val app: Context) {
 
     private fun sync(old: Doc?, new: Doc) {
         val resized = old == null || old.w != new.w || old.h != new.h || old.depth != new.depth || comp == null
+        // La parte appena lasciata è già vestita, se la sua ultima modifica è già stata disegnata.
+        if (old != null && old.part != new.part) { if (dirty.isEmpty) worn[old.part] = old; dirty = IRect.EMPTY; lapseFull = true; lapseArea = IRect.EMPTY; again = null }
         if (resized) {
             for (g in gpu.values) { g.color.release(); g.mask?.release() }
             gpu.clear(); (listOf(comp, tmp, stroke, stroke2, sel, shineTex) + groups).forEach { it?.release() }
@@ -419,8 +450,8 @@ class Engine(private val app: Context) {
         // Se cambia l'elenco o una proprietà dei livelli va ricomposta tutta la tela.
         val same = !resized && old!!.background == new.background && old.metal == new.metal && old.rough == new.rough && old.backgroundVisible == new.backgroundVisible && old.layers.size == new.layers.size &&
             old.layers.zip(new.layers).all { (a, b) -> a.id == b.id && a.visible == b.visible && a.opacity == b.opacity && a.blend == b.blend && a.clip == b.clip && a.maskOn == b.maskOn && a.material == b.material && a.group == b.group && (a.mask == null) == (b.mask == null) } &&
-            (old.anim == new.anim || !old.animated && !new.animated) && (!new.animated || old.frameIndex == new.frameIndex) && old.groups.map { it.copy(name = "", open = true) } == new.groups.map { it.copy(name = "", open = true) }
-        invalidate(if (same) area else IRect(0, 0, new.w, new.h))
+            (old.anim == new.anim || !old.framed && !new.framed) && (!new.framed || old.frameIndex == new.frameIndex) && old.groups.map { it.copy(name = "", open = true) } == new.groups.map { it.copy(name = "", open = true) }
+        dress(new); invalidate(if (same) area else IRect(0, 0, new.w, new.h))
         schedule()
     }
 
@@ -447,7 +478,8 @@ class Engine(private val app: Context) {
 
     // ==== cronologia ====
 
-    private fun tilesOf(d: Doc) = d.layers.asSequence().flatMap { it.tiles.asSequence() + (it.mask?.asSequence() ?: emptySequence()) }.filterNotNull() + listOfNotNull(d.selection) + d.saved.asSequence().mapNotNull { it.tiles[0] }
+    private fun tilesOf(d: Doc): Sequence<Tile> = own(d) + d.rest.asSequence().filterNotNull().flatMap { own(it) }
+    private fun own(d: Doc) = d.layers.asSequence().flatMap { it.tiles.asSequence() + (it.mask?.asSequence() ?: emptySequence()) }.filterNotNull() + listOfNotNull(d.selection) + d.saved.asSequence().mapNotNull { it.tiles[0] }
 
     /** I riquadri di [a] che non stanno in [b]. */
     private fun only(a: Doc, b: Doc): List<Tile> { val keep = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Tile, Boolean>()); tilesOf(b).forEach { keep.add(it) }; return tilesOf(a).filter { it !in keep }.toList() }
@@ -511,7 +543,7 @@ class Engine(private val app: Context) {
     private var lapseArea = IRect.EMPTY
     private var lapseWant = false
     private var lapseFull = true
-    private var lapseSize = 0 to 0
+    private var lapseSize = Triple(0, 0, 0)
     /** Posizione nella cronologia, e a quale posizione corrisponde ogni scatto di questa sessione. */
     private var stepNo = 0
     private val lapseSteps = ArrayList<Pair<Int, IRect>>()
@@ -532,13 +564,13 @@ class Engine(private val app: Context) {
     private fun shoot() {
         val l = lapse ?: return; val d = doc ?: return; if (!lapseWant || filter != null || floatTex != null || showing >= 0) return
         lapseWant = false; if (lapseArea.isEmpty) return
-        val (w, h) = Lapse.size(d.w, d.h); val full = lapseFull || lapseSize != w to h || lapseSteps.size % Lapse.KEY == 0; val kx = w.toFloat() / d.w; val ky = h.toFloat() / d.h; val g = 16
+        val (w, h) = Lapse.size(d.w, d.h); val size = Triple(w, h, d.part); val full = lapseFull || lapseSize != size || lapseSteps.size % Lapse.KEY == 0; val kx = w.toFloat() / d.w; val ky = h.toFloat() / d.h; val g = 16
         val r = if (full) IRect(0, 0, w, h) else IRect(((lapseArea.l * kx).toInt() - 1) / g * g, ((lapseArea.t * ky).toInt() - 1) / g * g, ((lapseArea.r * kx).toInt() + 1 + g) / g * g, ((lapseArea.b * ky).toInt() + 1 + g) / g * g).clip(w, h)
-        val own = d.hasSecret || d.animated; val src = if (own) Tex(d.w, d.h, cf).also { composite(IRect((r.l / kx).toInt() - 4, (r.t / ky).toInt() - 4, (r.r / kx).toInt() + 5, (r.b / ky).toInt() + 5), it, true, d.hiding()) } else comp!!
+        val own = d.hasSecret || d.framed; val src = if (own) Tex(d.w, d.h, cf).also { composite(IRect((r.l / kx).toInt() - 4, (r.t / ky).toInt() - 4, (r.r / kx).toInt() + 5, (r.b / ky).toInt() + 5), it, true, d.hiding()) } else comp!!
         val t = Tex(r.w, r.h, Fmt.RGBA8); t.bindFbo(); glDisable(GL_BLEND)
         rect(prog(Shaders.LAPSE_FS).tex("uTex", 0, src).f("uOutSize", w.toFloat(), h.toFloat()).f("uOff", r.l.toFloat(), r.t.toFloat()).i("uP3", d.space.p3), IRect(0, 0, r.w, r.h), r.w, r.h)
-        l.add(readPixels(t, IRect(0, 0, r.w, r.h)), w, h, r, full, cam?.let { floatArrayOf(it.yaw, it.pitch, it.zoom, it.px, it.py, it.light.toFloat()) }); t.release(); if (own) src.release()
-        lapseSteps += stepNo to lapseArea; lapseArea = IRect.EMPTY; lapseFull = false; lapseSize = w to h
+        l.add(readPixels(t, IRect(0, 0, r.w, r.h)), w, h, r, full, cam?.let { floatArrayOf(it.yaw, it.pitch, it.zoom, it.px, it.py, it.light.toFloat()) }, d.part); t.release(); if (own) src.release()
+        lapseSteps += stepNo to lapseArea; lapseArea = IRect.EMPTY; lapseFull = false; lapseSize = size
     }
 
     private fun busy() = live != null || filter != null || floatTex != null
@@ -546,15 +578,15 @@ class Engine(private val app: Context) {
     // ==== documento ====
 
     fun open(d: Doc, g: Guide = Guide(), done: () -> Unit = {}) = post {
-        undo.clear(); redo.clear(); swap.reset(); coalesceKey = null; live = null; again = null; filter?.mask?.release(); filter = null; freeFloat(); showing = -1; stepNo = 0; solid?.release(); solid = null; cam = null; lapse?.close(); lapse = null
+        undo.clear(); redo.clear(); swap.reset(); coalesceKey = null; live = null; again = null; filter?.mask?.release(); filter = null; freeFloat(); showing = -1; stepNo = 0; solid?.release(); solid = null; cam = null; lapse?.close(); lapse = null; worn.clear(); freeFilms()
         _thumbs.value = emptyMap(); thumbSource.clear()
         guide = g; doc = d; sync(null, d); rev = 0; publish(false); reply({ _: Unit -> done() }, Unit)
     }
 
     fun close() = post {
         for (g in gpu.values) { g.color.release(); g.mask?.release() }
-        gpu.clear(); (listOf(comp, tmp, stroke, stroke2, sel, shineTex, filmTex, predTex, fxTmp, filter?.mask) + groups).forEach { it?.release() }
-        comp = null; tmp = null; shineTex = null; filmTex = null; groups.clear(); predTex = null; predRect = IRect.EMPTY; fxTmp = null; stroke = null; stroke2 = null; sel = null; again = null; freeFloat()
+        gpu.clear(); (listOf(comp, tmp, stroke, stroke2, sel, shineTex, predTex, fxTmp, filter?.mask) + groups).forEach { it?.release() }
+        comp = null; tmp = null; shineTex = null; freeFilms(); worn.clear(); groups.clear(); predTex = null; predRect = IRect.EMPTY; fxTmp = null; stroke = null; stroke2 = null; sel = null; again = null; freeFloat()
         doc = null; undo.clear(); redo.clear(); swap.reset(); live = null; filter = null; showing = -1; lapse?.close(); lapse = null; solid?.release(); solid = null; cam = null; publish(false)
     }
 
@@ -578,9 +610,10 @@ class Engine(private val app: Context) {
     private fun Doc.insertAbove(l: Layer) = copy(layers = layers.toMutableList().apply { add(activeIndex + 1, l.copy(group = active.group)) }, activeId = l.id, editMask = false)
 
     fun addFrame() = edit { d -> if (!room(d)) null else d.addingFrame() }
+    fun addFrames(list: List<Array<Tile?>>, name: String, set: ((Anim) -> Anim)?) = edit { d -> if (!room(d, list.size)) null else (if (set == null) d else d.copy(anim = set(d.anim ?: Anim()))).addingFrames(list, name) }
     fun duplicateFrame() = edit { d -> if (!room(d, d.frames[d.frameIndex].leaves().size)) null else d.duplicatingFrame() }
     fun addMaterial() = edit { d -> if (!room(d)) null else { val id = nextId(d); val n = d.layers.count { it.material }; d.insertAbove(Layer(id, if (n == 0) "Materiale" else "Materiale ${n + 1}", emptyTiles(d), material = true)) } }
-    fun addLayer() = edit { d -> if (!room(d)) null else { val id = nextId(d); d.insertAbove(Layer(id, "Livello $id", emptyTiles(d))) } }
+    fun addLayer() = edit { d -> if (!room(d)) null else { val id = nextId(d); d.insertAbove(Layer(id, "Livello ${if (d.rest.isEmpty()) id else id % 1000}", emptyTiles(d))) } }
     /** Le operazioni qui sotto valgono sia per i livelli sia per i gruppi. */
     fun duplicateLayer(id: Int) = edit { d -> val n = d.node(id); if (n == null || !room(d, n.leaves().size)) null else d.duplicated(id) }
     fun deleteLayer(id: Int) = deleteNodes(listOf(id))
@@ -702,20 +735,26 @@ class Engine(private val app: Context) {
     /** Cambia spazio colore. Tra sRGB e P3 i pixel vengono ricalcolati perché l'aspetto non cambi. */
     fun changeSpace(sp: Space) = post {
         val d = doc ?: return@post; if (busy() || d.space == sp) return@post
-        if (d.space.p3 == sp.p3) { push(d.copy(space = sp)); return@post }
+        if (d.space.p3 == sp.p3) { push(d.copy(space = sp, rest = d.rest.map { it?.copy(space = sp) })); return@post }
+        push(everywhere(d) { respaced(it, sp) })
+    }
+    private fun respaced(d: Doc, sp: Space): Doc {
         val t = Tex(d.w, d.h, cf); val m = if (sp.p3) Gamut.SRGB_TO_P3 else Gamut.P3_TO_SRGB
         val ls = d.layers.map { l -> if (l.material) return@map l; t.clear(); pass(Shaders.GAMUT, gpu[l.id]!!.color, gpu[l.id]!!.color, t, m, false); l.copy(tiles = Array(d.tileCount) { if (l.tiles[it] == null) null else Tile.of(readPixels(t, d.tileRect(it))) }, text = l.text?.let { it.copy(color = Gamut.convert(it.color, sp.p3)) }) }
-        t.release(); push(d.copy(layers = ls, background = Gamut.convert(d.background, sp.p3), space = sp))
+        t.release(); return d.copy(layers = ls, background = Gamut.convert(d.background, sp.p3), space = sp)
     }
 
     /** Passa da 8 a 16 bit per canale o viceversa. */
     fun changeDepth(n: Int) = post {
         val d = doc ?: return@post; if (busy() || d.depth == n) return@post
         if (n == 16 && !halfFloat) return@post main.post { onError("La GPU di questo dispositivo non disegna a 16 bit per canale") }.let {}
-        if (d.layers.size > maxLayers(d.w, d.h, n)) return@post main.post { onError("Troppi livelli per lavorare a 16 bit su questa tela") }.let {}
+        if (d.sheets.any { it.layers.size > maxLayers(it.w, it.h, n) }) return@post main.post { onError("Troppi livelli per lavorare a 16 bit su questa tela") }.let {}
+        push(everywhere(d) { redepth(it, n) })
+    }
+    private fun redepth(d: Doc, n: Int): Doc {
         val t = Tex(d.w, d.h, if (n == 16) Fmt.RGBA16F else Fmt.RGBA8); val all = IRect(0, 0, d.w, d.h)
         val ls = d.layers.map { l -> t.bindFbo(); glDisable(GL_BLEND); rect(prog(Shaders.COPY_FS).tex("uTex", 0, gpu[l.id]!!.color), all, d.w, d.h); l.copy(tiles = Array(d.tileCount) { if (l.tiles[it] == null) null else Tile.of(readPixels(t, d.tileRect(it))) }) }
-        t.release(); push(d.copy(layers = ls, depth = n))
+        t.release(); return d.copy(layers = ls, depth = n)
     }
 
     /** Aggiunge livelli presi altrove. Restano grandi uguale, al centro, e si rimpiccioliscono solo se non ci stanno. */
@@ -1305,8 +1344,9 @@ class Engine(private val app: Context) {
     // ==== lettura ====
 
     fun pick(x: Float, y: Float, layerOnly: Boolean, cb: (Int) -> Unit) = post {
-        val d = doc ?: return@post; val at = onCanvas(x, y) ?: return@post; val xi = at.x.toInt(); val yi = at.y.toInt(); if (xi !in 0 until d.w || yi !in 0 until d.h) return@post
-        val b = read8(if (layerOnly) gpu[d.activeId]!!.color else if (d.active.material) shineTex ?: comp!! else comp!!, IRect(xi, yi, xi + 1, yi + 1)); val a = b[3].toInt() and 255; if (a == 0) return@post
+        val d = doc ?: return@post; val so = on3d; val other = if (so != null) cam!!.strike(so.mesh, x, y, sw, sh, hidden = d.veils)?.takeIf { it.first != d.part } else null
+        val far = other?.let { so!!.pad(it.first) }; val at = if (far != null) other.second.let { V(it.x * (far.w - 1), it.y * (far.h - 1)) } else onCanvas(x, y) ?: return@post; val xi = at.x.toInt(); val yi = at.y.toInt(); if (xi !in 0 until (far?.w ?: d.w) || yi !in 0 until (far?.h ?: d.h)) return@post
+        val b = read8(if (far != null) far else if (layerOnly) gpu[d.activeId]!!.color else if (d.active.material) shineTex ?: comp!! else comp!!, IRect(xi, yi, xi + 1, yi + 1)); val a = b[3].toInt() and 255; if (a == 0) return@post
         fun c(i: Int) = ((b[i].toInt() and 255) * 255 / a).coerceAtMost(255)
         reply(cb, (255 shl 24) or (c(0) shl 16) or (c(1) shl 8) or c(2))
     }
@@ -1324,6 +1364,10 @@ class Engine(private val app: Context) {
         val deep = if (d.depth == 16) Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) } else null; t.release(); cb(b, deep)
     }
 
+    /** Il solo livello [id], pieno e senza sfondo. */
+    fun renderOnly(id: Int, cb: (Bitmap, Doc) -> Unit) = post { val d = doc ?: return@post; val l = d.layers.firstOrNull { it.id == id } ?: return@post; val one = d.alone().copy(layers = listOf(l.copy(visible = true, opacity = 1f, blend = Blend.NORMAL, clip = false, group = 0)), groups = emptyList(), activeId = id, anim = null, backgroundVisible = false, depth = 8)
+        val t = Tex(d.w, d.h, cf); composite(IRect(0, 0, d.w, d.h), t, false, one); val b = bitmap(t); t.release(); cb(b, one) }
+
     /** Il fotogramma [k], ridotto a [side] pixel al massimo e senza livelli privati; nullo se non si può. */
     fun renderFrame(k: Int, side: Int, background: Boolean, cb: (Bitmap?) -> Unit) = post {
         val b = runCatching { val d = doc!!.hiding(); val t = Tex(d.w, d.h, cf); try { composite(IRect(0, 0, d.w, d.h), t, background, d, false, k); scaled(t, side, d) } finally { t.release() } }.getOrNull(); cb(b)
@@ -1336,7 +1380,7 @@ class Engine(private val app: Context) {
         val d = doc ?: return@post; val c = comp ?: return@post
         if (!dirty.isEmpty) { refresh(); schedule() }
         solid?.let { s -> val k = min(1f, side.toFloat() / max(d.w, d.h)); if (!all && model) return@post picture(max(1, (d.w * k).toInt()), max(1, (d.h * k).toInt()), (cam ?: Cam()).copy(zoom = 1f, px = 0f, py = 0f)) { b -> if (b != null) cb(b) else thumbnail(side, all, false, cb) } }
-        if (!all && d.hasSecret || d.animated) { val t = Tex(d.w, d.h, cf); composite(IRect(0, 0, d.w, d.h), t, true, if (all) d else d.hiding()); cb(scaled(t, side, d)); t.release() } else cb(scaled(c, side, d))
+        if (!all && d.hasSecret || d.framed) { val t = Tex(d.w, d.h, cf); composite(IRect(0, 0, d.w, d.h), t, true, if (all) d else d.hiding()); cb(scaled(t, side, d)); t.release() } else cb(scaled(c, side, d))
     }
 
     private fun scaled(c: Tex, side: Int, d: Doc): Bitmap {

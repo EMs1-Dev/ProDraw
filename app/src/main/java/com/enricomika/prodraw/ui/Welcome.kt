@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.enricomika.prodraw.BuildConfig
 import com.enricomika.prodraw.Editor
+import com.enricomika.prodraw.WhatsNew
+import androidx.compose.foundation.border
 import com.enricomika.prodraw.R
 import com.enricomika.prodraw.io.FingerMode
 
@@ -69,6 +71,22 @@ fun WelcomeScreen(ed: Editor) { val p = ed.prefs; BackHandler { ed.closeWelcome(
             FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Chip("Vedi tutti i gesti", icon = Icons.Hand) { ed.closeWelcome(); ed.setup = Setup.HELP }; Chip("Inizia a disegnare", true, Icons.Check) { ed.closeWelcome() } } } }
 }
 
+/** Le novità, in basso sopra la galleria. */
+@Composable
+fun NewsBanner(ed: Editor) { BackHandler { ed.closeNews() }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x55000000)).eatTouches().windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.BottomCenter) {
+        Column(Modifier.widthIn(max = 560.dp).pillSurface(RoundedCornerShape(28.dp)).padding(20.dp), Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(40.dp); Text("Novità della versione ${WhatsNew.VERSION}", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+            Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) { Points(WhatsNew.news); if (WhatsNew.fixes.isNotEmpty()) { Text("Problemi risolti", Modifier.padding(top = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Points(WhatsNew.fixes) } }
+            Box(Modifier.align(Alignment.End)) { Chip("Ho capito", true, Icons.Check) { ed.closeNews() } } } }
+}
+@Composable
+private fun Points(l: List<String>) = l.forEach { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("•", color = skin.accent, fontWeight = FontWeight.Bold); Text(it, fontSize = 14.sp, lineHeight = 19.sp) } }
+
+/** Cornice che appare quando si tengono dei file sopra l'app. */
+@Composable
+fun DropHere(ed: Editor) = Box(Modifier.fillMaxSize().padding(8.dp).border(3.dp, skin.accent, RoundedCornerShape(28.dp)), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { Text(if (ed.openId == null) "Lascia qui per importare" else "Lascia qui per aggiungere al disegno") } }
+
 // ==== Impostazioni dalla galleria ====
 
 /** Solo ciò che non dipende da una tela aperta. */
@@ -87,7 +105,7 @@ private fun InfoTab(ed: Editor) = Column(Modifier.padding(6.dp), Arrangement.spa
     Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { AppIcon(72.dp); Column { Text("ProDraw", fontSize = 21.sp, fontWeight = FontWeight.Bold); Text("Versione ${BuildConfig.VERSION_NAME}", fontSize = 14.sp, color = skin.dim) } }
     Text("App per disegnare, dipingere, animare e colorare modelli 3D. I disegni restano sul dispositivo: niente account, pubblicità o statistiche.", fontSize = 14.sp)
     Text("Software libero con licenza GNU GPL 3.0, senza alcuna garanzia.\n© 2026 EMs1-Dev", fontSize = 13.sp, color = skin.dim)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Codice sorgente", icon = Icons.Share) { open(SOURCE) }; Chip("Licenza", icon = Icons.Info) { open("$SOURCE/blob/main/LICENSE") }; Chip("Segnala un problema", icon = Icons.Pencil) { open("$SOURCE/issues") }; Chip("Rivedi il benvenuto", icon = Icons.Reset) { ed.setup = null; ed.welcome = true } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Codice sorgente", icon = Icons.Share) { open(SOURCE) }; Chip("Licenza", icon = Icons.Info) { open("$SOURCE/blob/main/LICENSE") }; Chip("Segnala un problema", icon = Icons.Pencil) { open("$SOURCE/issues") }; Chip("Novità", icon = Icons.Shine) { ed.setup = null; ed.news = true }; Chip("Rivedi il benvenuto", icon = Icons.Reset) { ed.setup = null; ed.welcome = true } }
     Label("Componenti di altri")
     Text("AndroidX e Jetpack Compose, con licenza Apache 2.0. Profilo di stampa CGATS001, rilasciato senza vincoli.", Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim)
     Text("La realtà aumentata funziona con Google Play Services per AR (ARCore), forniti da Google LLC e regolati dalle sue norme sulla privacy. Si attivano solo quando la apri.", Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim)

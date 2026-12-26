@@ -9,7 +9,11 @@ import com.enricomika.prodraw.engine.Group
 import com.enricomika.prodraw.engine.Guide
 import com.enricomika.prodraw.engine.GuideType
 import com.enricomika.prodraw.engine.IRect
+import com.enricomika.prodraw.engine.Ambient
 import com.enricomika.prodraw.engine.Layer
+import com.enricomika.prodraw.engine.Light
+import com.enricomika.prodraw.engine.Move
+import com.enricomika.prodraw.engine.Scene
 import com.enricomika.prodraw.engine.Loop
 import com.enricomika.prodraw.engine.SavedSel
 import com.enricomika.prodraw.engine.Space
@@ -70,15 +74,19 @@ class ArtworkStore(ctx: Context) {
         val stamp = java.lang.Long.toString(System.currentTimeMillis(), 36)
         val used = HashSet<String>(); var k = 0
         fun file(t: Array<Tile?>): String = names.getOrPut(t) { "l$stamp-${k++}.bin".also { write(File(d, it), t) } }.also { used += it }
-        val layers = JSONArray()
-        for (l in doc.layers) layers.put(JSONObject().put("id", l.id).put("name", l.name).put("visible", l.visible).put("opacity", l.opacity.toDouble()).put("blend", l.blend.name)
-            .put("alphaLock", l.alphaLock).put("clip", l.clip).put("reference", l.reference).put("maskOn", l.maskOn).put("group", l.group).put("locked", l.locked).put("private", l.secret).put("material", l.material).put("file", file(l.tiles)).apply { l.mask?.let { put("mask", file(it)) }; l.text?.let { put("text", json(it)) } })
-        val saved = JSONArray(); for (s in doc.saved) saved.put(JSONObject().put("id", s.id).put("name", s.name).put("file", file(s.tiles)))
-        val groups = JSONArray(); for (g in doc.groups) groups.put(JSONObject().put("id", g.id).put("name", g.name).put("parent", g.parent).put("visible", g.visible).put("opacity", g.opacity.toDouble()).put("open", g.open).apply { g.blend?.let { put("blend", it.name) } })
+        /** Ciò che c'è in una tela: per un modello ce n'è una per parte, e quella attiva sta all'esterno come nei disegni normali. */
+        fun body(doc: Doc): JSONObject {
+            val layers = JSONArray()
+            for (l in doc.layers) layers.put(JSONObject().put("id", l.id).put("name", l.name).put("visible", l.visible).put("opacity", l.opacity.toDouble()).put("blend", l.blend.name)
+                .put("alphaLock", l.alphaLock).put("clip", l.clip).put("reference", l.reference).put("maskOn", l.maskOn).put("group", l.group).put("locked", l.locked).put("private", l.secret).put("material", l.material).put("file", file(l.tiles)).apply { l.mask?.let { put("mask", file(it)) }; l.text?.let { put("text", json(it)) } })
+            val saved = JSONArray(); for (s in doc.saved) saved.put(JSONObject().put("id", s.id).put("name", s.name).put("file", file(s.tiles)))
+            val groups = JSONArray(); for (g in doc.groups) groups.put(JSONObject().put("id", g.id).put("name", g.name).put("parent", g.parent).put("visible", g.visible).put("opacity", g.opacity.toDouble()).put("open", g.open).apply { g.blend?.let { put("blend", it.name) } })
+            return JSONObject().put("w", doc.w).put("h", doc.h).put("dpi", doc.dpi).put("bg", doc.background).put("bgVisible", doc.backgroundVisible).put("active", doc.activeId).put("layers", layers).put("groups", groups).put("space", doc.space.code()).put("depth", doc.depth).put("saved", saved)
+                .put("metal", doc.metal.toDouble()).put("rough", doc.rough.toDouble()).apply { doc.anim?.let { put("anim", json(it)) }; if (doc.veiled) put("veiled", true); if (doc.scene != Scene()) put("scene", json(doc.scene)); if (doc.rest.isNotEmpty()) { put("part", doc.part); put("parts", JSONArray().also { a -> doc.rest.forEach { a.put(it?.let(::body) ?: JSONObject.NULL) } }) } }
+        }
         var th = old?.optString("thumb") ?: ""
         if (thumb != null) { th = "t$stamp.png"; FileOutputStream(File(d, th)).use { thumb.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        val meta = JSONObject().put("version", 2).put("name", name).put("w", doc.w).put("h", doc.h).put("dpi", doc.dpi).put("bg", doc.background).put("bgVisible", doc.backgroundVisible)
-            .put("active", doc.activeId).put("modified", System.currentTimeMillis()).put("layers", layers).put("guide", guide.json()).put("thumb", th).put("groups", groups).put("space", doc.space.code()).put("depth", doc.depth).put("saved", saved).put("metal", doc.metal.toDouble()).put("rough", doc.rough.toDouble()).apply { doc.anim?.let { put("anim", json(it)) } }
+        val meta = body(doc).put("version", 2).put("name", name).put("modified", System.currentTimeMillis()).put("guide", guide.json()).put("thumb", th)
             .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
         val tmp = File(d, "meta.tmp"); FileOutputStream(tmp).use { it.write(meta.toString().toByteArray()); it.fd.sync() }
         check(tmp.renameTo(File(d, "meta.json"))) { "Salvataggio non riuscito" }
@@ -98,6 +106,10 @@ class ArtworkStore(ctx: Context) {
     @Synchronized
     fun load(id: String): Opened {
         val d = dir(id); val j = JSONObject(File(d, "meta.json").readText()); names.clear(); namesFor = id
+        return Opened(body(d, j), guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created")))
+    }
+
+    private fun body(d: File, j: JSONObject): Doc {
         val w = j.getInt("w"); val h = j.getInt("h"); val depth = j.optInt("depth", 8); val shell = Doc(w, h, emptyList(), 0, depth = depth)
         fun tiles(f: String, bpp: Int) = read(File(d, f), shell, bpp).also { names[it] = f }
         val a = j.getJSONArray("layers")
@@ -109,8 +121,9 @@ class ArtworkStore(ctx: Context) {
         val ga = j.optJSONArray("groups") ?: JSONArray()
         val groups = (0 until ga.length()).map { i -> val g = ga.getJSONObject(i); Group(g.getInt("id"), g.getString("name"), g.optInt("parent"), g.optBoolean("visible", true), g.optDouble("opacity", 1.0).toFloat(), runCatching { Blend.valueOf(g.getString("blend")) }.getOrNull(), g.optBoolean("open", true)) }
         val active = j.getInt("active")
-        return Opened(Doc(w, h, layers, if (layers.any { it.id == active }) active else layers.last().id, background = j.getInt("bg"), backgroundVisible = j.getBoolean("bgVisible"), dpi = j.optInt("dpi", 300), groups = groups, space = Space.parse(j.optString("space")), depth = depth, saved = saved, anim = j.optJSONObject("anim")?.let { runCatching { anim(it) }.getOrNull() }, metal = j.optDouble("metal", 0.0).toFloat(), rough = j.optDouble("rough", .6).toFloat()).normalized(),
-            guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created")))
+        val pa = j.optJSONArray("parts"); val rest = if (pa == null) emptyList() else List(pa.length()) { k -> pa.optJSONObject(k)?.let { body(d, it) } }
+        return Doc(w, h, layers, if (layers.any { it.id == active }) active else layers.last().id, background = j.getInt("bg"), backgroundVisible = j.getBoolean("bgVisible"), dpi = j.optInt("dpi", 300), groups = groups, space = Space.parse(j.optString("space")), depth = depth, saved = saved, anim = j.optJSONObject("anim")?.let { runCatching { anim(it) }.getOrNull() }, metal = j.optDouble("metal", 0.0).toFloat(), rough = j.optDouble("rough", .6).toFloat(),
+            part = j.optInt("part"), rest = rest, veiled = j.optBoolean("veiled"), scene = j.optJSONObject("scene")?.let { runCatching { scene(it) }.getOrNull() } ?: Scene()).normalized()
     }
 
     @Synchronized
@@ -141,8 +154,13 @@ class ArtworkStore(ctx: Context) {
         Array(count) { k -> val n = i.readInt(); if (n == 0) null else { val b = ByteArray(n); i.readFully(b); val r = if (whole) IRect(0, 0, d.w, d.h) else d.tileRect(k); Tile.ofPacked(b, r.w * r.h * bpp) } }
     }
 
-    private fun json(a: Anim) = JSONObject().put("on", a.on).put("fps", a.fps).put("loop", a.loop.name).put("onion", a.onion).put("alpha", a.onionAlpha.toDouble()).put("tint", a.tint).put("back", a.back).put("front", a.front).put("hold", JSONObject(a.hold.mapKeys { "${it.key}" }))
-    private fun anim(j: JSONObject) = Anim(j.getBoolean("on"), j.getInt("fps").coerceIn(1, 60), Loop.valueOf(j.getString("loop")), j.getInt("onion"), j.getDouble("alpha").toFloat(), j.getBoolean("tint"), j.getBoolean("back"), j.getBoolean("front"), j.getJSONObject("hold").let { h -> h.keys().asSequence().associate { it.toInt() to h.getInt(it) } })
+    private fun json(s: Scene) = JSONObject().put("ambient", s.ambient.name).put("strength", s.strength.toDouble()).put("turn", s.turn.toDouble()).put("exposure", s.exposure.toDouble()).put("backdrop", s.backdrop).put("follow", s.follow).put("move", s.move.name).put("seconds", s.seconds.toDouble()).put("amount", s.amount.toDouble()).put("take", s.take).put("speed", s.speed.toDouble())
+        .put("lights", JSONArray().also { a -> s.lights.forEach { a.put(JSONObject().put("yaw", it.yaw.toDouble()).put("pitch", it.pitch.toDouble()).put("color", it.color).put("power", it.power.toDouble())) } })
+    private fun scene(j: JSONObject): Scene { fun f(k: String) = j.getDouble(k).toFloat()
+        val l = j.getJSONArray("lights")
+        return Scene(runCatching { Ambient.valueOf(j.getString("ambient")) }.getOrDefault(Ambient.STUDIO), f("strength"), f("turn"), f("exposure"), j.getBoolean("backdrop"), j.getBoolean("follow"), List(l.length()) { i -> l.getJSONObject(i).let { Light(it.getDouble("yaw").toFloat(), it.getDouble("pitch").toFloat(), it.getInt("color"), it.getDouble("power").toFloat()) } }, runCatching { Move.valueOf(j.getString("move")) }.getOrDefault(Move.NONE), f("seconds"), f("amount"), j.getInt("take"), f("speed")) }
+    private fun json(a: Anim) = JSONObject().put("on", a.on).put("fps", a.fps).put("loop", a.loop.name).put("onion", a.onion).put("alpha", a.onionAlpha.toDouble()).put("pages", a.pages).put("tint", a.tint).put("back", a.back).put("front", a.front).put("hold", JSONObject(a.hold.mapKeys { "${it.key}" }))
+    private fun anim(j: JSONObject) = Anim(j.getBoolean("on"), j.getInt("fps").coerceIn(1, 60), Loop.valueOf(j.getString("loop")), j.getInt("onion"), j.getDouble("alpha").toFloat(), j.getBoolean("tint"), j.getBoolean("back"), j.getBoolean("front"), j.getJSONObject("hold").let { h -> h.keys().asSequence().associate { it.toInt() to h.getInt(it) } }, j.optBoolean("pages"))
     private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
     private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } })
 

@@ -90,7 +90,7 @@ fun GalleryScreen(ed: Editor) {
         androidx.compose.runtime.LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
         Toast(ed.message, if (picking || ed.carried != null) 110.dp else 24.dp)
     }
-    SetupScreen(ed); if (ed.welcome) WelcomeScreen(ed)
+    SetupScreen(ed); if (ed.news && !ed.welcome) NewsBanner(ed); if (ed.welcome) WelcomeScreen(ed)
     HintLayer()
     if (create) NewCanvas(ed) { create = false }
     move?.let { ids -> AlertDialog({ move = null }, { TextButton({ move = null }) { Text("Annulla") } }, title = { Text("Sposta in una pila") }, text = { Column(Modifier.verticalScroll(rememberScrollState())) { fun go(s: String?) { ed.stack(ids, s); move = null; done() }
@@ -118,7 +118,7 @@ private fun Card(ed: Editor, a: Artwork, picking: Boolean, on: Boolean, pick: ()
     var menu by remember { mutableStateOf(false) }; var rename by remember { mutableStateOf(false) }; var del by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f), Alignment.Center) {
-            Sheet(a, Modifier.aspectRatio(a.shape(), a.h > a.w).combinedClickable(onLongClick = { if (!picking) menu = true }, onClick = { if (picking) pick() else ed.open(a.id, ed.carried != null) }))
+            Sheet(a, Modifier.aspectRatio(a.shape(), a.h > a.w).dragOut(a.id, { menu = false }) { if (picking) null else ed.parcel(a) }.combinedClickable(onLongClick = { if (!picking) menu = true }, onClick = { if (picking) pick() else ed.open(a.id, ed.carried != null) }))
             if (picking) Tick(on)
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { if (!picking) PillRow { PillButton(Icons.More, "Opzioni di ${a.name}", size = 28.dp) { menu = true } }
                 DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 210.dp)) { MenuRow(Icons.Pencil, "Rinomina") { menu = false; rename = true }; MenuRow(Icons.Copy, "Duplica") { menu = false; ed.duplicate(a.id) }

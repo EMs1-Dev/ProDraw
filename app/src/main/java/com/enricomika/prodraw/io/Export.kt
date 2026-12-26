@@ -3,7 +3,6 @@ package com.enricomika.prodraw.io
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ColorSpace
-import android.graphics.pdf.PdfDocument
 import com.enricomika.prodraw.engine.Blend
 import com.enricomika.prodraw.engine.Doc
 import com.enricomika.prodraw.engine.Group
@@ -66,10 +65,7 @@ object Export {
             Format.JPEG -> {
                 val b = onWhite(image)
                 b.compress(Bitmap.CompressFormat.JPEG, 95, out); b.recycle() }
-            Format.PDF -> if (press != null) Print.pdf(d, image, press, out) else {
-                val p = PdfDocument(); val k = 72f / d.dpi
-                val pg = p.startPage(PdfDocument.PageInfo.Builder((d.w * k).toInt().coerceAtLeast(1), (d.h * k).toInt().coerceAtLeast(1), 1).create())
-                pg.canvas.scale(k, k); pg.canvas.drawBitmap(image, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)); p.finishPage(pg); p.writeTo(out); p.close() }
+            Format.PDF -> Print.Book(out, press, d.space.p3, d.dpi).run { page(image); finish() }
             Format.ORA -> ora(d, image, out, deep)
             Format.MP4, Format.GIF, Format.APNG, Format.FRAMES -> error("Serve un'animazione")
             Format.GLB, Format.USDZ, Format.OBJ, Format.VIEW -> error("Serve un modello")
@@ -140,8 +136,16 @@ object Export {
 
     fun fromBitmap(b: Bitmap, deepOk: Boolean = false): Doc { val sp = if (isWide(b)) Space.P3 else Space.SRGB; val n = if (deepOk && b.config == Bitmap.Config.RGBA_F16) 16 else 8; return Doc(b.width, b.height, listOf(Layer(1, "Immagine", tiles(b.width, b.height, b, 0, 0, sp, n))), 1, space = sp, depth = n) }
 
+    /** I pixel di un livello grande [w] × [h] con [b] intera e centrata. */
+    fun placed(b: Bitmap, w: Int, h: Int, space: Space, depth: Int): Array<Tile?> { if (b.width == w && b.height == h) return tiles(w, h, b, 0, 0, space, depth); val k = minOf(w.toFloat() / b.width, h.toFloat() / b.height)
+        val s = Bitmap.createScaledBitmap(b, (b.width * k + .5f).toInt().coerceIn(1, w), (b.height * k + .5f).toInt().coerceIn(1, h), true); return tiles(w, h, s, (w - s.width) / 2, (h - s.height) / 2, space, depth).also { if (s !== b) s.recycle() } }
+
     private fun tiles(w: Int, h: Int, b: Bitmap, x: Int, y: Int, space: Space, depth: Int): Array<Tile?> {
         val shell = Doc(w, h, emptyList(), 0); val s = if (depth == 16 || b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false)
+        // Stesso formato e stesso spazio colore: basta copiare le righe, che è molto più svelto del disegnare.
+        if (depth == 8 && s.config == Bitmap.Config.ARGB_8888 && s.isPremultiplied && (s.colorSpace ?: SRGB) == space.android) { val a = ByteArray(s.rowBytes * s.height); s.copyPixelsToBuffer(ByteBuffer.wrap(a)); val line = s.rowBytes
+            return Array(shell.tileCount) { i -> val r = shell.tileRect(i); val x0 = maxOf(r.l, x); val x1 = minOf(r.l + r.w, x + s.width); val o = ByteArray(r.w * r.h * 4)
+                if (x1 > x0) for (yy in maxOf(r.t, y) until minOf(r.t + r.h, y + s.height)) System.arraycopy(a, (yy - y) * line + (x0 - x) * 4, o, ((yy - r.t) * r.w + x0 - r.l) * 4, (x1 - x0) * 4); Tile.of(o) } }
         return Array(shell.tileCount) { i -> val r = shell.tileRect(i); val t = Bitmap.createBitmap(r.w, r.h, if (depth == 16) Bitmap.Config.RGBA_F16 else Bitmap.Config.ARGB_8888, true, space.android); android.graphics.Canvas(t).drawBitmap(s, (x - r.l).toFloat(), (y - r.t).toFloat(), null)
             TextArt.tile(t, depth).also { t.recycle() } }
     }

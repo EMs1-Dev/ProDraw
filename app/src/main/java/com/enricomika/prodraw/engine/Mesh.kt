@@ -10,26 +10,41 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Modello 3D da dipingere: per ogni vertice posizione, normale e coordinate sulla texture (0,0 in alto a sinistra). */
-class Mesh(val data: FloatArray, val idx: IntArray) {
+/** Una parte del modello, con la sua texture: gli indici da [from] a [to]. [relief] è una mappa delle normali e [shade] delle ombre, come stanno nel file: si vedono ma non si dipingono. */
+class Piece(val name: String, val from: Int, val to: Int, val relief: ByteArray? = null, val shade: ByteArray? = null)
+
+/** Modello 3D da dipingere: per ogni vertice posizione, normale e coordinate sulla texture della sua parte (0,0 in alto a sinistra). */
+class Mesh(val data: FloatArray, val idx: IntArray, pieces: List<Piece> = emptyList(), val rig: Rig? = null, private val still: Mesh? = null) {
+    val pieces = pieces.ifEmpty { listOf(Piece("Modello", 0, idx.size)) }
     val count get() = data.size / S
     val triangles get() = idx.size / 3
-    /** Quanto è lungo sul modello, in media, un lato intero della texture. */
-    val spread: Float by lazy { var a = 0.0; var u = 0.0; for (t in idx.indices step 3) { val (i, j, k) = at(t); a += len(cross(i, j, k)) * .5; u += abs(uvArea(i, j, k)) }; if (u < 1e-9) 1f else sqrt(a / u).toFloat() }
+    /** Quanto è lungo sul modello, in media, un lato intero della texture di ogni parte. */
+    private val spreads: List<Float> by lazy { still?.spreads ?: this.pieces.map { p -> var a = 0.0; var u = 0.0; for (t in p.from until p.to step 3) { val (i, j, k) = at(t); a += len(cross(i, j, k)) * .5; u += abs(uvArea(i, j, k)) }; if (u < 1e-9) 1f else sqrt(a / u).toFloat() } }
+    fun spread(part: Int = 0) = spreads.getOrElse(part) { 1f }
+    /** La parte a cui appartiene il triangolo che comincia all'indice [t]. */
+    fun part(t: Int): Int { var a = 0; var b = pieces.size - 1; while (a < b) { val m = (a + b + 1) / 2; if (pieces[m].from <= t) a = m else b = m - 1 }; return a }
+
+    /** Il modello com'era nel file, senza animazione. */
+    val rest get() = still ?: this
+    private val base by lazy { rig!!.base(data) }
+    /** Il modello dopo [t] secondi dell'animazione [take]. */
+    fun posed(take: Int, t: Float): Mesh { val r = rig ?: return this; val o = rest; val k = r.takes.getOrNull(take) ?: return o; return Mesh(o.data.copyOf().also { r.pose(o.base, k, t, it) }, idx, pieces, rig, o) }
 
     private fun at(t: Int) = Triple(idx[t] * S, idx[t + 1] * S, idx[t + 2] * S)
     private fun uvArea(i: Int, j: Int, k: Int) = ((data[j + 6] - data[i + 6]).toDouble() * (data[k + 7] - data[i + 7]) - (data[k + 6] - data[i + 6]).toDouble() * (data[j + 7] - data[i + 7])) * .5
     private fun cross(i: Int, j: Int, k: Int) = cross(data[j] - data[i], data[j + 1] - data[i + 1], data[j + 2] - data[i + 2], data[k] - data[i], data[k + 1] - data[i + 1], data[k + 2] - data[i + 2])
 
-    /** Centrato nell'origine e grande quanto una sfera di raggio 1. */
-    fun fitted(): Mesh { val lo = FloatArray(3) { Float.MAX_VALUE }; val hi = FloatArray(3) { -Float.MAX_VALUE }
+    /** Centro e scala che portano il modello in una sfera di raggio 1. */
+    fun fit(): FloatArray { val lo = FloatArray(3) { Float.MAX_VALUE }; val hi = FloatArray(3) { -Float.MAX_VALUE }
         for (v in data.indices step S) for (k in 0..2) { lo[k] = min(lo[k], data[v + k]); hi[k] = max(hi[k], data[v + k]) }
         val c = FloatArray(3) { (lo[it] + hi[it]) / 2 }; var r = 0f; for (v in data.indices step S) { val x = data[v] - c[0]; val y = data[v + 1] - c[1]; val z = data[v + 2] - c[2]; r = max(r, x * x + y * y + z * z) }
-        val s = if (r > 0f) 1 / sqrt(r) else 1f; return Mesh(data.copyOf().also { d -> for (v in d.indices step S) for (k in 0..2) d[v + k] = (d[v + k] - c[k]) * s }, idx) }
+        return floatArrayOf(c[0], c[1], c[2], if (r > 0f) 1 / sqrt(r) else 1f) }
+    /** Centrato nell'origine e grande quanto una sfera di raggio 1. */
+    fun fitted(): Mesh { val c = fit(); return Mesh(data.copyOf().also { d -> for (v in d.indices step S) for (k in 0..2) d[v + k] = (d[v + k] - c[k]) * c[3] }, idx, pieces, rig) }
 
     /** I lati che stanno su un solo triangolo della texture: il bordo delle isole. */
-    fun borders(): IntArray { val same = ids(FloatArray(count * 2) { Math.round(data[it / 2 * S + 6 + it % 2] * 65535).toFloat() }, 2).first; val at = IntArray(count); for (v in 0 until count) at[same[v]] = v
-        val e = LongArray(idx.size) { i -> val a = same[idx[i]]; val b = same[idx[if (i % 3 == 2) i - 2 else i + 1]]; min(a, b).toLong() shl 32 or max(a, b).toLong() }; e.sort(); val o = ArrayList<Int>()
+    fun borders(part: Int = 0): IntArray { val from = pieces[part].from; val n = pieces[part].to - from; val same = ids(FloatArray(count * 2) { Math.round(data[it / 2 * S + 6 + it % 2] * 65535).toFloat() }, 2).first; val at = IntArray(count); for (v in 0 until count) at[same[v]] = v
+        val e = LongArray(n) { q -> val i = from + q; val a = same[idx[i]]; val b = same[idx[if (i % 3 == 2) i - 2 else i + 1]]; min(a, b).toLong() shl 32 or max(a, b).toLong() }; e.sort(); val o = ArrayList<Int>()
         for (i in e.indices) if ((i == 0 || e[i - 1] != e[i]) && (i == e.size - 1 || e[i + 1] != e[i])) { o += at[(e[i] ushr 32).toInt()]; o += at[e[i].toInt()] }
         return o.toIntArray() }
 
@@ -38,14 +53,20 @@ class Mesh(val data: FloatArray, val idx: IntArray) {
         fun cross(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float) = floatArrayOf(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
         fun len(v: FloatArray) = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 
+        /** Un modello con i vertici uniti, e per ognuno il segno che avevano i suoi angoli. */
+        class Welded(val mesh: Mesh, val tags: IntArray?)
+
         /** Da triangoli sciolti: [pos] ha nove numeri per triangolo, [nrm] e [uv] possono mancare. Gli angoli vivi restano vivi, il resto viene arrotondato. */
-        fun of(pos: FloatArray, nrm: FloatArray?, uv: FloatArray?): Mesh {
-            val n = pos.size / 3; val nn = nrm ?: smooth(pos); val tt = uv ?: unwrap(pos); val all = FloatArray(n * S)
-            for (i in 0 until n) { pos.copyInto(all, i * S, i * 3, i * 3 + 3); nn.copyInto(all, i * S + 3, i * 3, i * 3 + 3); tt.copyInto(all, i * S + 6, i * 2, i * 2 + 2) }
-            val (idx, used) = ids(all, S); val d = FloatArray(used * S); var next = 0; for (i in 0 until n) if (idx[i] == next) { all.copyInto(d, next * S, i * S, i * S + S); next++ }
+        fun of(pos: FloatArray, nrm: FloatArray?, uv: FloatArray?): Mesh = welded(pos, nrm, uv).mesh
+        /** [ends]: dove finisce ogni parte, in vertici, con il suo nome e le sue mappe. Gli angoli con [tags] diversi restano separati. */
+        fun welded(pos: FloatArray, nrm: FloatArray?, uv: FloatArray?, tags: IntArray? = null, ends: List<Pair<Int, Piece>> = emptyList()): Welded {
+            val n = pos.size / 3; val nn = nrm ?: smooth(pos); val tt = uv ?: unwrap(pos); val w = if (tags != null) S + 1 else S; val all = FloatArray(n * w)
+            for (i in 0 until n) { pos.copyInto(all, i * w, i * 3, i * 3 + 3); nn.copyInto(all, i * w + 3, i * 3, i * 3 + 3); tt.copyInto(all, i * w + 6, i * 2, i * 2 + 2); if (tags != null) all[i * w + S] = tags[i].toFloat() }
+            val (idx, used) = ids(all, w); val d = FloatArray(used * S); val own = tags?.let { IntArray(used) }; var next = 0; for (i in 0 until n) if (idx[i] == next) { all.copyInto(d, next * S, i * w, i * w + S); own?.set(next, tags[i]); next++ }
             // Via i triangoli senza area.
-            val keep = ArrayList<Int>(n); for (t in 0 until n step 3) if (idx[t] != idx[t + 1] && idx[t + 1] != idx[t + 2] && idx[t] != idx[t + 2]) { keep += idx[t]; keep += idx[t + 1]; keep += idx[t + 2] }
-            return Mesh(d, keep.toIntArray())
+            val keep = IntArray(n); var m = 0; val cut = ArrayList<Piece>(); var p = 0
+            for (t in 0..n step 3) { while (p < ends.size && ends[p].first <= t) { val e = ends[p].second; cut += Piece(e.name, cut.lastOrNull()?.to ?: 0, m, e.relief, e.shade); p++ }; if (t < n && idx[t] != idx[t + 1] && idx[t + 1] != idx[t + 2] && idx[t] != idx[t + 2]) { keep[m++] = idx[t]; keep[m++] = idx[t + 1]; keep[m++] = idx[t + 2] } }
+            return Welded(Mesh(d, keep.copyOf(m), cut), own)
         }
 
         private fun faces(pos: FloatArray): FloatArray { val f = FloatArray(pos.size / 3); for (t in 0 until pos.size / 9) { val i = t * 9; cross(pos[i + 3] - pos[i], pos[i + 4] - pos[i + 1], pos[i + 5] - pos[i + 2], pos[i + 6] - pos[i], pos[i + 7] - pos[i + 1], pos[i + 8] - pos[i + 2]).copyInto(f, t * 3) }; return f }
@@ -56,7 +77,7 @@ class Mesh(val data: FloatArray, val idx: IntArray) {
             return o to used }
         private fun weld(pos: FloatArray) = ids(pos, 3).first
 
-        private fun smooth(pos: FloatArray): FloatArray { val f = faces(pos); val w = weld(pos); val at = Array(w.max() + 1) { IntArray(0) }; val cnt = IntArray(at.size); for (v in w) cnt[v]++; for (i in at.indices) at[i] = IntArray(cnt[i]); cnt.fill(0); for (i in w.indices) at[w[i]][cnt[w[i]]++] = i / 3
+        internal fun smooth(pos: FloatArray): FloatArray { val f = faces(pos); val w = weld(pos); val at = Array(w.max() + 1) { IntArray(0) }; val cnt = IntArray(at.size); for (v in w) cnt[v]++; for (i in at.indices) at[i] = IntArray(cnt[i]); cnt.fill(0); for (i in w.indices) at[w[i]][cnt[w[i]]++] = i / 3
             val l = FloatArray(f.size / 3) { val a = f[it * 3]; val b = f[it * 3 + 1]; val c = f[it * 3 + 2]; sqrt(a * a + b * b + c * c) }; val o = FloatArray(pos.size)
             for (i in w.indices) { val t = i / 3; var x = 0f; var y = 0f; var z = 0f
                 for (q in at[w[i]]) if (q == t || f[q * 3] * f[t * 3] + f[q * 3 + 1] * f[t * 3 + 1] + f[q * 3 + 2] * f[t * 3 + 2] > .7f * l[q] * l[t]) { x += f[q * 3]; y += f[q * 3 + 1]; z += f[q * 3 + 2] }
@@ -86,7 +107,9 @@ class Mesh(val data: FloatArray, val idx: IntArray) {
 }
 
 /** Punto di vista sul modello. [px] e [py] spostano l'immagine, in frazioni del lato corto dello schermo. */
-data class Cam(val yaw: Float = -.55f, val pitch: Float = .3f, val zoom: Float = 1f, val px: Float = 0f, val py: Float = 0f, val light: Int = 1) {
+data class Cam(val yaw: Float = -.55f, val pitch: Float = .3f, val zoom: Float = 1f, val px: Float = 0f, val py: Float = 0f,
+               /** 0: niente luci, solo i colori. */
+               val light: Int = 1) {
     /** Rotazione per righe. */
     fun rot(): FloatArray { val a = cos(yaw); val b = sin(yaw); val c = cos(pitch); val d = sin(pitch); return floatArrayOf(a, 0f, b, d * b, c, -d * a, -c * b, d, c * a) }
     fun scale(w: Int, h: Int) = min(w, h) * .4f * zoom
@@ -100,12 +123,14 @@ data class Cam(val yaw: Float = -.55f, val pitch: Float = .3f, val zoom: Float =
         return o }
 
     /** Il punto della texture (0..1) sotto un punto dello schermo; nullo fuori dal modello. */
-    fun hit(m: Mesh, x: Float, y: Float, w: Int, h: Int, p: FloatArray = project(m, w, h)): V? { var best = Float.MAX_VALUE; var o: V? = null; val ix = m.idx
-        for (t in ix.indices step 3) { val a = ix[t] * 3; val b = ix[t + 1] * 3; val c = ix[t + 2] * 3; val bx = p[b] - p[a]; val by = p[b + 1] - p[a + 1]; val cx = p[c] - p[a]; val cy = p[c + 1] - p[a + 1]; val det = bx * cy - by * cx; if (abs(det) < 1e-9f) continue
+    fun hit(m: Mesh, x: Float, y: Float, w: Int, h: Int, p: FloatArray = project(m, w, h)): V? = strike(m, x, y, w, h, p)?.second
+    /** Come [hit], con la parte toccata. Quelle di [hidden] non ci sono. */
+    fun strike(m: Mesh, x: Float, y: Float, w: Int, h: Int, p: FloatArray = project(m, w, h), hidden: Set<Int> = emptySet()): Pair<Int, V>? { var best = Float.MAX_VALUE; var o: V? = null; var who = 0; val ix = m.idx
+        for ((part, piece) in m.pieces.withIndex()) if (part !in hidden) for (t in piece.from until piece.to step 3) { val a = ix[t] * 3; val b = ix[t + 1] * 3; val c = ix[t + 2] * 3; val bx = p[b] - p[a]; val by = p[b + 1] - p[a + 1]; val cx = p[c] - p[a]; val cy = p[c + 1] - p[a + 1]; val det = bx * cy - by * cx; if (abs(det) < 1e-9f) continue
             val dx = x - p[a]; val dy = y - p[a + 1]; val v = (dx * cy - dy * cx) / det; val u = (bx * dy - by * dx) / det; if (u < 0 || v < 0 || u + v > 1) continue
-            val i0 = (1 - u - v) / p[a + 2]; val i1 = v / p[b + 2]; val i2 = u / p[c + 2]; val q = 1 / (i0 + i1 + i2); if (q >= best) continue; best = q; val d = m.data; val ka = ix[t] * 8; val kb = ix[t + 1] * 8; val kc = ix[t + 2] * 8
+            val i0 = (1 - u - v) / p[a + 2]; val i1 = v / p[b + 2]; val i2 = u / p[c + 2]; val q = 1 / (i0 + i1 + i2); if (q >= best) continue; best = q; who = part; val d = m.data; val ka = ix[t] * 8; val kb = ix[t + 1] * 8; val kc = ix[t + 2] * 8
             o = V((d[ka + 6] * i0 + d[kb + 6] * i1 + d[kc + 6] * i2) * q, (d[ka + 7] * i0 + d[kb + 7] * i1 + d[kc + 7] * i2) * q) }
-        return o }
+        return o?.let { who to it } }
 
     companion object { /** Distanza dell'occhio, in raggi del modello. */ const val FAR = 4f }
 }

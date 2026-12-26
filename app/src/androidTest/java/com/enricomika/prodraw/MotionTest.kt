@@ -45,6 +45,27 @@ class MotionTest {
 
     @Before fun open() { e.onError = { errors += it }; e.open(Doc.blank(600, 500)); idle() }
 
+    // ---- pagine e video ----
+
+    @Test fun pagesBecomeOnePdf() {
+        e.touch { it.copy(anim = Anim(pages = true), dpi = 72) }; stroke(100f, 100f, 200f, 100f, red); e.addFrame(); stroke(100f, 300f, 200f, 300f, blue); e.addFrame(); stroke(400f, 100f, 500f, 100f, green)
+        assertEquals("Pagina 3", doc.active.name); val b = image(); near(green, b.getPixel(450, 100)); near(-1, b.getPixel(150, 300))
+        val picked = wait<Int> { cb -> e.pick(150f, 300f, false, cb) }; near(-1, picked, why = "le altre pagine non si intravedono")
+        assertEquals(listOf(0, 1, 2), doc.pageList()); e.touch { it.copy(anim = it.anim!!.copy(back = true)) }; idle(); assertEquals(listOf(1, 2), doc.pageList())
+        val f = File(dir, "pagine.pdf"); f.outputStream().use { o -> val book = Print.Book(o, null, false, 72); for (k in doc.pageList()) book.page(wait<Bitmap?> { cb -> e.renderFrame(k, 600, true, cb) }!!); book.finish() }
+        Booklet(android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY)).use { p -> assertEquals(2, p.count); assertEquals(600 to 500, p.size); val one = p.page(0, 600, 500); near(red, one.getPixel(150, 100), 6); near(blue, one.getPixel(150, 300), 6); near(-1, one.getPixel(450, 100), 6)
+            val two = p.page(1, 300, 400); near(green, two.getPixel(225, 125), 6, "seconda pagina, centrata in alto e in basso"); near(-1, two.getPixel(225, 10), 6) }
+        assertEquals(Triple(300, 2479, 3508), Booklet.fit(10, 595, 842, 8192) { _, _ -> 100 }); assertEquals(150, Booklet.fit(60, 595, 842, 8192) { w, h -> 200_000_000 / (w * h) }.first); clean()
+    }
+
+    @Test fun videoFramesComeIn() {
+        val f = File(dir, "film.mp4"); Mp4(f, 10).use { w -> for (c in listOf(red, green, blue)) w.add(solid(320, 160, c), 10); w.finish() }
+        Film(app, android.net.Uri.fromFile(f)).use { v -> assertEquals(320 to 160, v.w to v.h); assertTrue("${v.ms}", v.ms in 2800..3200); assertTrue("${v.fps}", v.fps in 8f..12f); val t = Film.times(0f, 3f, 2); assertEquals(6, t.size); assertEquals(listOf(250L, 750L), t.take(2)); assertEquals(3, Film.times(0f, 3f, 2, 3).size)
+            val l = arrayOfNulls<Array<Tile?>>(6).also { o -> v.frames(t, 600, 500) { i, b -> assertNull(o[i]); o[i] = Export.placed(b, 600, 500, Space.SRGB, 8) } }.map { it!! }; near(green, v.shot(1500, 100, 100)!!.getPixel(50, 20), 24); e.addFrames(l, "Video") { it.copy(fps = 2) }; idle(); assertEquals(7, doc.frames.size); assertEquals(1, doc.frameIndex); assertTrue(doc.animated)
+            for ((k, c) in listOf(1 to red, 4 to green, 6 to blue)) { val b = wait<Bitmap?> { cb -> e.renderFrame(k, 600, true, cb) }!!; near(c, b.getPixel(300, 250), 24, "fotogramma $k"); near(-1, b.getPixel(300, 20), 3, "sopra e sotto resta vuoto") } }
+        e.undo(); idle(); assertEquals(1, doc.frames.size); clean()
+    }
+
     // ---- animazione ----
 
     @Test fun framesPlayOneAtATime() {
@@ -145,7 +166,7 @@ class MotionTest {
         val obj = "mtllib a.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl rosso\nf 5/1 6/2 7/3 8/4\nusemtl blu\nf 2/1 1/2 4/3 3/4\n"; val mtl = "newmtl rosso\nKd 1 0 0\nnewmtl blu\nKd 0 0 1\n"
         val z = ByteArrayOutputStream(); java.util.zip.ZipOutputStream(z).use { o -> for ((n, t) in listOf("x/a.obj" to obj, "x/a.mtl" to mtl)) { o.putNextEntry(java.util.zip.ZipEntry(n)); o.write(t.toByteArray()); o.closeEntry() } }
         val r = Models.read("a.zip", z.toByteArray(), 256); assertEquals(4, r.mesh.triangles)
-        fun seen(c: Cam) = texel(r.paint!!, c.hit(r.mesh, 400f, 400f, 800, 800)!!)
+        assertEquals(listOf("rosso", "blu"), r.mesh.pieces.map { it.name }); fun seen(c: Cam) = c.strike(r.mesh, 400f, 400f, 800, 800)!!.let { (k, v) -> texel(r.skins[k].paint()!!, v) }
         near(red, seen(Cam(0f, 0f))); near(blue, seen(Cam(Math.PI.toFloat(), 0f)))
         val c = Models.read("c.obj", obj.replace(Regex("/\\d"), "").replace("mtllib a.mtl", "").toByteArray(), 256); assertNull(c.paint); assertEquals(4, c.mesh.triangles); assertEquals(1, c.notes.size)
     }

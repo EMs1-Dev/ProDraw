@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -52,12 +56,15 @@ import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.engine.Doc
 import com.enricomika.prodraw.engine.Loop
 import com.enricomika.prodraw.engine.animated
+import com.enricomika.prodraw.engine.pageList
+import com.enricomika.prodraw.engine.paged
 import com.enricomika.prodraw.engine.backFrame
 import com.enricomika.prodraw.engine.frameIndex
 import com.enricomika.prodraw.engine.frontFrame
 import com.enricomika.prodraw.Panel
 import com.enricomika.prodraw.io.LapseReader
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -97,12 +104,52 @@ fun Timeline(ed: Editor, d: Doc) { val a = d.anim ?: return; val e = ed.engine; 
     }
 }
 
+/** Le pagine di un fumetto o di un quaderno. */
+@Composable
+fun Pages(ed: Editor, d: Doc) { val a = d.anim ?: return; val e = ed.engine; val thumbs by e.thumbs.collectAsState(); val paint = LocalPaint.current; var open by remember { mutableStateOf(false) }; androidx.activity.compose.BackHandler(open) { open = false }
+    val f = d.frames; val cur = d.frameIndex; val x = f[cur]; val back = d.backFrame; val front = d.frontFrame; val shape = (d.w.toFloat() / d.h).coerceIn(.5f, 1.8f); val cell = 62.dp; val scroll = rememberScrollState(); val step = with(LocalDensity.current) { (cell * shape + 6.dp).roundToPx() }
+    LaunchedEffect(cur, f.size) { val v = scroll.viewportSize; if (cur * step < scroll.value || (cur + 1) * step > scroll.value + v) scroll.animateScrollTo(max(0, cur * step - v / 2)) }
+    fun number(i: Int) = i + 1 - if (back != null) 1 else 0
+    Column(Modifier.pillSurface(RoundedCornerShape(28.dp)).padding(6.dp), Arrangement.spacedBy(8.dp)) {
+        if (open) { Row(verticalAlignment = Alignment.CenterVertically) { Text(if (x === back) "Sotto tutte le pagine" else if (x === front) "Sopra tutte le pagine" else "Pagina ${number(cur)} di ${d.pageList().size.coerceAtLeast(number(cur))}", Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp, maxLines = 1); PillButton(Icons.Close, "Chiudi le opzioni", size = 34.dp) { open = false } }
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip("Prima", icon = Icons.Back, enabled = cur > 0) { ed.moveFrame(-1) }; Chip("Dopo", icon = Icons.Next, enabled = cur < f.size - 1) { ed.moveFrame(1) }; Chip("Duplica", icon = Icons.Copy) { e.duplicateFrame() }; Chip("Elimina", icon = Icons.Trash, danger = true, enabled = f.size > 1) { open = false; e.deleteNodes(x.nodes.map { it.id }) }
+                if (cur == 0 && f.size > 1) Chip("Sotto a tutte", a.back, Icons.Pin) { ed.changeAnim { it.copy(back = !it.back) } }; if (cur == f.size - 1 && f.size > 1) Chip("Sopra a tutte", a.front, Icons.Pin) { ed.changeAnim { it.copy(front = !it.front) } } } }
+        Row(Modifier.height(66.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            PillButton(Icons.Back, "Pagina precedente", enabled = cur > 0, size = 40.dp) { ed.pickFrame(cur - 1) }
+            Row(Modifier.weight(1f, false).horizontalScroll(scroll), Arrangement.spacedBy(6.dp)) { f.forEachIndexed { i, p -> val sel = i == cur; val fixed = p === back || p === front
+                Box(Modifier.height(cell).aspectRatio(shape).clip(RoundedCornerShape(8.dp)).background(if (d.backgroundVisible) paint(d.background) else Color(0xFFB9B9C0)).border(if (sel) 3.dp else 1.dp, if (sel) skin.accent else skin.line, RoundedCornerShape(8.dp)).alpha(if (p.shown) 1f else .35f)
+                    .clickable { if (sel) open = !open else ed.pickFrame(i) }.semantics { contentDescription = if (fixed) "Pagina fissa" else "Pagina ${number(i)}" }, Alignment.Center) {
+                    for (l in p.leaves()) if (l.visible) thumbs[l.id]?.let { b -> Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = l.opacity) }
+                    Text(if (fixed) "•" else "${number(i)}", Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 5.dp), fontSize = 10.sp, lineHeight = 13.sp, color = Color.White) } } }
+            PillButton(Icons.Next, "Pagina successiva", enabled = cur < f.size - 1, size = 40.dp) { ed.pickFrame(cur + 1) }
+            PillButton(Icons.Plus, "Nuova pagina", size = 42.dp) { ed.leaveMode(); e.addFrame() } } }
+}
+
+/** Quale pezzo di un video portare nell'animazione. */
+@Composable
+fun VideoDialog(ed: Editor, v: Editor.VideoAsk) { val long = v.ms / 1000f; var from by remember(v) { mutableStateOf(0f) }; var to by remember(v) { mutableStateOf(min(long, 5f)) }; var fps by remember(v) { mutableStateOf(12) }; var side by remember(v) { mutableStateOf(1280) }; var here by remember(v) { mutableStateOf(ed.videoHere) }
+    val most = ed.videoRoom(v, side, here); val want = com.enricomika.prodraw.io.Film.times(from, to, fps).size; fun sec(s: Float) = "%d:%04.1f".format(java.util.Locale.ITALY, (s / 60).toInt(), s % 60)
+    fun close() { ed.video = null }
+    val shots by androidx.compose.runtime.produceState<Pair<Bitmap?, Bitmap?>>(null to null, v, from, to) { kotlinx.coroutines.delay(250); for (rough in listOf(true, false)) value = withContext(Dispatchers.IO) { runCatching { com.enricomika.prodraw.io.Film(ed.getApplication(), v.uri).use { it.shot((from * 1000).toLong(), 360, 360, rough) to it.shot((to * 1000).toLong() - 40, 360, 360, rough) } }.getOrDefault(value) } }
+    androidx.compose.material3.AlertDialog(::close, { androidx.compose.material3.TextButton({ ed.importVideo(v, from, to, fps, side, here) }, enabled = most > 0) { Text("Importa") } }, dismissButton = { androidx.compose.material3.TextButton(::close) { Text("Annulla") } }, title = { Text("Importa il video") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((n, b) in listOf("Inizio" to shots.first, "Fine" to shots.second)) Box(Modifier.weight(1f).aspectRatio((v.w.toFloat() / v.h).coerceIn(.75f, 2f)).clip(RoundedCornerShape(14.dp)).background(Color.Black), Alignment.BottomStart) { b?.let { Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }; Text(n, Modifier.padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, color = Color.White) } }
+        PillSlider("Da", from, 0f, long, text = sec(from)) { from = it.coerceAtMost((long - .1f).coerceAtLeast(0f)); if (to < from + .1f) to = min(long, from + .1f) }; PillSlider("A", to, 0f, long, text = sec(to)) { to = it.coerceAtLeast(min(long, .1f)); if (from > to - .1f) from = max(0f, to - .1f) }
+        Label("Fotogrammi al secondo"); Chips(listOf(6, 8, 12, 15, 24, 30), fps, { "$it" }) { fps = it }
+        if (ed.videoHere) { Label("Dove"); Chips(listOf(true, false), here, { if (it) "In questo disegno" else "In un disegno nuovo" }) { here = it } }
+        if (!here) { Label("Lato lungo"); Chips(listOf(720, 1280, 1920, 3840).filter { it <= max(v.w, v.h) || it == 720 }, side, { "$it px" }) { side = it } }
+        Text(if (most <= 0) "In questo disegno non c'è più posto per altri livelli." else if (want > most) "Sarebbero $want fotogrammi, ma qui ce ne stanno $most: si importano i primi $most. Accorcia il pezzo, o scegli meno fotogrammi al secondo o un lato più corto." else if (want == 1) "Un fotogramma." else "$want fotogrammi, ognuno in un livello. L'audio non si importa.", fontSize = 13.sp, color = if (want > most) skin.danger else skin.dim) } }) }
+
 /** Scheda Video del pannello Azioni. */
 @Composable
 fun VideoTab(ed: Editor) { val st by ed.engine.state.collectAsState(); val d = st.doc ?: return; val p = ed.prefs
     val size by produceState(0L, st.rev) { value = withContext(Dispatchers.IO) { ed.openId?.let { ed.store.lapse(it).length() } ?: 0L } }
+    val film = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(ed::askVideo) }; val pdf = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let { u -> ed.importPdf(u, true) } }
     if (!ed.hasModel) { Label("Animazione")
-    SwitchRow("Assistente animazione", d.animated, "Ogni livello o gruppo diventa un fotogramma. Si esporta come video, GIF o PNG animato") { ed.animate(it); if (it) ed.panel = null } }
+    SwitchRow("Assistente animazione", d.animated, "Ogni livello o gruppo diventa un fotogramma. Si esporta come video, GIF o PNG animato") { ed.animate(it); if (it) ed.panel = null }
+    MenuRow(Icons.Film, "Importa un video", "Scegli il pezzo e quanti fotogrammi prendere") { film.launch(arrayOf("video/*")) }
+    Label("Pagine")
+    SwitchRow("Assistente pagine", d.paged, "Per fumetti e quaderni: ogni livello o gruppo diventa una pagina, e si esporta tutto in un PDF") { ed.animate(it, true); if (it) ed.panel = null }
+    MenuRow(Icons.Book, "Importa le pagine di un PDF", "Si aggiungono dopo la pagina attuale") { pdf.launch(arrayOf("application/pdf")) } }
     Label("Time-lapse")
     MenuRow(Icons.Play, "Guarda ed esporta il time-lapse", if (size == 0L) "Non c'è ancora niente di registrato" else if (size < 1_000_000) "Meno di 1 MB sul dispositivo" else "%.0f MB sul dispositivo".format(java.util.Locale.ITALY, size / 1e6)) { ed.panel = null; ed.lapseOpen = true }
     SwitchRow("Registra mentre disegno", p.lapse, "I passi annullati e i livelli privati non entrano nel video") { ed.prefs = p.copy(lapse = it) }
@@ -115,9 +162,10 @@ fun VideoTab(ed: Editor) { val st by ed.engine.state.collectAsState(); val d = s
 fun ModelBar(ed: Editor) = PillRow { Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { val c = ed.cam
     Chip("3D", ed.solid, Icons.Cube) { ed.showSolid(true) }; Box(Modifier.padding(2.dp)); Chip("Texture", !ed.solid, Icons.Image) { ed.showSolid(false) }
     PillButton(Icons.Shine, "Materiale", ed.panel == Panel.MATERIAL, size = 40.dp) { ed.panel = if (ed.panel == Panel.MATERIAL) null else Panel.MATERIAL }
+    PillButton(Icons.Light, "Luci e ambiente", ed.panel == Panel.LIGHT, size = 40.dp) { ed.showSolid(true); ed.panel = if (ed.panel == Panel.LIGHT) null else Panel.LIGHT }
+    PillButton(if (ed.moving) Icons.Pause else Icons.Play, if (ed.moving) "Ferma il movimento" else "Movimento", ed.moving || ed.panel == Panel.MOVE, size = 40.dp, onLong = { ed.panel = Panel.MOVE }) { if (ed.moving) ed.playModel() else ed.panel = if (ed.panel == Panel.MOVE) null else Panel.MOVE }
     PillButton(Icons.Ar, "Realtà aumentata", size = 40.dp) { ed.startAr() }
     if (ed.solid) { PillButton(if (ed.camPan) Icons.Transform else Icons.Rotate, if (ed.camPan) "Le dita spostano il modello" else "Le dita girano il modello", size = 40.dp) { ed.camPan = !ed.camPan; ed.message = if (ed.camPan) "Le dita spostano il modello" else "Le dita girano il modello" }
-        PillButton(Icons.Light, "Luce", c.light != 0, size = 40.dp) { val n = (c.light + 1) % 3; ed.look(c.copy(light = n)); ed.message = listOf("Senza luci: solo i colori", "Luce morbida", "Luce laterale")[n] }
         PillButton(Icons.Fit, "Vista iniziale", size = 40.dp) { ed.fitView() } }
     } }
 
@@ -131,8 +179,66 @@ fun MaterialPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.co
         PillSlider("Metallo", ed.metal, 0f, 1f) { ed.setFinish(it, ed.rough) }; PillSlider("Ruvidità", ed.rough, 0f, 1f) { ed.setFinish(ed.metal, it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((n, m, r) in listOf(Triple("Specchio", 1f, .05f), Triple("Metallo", 1f, .25f), Triple("Metallo spazzolato", 1f, .55f), Triple("Smalto", 0f, .08f), Triple("Plastica", 0f, .35f), Triple("Argilla", 0f, .9f))) Chip(n, ed.metal == m && ed.rough == r) { ed.setFinish(m, r) } }
         if (!on) SwitchRow("Anche mentre dipingo il colore", ed.bothPaint, "Ogni pennellata lascia insieme colore e materiale") { ed.chooseBoth(it) }
-        Label("Tutto il modello"); Text("Dove non hai dipinto nessun materiale: ${word(d.metal, d.rough)}.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+        Label(ed.parts.getOrNull(d.part)?.let { "Tutta la parte “$it”" } ?: "Tutto il modello"); Text("Dove non hai dipinto nessun materiale: ${word(d.metal, d.rough)}.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
         PillSlider("Metallo del modello", d.metal, 0f, 1f, onDone = { ed.engine.seal() }) { ed.wholeFinish(it, d.rough) }; PillSlider("Ruvidità del modello", d.rough, 0f, 1f, onDone = { ed.engine.seal() }) { ed.wholeFinish(d.metal, it) } } } }
+
+/** Le parti di un modello: tocco, ci si dipinge; l'occhio le nasconde. */
+@Composable
+fun PartsRow(ed: Editor, d: Doc) { val names = ed.parts; if (names.isEmpty()) return; val list = d.sheets; val scroll = androidx.compose.foundation.lazy.rememberLazyListState(d.part.coerceAtLeast(1) - 1); LaunchedEffect(d.part) { scroll.animateScrollToItem((d.part - 1).coerceAtLeast(0)) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Label("Parti del modello") }
+            val solo = list.withIndex().all { it.value.veiled == (it.index != d.part) }; PillButton(if (list[d.part].veiled) Icons.EyeOff else Icons.Eye, if (list[d.part].veiled) "Mostra la parte" else "Nascondi la parte", size = 34.dp) { ed.veilPart(d.part, !list[d.part].veiled) }; Chip(if (solo) "Mostra tutte" else "Solo questa", solo) { ed.soloPart(d.part) } }
+        androidx.compose.foundation.lazy.LazyRow(state = scroll, horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(names.size) { k -> Chip(names[k].let { if (it.length > 26) it.take(25) + "…" else it }, k == d.part, if (list[k].veiled) Icons.EyeOff else null) { if (k != d.part) ed.pickPart(k) } } } } }
+
+/** Luci e ambiente del modello. Sul disco ogni luce sta dove guarda: al centro davanti, sul bordo dietro. */
+@Composable
+fun LightPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.collectAsState(); val d = st.doc ?: return; val s = d.scene; var sel by remember { mutableStateOf(0) }; val k = sel.coerceAtMost(s.lights.size - 1); val on = ed.cam.light != 0; val done = { ed.engine.seal() }
+    PanelCard(modifier, "Luci e ambiente", trailing = { androidx.compose.material3.Switch(on, { ed.look(ed.cam.copy(light = if (it) 1 else 0)) }, Modifier.semantics { contentDescription = "Luci accese" }) }) { Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
+        if (!on) Text("Senza luci il modello mostra solo i colori dipinti.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+        Label("Disposizioni pronte"); Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { for ((n, a, l) in com.enricomika.prodraw.engine.Scene.SETS) Chip(n, s.lights == l && s.strength == a) { sel = 0; ed.changeScene { it.copy(lights = l, strength = a) } } }
+        Label("Luci")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LightDisc(s.lights, k, Modifier.size(150.dp), { sel = it }, { i, l -> ed.changeScene("luce$i") { o -> o.copy(lights = o.lights.mapIndexed { q, x -> if (q == i) l else x }) } }, done)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Aggiungi", icon = Icons.Plus, enabled = s.lights.size < com.enricomika.prodraw.engine.Scene.MAX) { val n = s.lights.size; ed.changeScene { it.copy(lights = it.lights + com.enricomika.prodraw.engine.Light(-.9f + n * 1.3f, .5f, -1, .8f)) }; sel = n }
+                Chip("Togli", icon = Icons.Trash, enabled = s.lights.isNotEmpty(), danger = true) { ed.changeScene { it.copy(lights = it.lights.filterIndexed { i, _ -> i != k }) }; sel = (k - 1).coerceAtLeast(0) }; Text("Trascina il punto: al centro la luce viene da davanti, sul bordo da dietro.", fontSize = 11.sp, lineHeight = 14.sp, color = skin.dim) } }
+        s.lights.getOrNull(k)?.let { l -> fun set(key: String?, f: (com.enricomika.prodraw.engine.Light) -> com.enricomika.prodraw.engine.Light) = ed.changeScene(key) { o -> o.copy(lights = o.lights.mapIndexed { q, x -> if (q == k) f(x) else x }) }
+            PillSlider("Intensità della luce ${k + 1}", l.power, 0f, 3f, onDone = done) { v -> set("forza$k") { it.copy(power = v) } }
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { for (c in listOf(-1, 0xFFFFE3C2.toInt(), 0xFFFFB066.toInt(), 0xFFFF6B5A.toInt(), 0xFFFF6BD0.toInt(), 0xFF9A7BFF.toInt(), 0xFF6BA8FF.toInt(), 0xFFCFE4FF.toInt(), 0xFF5BE0C0.toInt(), 0xFF9BE05B.toInt())) Dot(c, l.color == c, "Colore della luce") { set(null) { it.copy(color = c) } }
+                val own = ed.toShared(ed.color) or (255 shl 24); Chip("Colore attuale", l.color == own) { set(null) { it.copy(color = own) } } } }
+        SwitchRow("Girano con il modello", s.follow, "Le luci e l'ambiente restano attaccati al modello quando lo giri") { v -> ed.changeScene { it.copy(follow = v) } }
+        Label("Ambiente"); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (a in com.enricomika.prodraw.engine.Ambient.entries) Chip(a.label, s.ambient == a) { ed.changeScene { it.copy(ambient = a) } } }
+        PillSlider("Quanto illumina", s.strength, 0f, 2f, onDone = done) { v -> ed.changeScene("ambiente") { it.copy(strength = v) } }
+        PillSlider("Gira l'ambiente", (s.turn * 180 / Math.PI).toFloat(), 0f, 360f, text = "${Math.round(s.turn * 180 / Math.PI)}°", onDone = done) { v -> ed.changeScene("giro") { it.copy(turn = (v * Math.PI / 180).toFloat()) } }
+        PillSlider("Esposizione", s.exposure, .25f, 2.5f, onDone = done) { v -> ed.changeScene("esposizione") { it.copy(exposure = v) } }
+        SwitchRow("Mostra l'ambiente dietro", s.backdrop, "Sfocato, al posto dello sfondo dell'app") { v -> ed.changeScene { it.copy(backdrop = v) } } } } }
+
+@Composable
+private fun Dot(c: Int, on: Boolean, name: String, onClick: () -> Unit) = Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (on) 3.dp else 1.dp, if (on) skin.accent else skin.line, CircleShape).clickable(onClick = onClick).semantics { contentDescription = "$name #%06X".format(c and 0xFFFFFF) })
+
+@Composable
+private fun LightDisc(lights: List<com.enricomika.prodraw.engine.Light>, sel: Int, modifier: Modifier, pick: (Int) -> Unit, move: (Int, com.enricomika.prodraw.engine.Light) -> Unit, done: () -> Unit) { val s = skin; val now by androidx.compose.runtime.rememberUpdatedState(lights); val mv by androidx.compose.runtime.rememberUpdatedState(move); val pk by androidx.compose.runtime.rememberUpdatedState(pick); val end by androidx.compose.runtime.rememberUpdatedState(done)
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "Posizione delle luci" }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); val r = size.width / 2f - 12.dp.toPx(); fun at(o: androidx.compose.ui.geometry.Offset) = com.enricomika.prodraw.engine.V((o.x - size.width / 2f) / r, (o.y - size.height / 2f) / r)
+            if (now.isEmpty()) return@awaitEachGesture; val p = at(d.position); val i = now.indices.minBy { (now[it].onDisc() - p).len }; pk(i); val off = now[i].onDisc() - p; val grab = off.len * r < 26.dp.toPx(); if (!grab) mv(i, now[i].toDisc(p))
+            while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; if (c.position != c.previousPosition) mv(i, now[i].toDisc(at(c.position) + if (grab) off else com.enricomika.prodraw.engine.V(0f, 0f))); c.consume() }; end() } }) {
+        val r = size.width / 2f - 12.dp.toPx(); drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(s.raised, s.raised, s.bg), center, r), r); drawCircle(s.line, r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())); drawCircle(s.dim.copy(alpha = .5f), r / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f))))
+        lights.forEachIndexed { i, l -> val v = l.onDisc(); val o = center + androidx.compose.ui.geometry.Offset(v.x * r, v.y * r); val z = (6 + 4 * l.power.coerceAtMost(2f)).dp.toPx(); drawCircle(Color(0x90000000), z + 2.5f.dp.toPx(), o); drawCircle(if (i == sel) s.accent else Color.White, z + 1.6f.dp.toPx(), o); drawCircle(Color(l.color), z, o) } } }
+
+/** Come si muove il modello: con le sue animazioni, o girando da solo. */
+@Composable
+fun MovePanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.collectAsState(); val d = st.doc ?: return; val s = d.scene; val span = ed.span(s)
+    PanelCard(modifier, "Movimento", trailing = { if (s.moving) PillButton(if (ed.moving) Icons.Pause else Icons.Play, if (ed.moving) "Ferma" else "Riproduci", ed.moving, size = 38.dp) { val p = ed.panel; ed.playModel(); ed.panel = p } }) { Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
+        if (ed.takes.isNotEmpty()) { Label("Animazioni del modello"); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Nessuna", s.take < 0) { ed.restPose(); ed.changeMotion { it.copy(take = -1) } }; ed.takes.forEachIndexed { i, t -> Chip(t.name, s.take == i) { ed.changeMotion { it.copy(take = i) } } } }
+            if (s.take >= 0) { PillSlider("Velocità", s.speed, .1f, 3f) { v -> ed.changeMotion { it.copy(speed = v) } }; val len = ed.takes.getOrNull(s.take)?.seconds ?: 1f
+                PillSlider("Momento", if (ed.moving && s.move != com.enricomika.prodraw.engine.Move.NONE) 0f else ed.moment.coerceAtMost(len / s.speed), 0f, len / s.speed, text = "%.1f s".format(java.util.Locale.ITALY, ed.moment)) { ed.seek(it) }
+                Text("Fermandolo a metà si può dipingere il modello in quella posa.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim); if (!ed.moving && ed.moment > 0f) Chip("Torna alla posa iniziale", icon = Icons.Reset) { ed.restPose() } } }
+        Label("Movimento della vista"); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (m in com.enricomika.prodraw.engine.Move.entries) Chip(m.label, s.move == m) { ed.changeMotion { it.copy(move = m) } } }
+        if (s.move != com.enricomika.prodraw.engine.Move.NONE) { PillSlider("Durata", s.seconds, 1f, 30f, text = "%.1f secondi".format(java.util.Locale.ITALY, s.seconds)) { v -> ed.changeMotion { it.copy(seconds = v) } }; if (s.move != com.enricomika.prodraw.engine.Move.TURN) PillSlider("Ampiezza", s.amount, .05f, 1f) { v -> ed.changeMotion { it.copy(amount = v) } } }
+        Text(if (s.moving) "Dura %.1f secondi. Da Azioni, Esporta diventa un video, una GIF o un PNG animato.".format(java.util.Locale.ITALY, span) else "Scegli un movimento per riprodurlo o esportarlo come video.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) } } }
+
+/** Un modello con più varianti: si sceglie prima di aprirlo. */
+@Composable
+fun VariantsDialog(ask: Editor.Ask) { var pick by remember(ask) { mutableStateOf(ask.list.associate { it.key to it.chosen }) }
+    androidx.compose.material3.AlertDialog({ ask.done(null) }, { androidx.compose.material3.TextButton({ ask.done(pick) }) { Text("Importa") } }, dismissButton = { androidx.compose.material3.TextButton({ ask.done(null) }) { Text("Annulla") } }, title = { Text("Quale versione?") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        Text("Questo modello contiene più versioni: se ne importa una.", fontSize = 14.sp); for (v in ask.list) { Label(v.name); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (o in v.options) Chip(o, pick[v.key] == o) { pick = pick + (v.key to o) } } } } }) }
 
 // ==== Time-lapse ====
 

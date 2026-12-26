@@ -19,7 +19,7 @@ import kotlin.math.sqrt
 /**
  * Registrazione del disegno. Invece di un video si tiene, per ogni modifica, solo il rettangolo cambiato (JPEG):
  * pesa poco, non impegna l'encoder mentre si disegna e i passi annullati si tolgono accorciando il file.
- * Ogni voce: tipo (1 = immagine intera, 2 = c'è anche il punto di vista sul modello 3D), larghezza, altezza, rettangolo, lunghezza, dati.
+ * Ogni voce: tipo (1 = immagine intera, 2 = c'è anche il punto di vista sul modello 3D, il resto è il numero della parte dipinta), larghezza, altezza, rettangolo, lunghezza, dati.
  */
 class Lapse(private val file: File) {
     private var f: RandomAccessFile? = null
@@ -28,11 +28,11 @@ class Lapse(private val file: File) {
 
     init { io.execute { runCatching { file.parentFile?.mkdirs(); f = RandomAccessFile(file, "rw").also { it.setLength(index(it).second) } } } }
 
-    fun add(rgba: ByteArray, w: Int, h: Int, r: IRect, full: Boolean, view: FloatArray? = null) = io.execute { runCatching {
+    fun add(rgba: ByteArray, w: Int, h: Int, r: IRect, full: Boolean, view: FloatArray? = null, part: Int = 0) = io.execute { runCatching {
         val o = f ?: return@execute; val pos = o.length(); if (pos > LIMIT) stopped = true
         at += pos; if (stopped) return@execute
         val b = Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba)); val j = ByteArrayOutputStream(rgba.size / 16 + 1024); b.compress(Bitmap.CompressFormat.JPEG, 90, j); b.recycle()
-        val head = ByteBuffer.allocate(HEAD).put(((if (full) 1 else 0) or (if (view != null) 2 else 0)).toByte()).putShort(w.toShort()).putShort(h.toShort()).putShort(r.l.toShort()).putShort(r.t.toShort()).putShort(r.w.toShort()).putShort(r.h.toShort()).putInt(j.size() + if (view != null) VIEW else 0)
+        val head = ByteBuffer.allocate(HEAD).put(((if (full) 1 else 0) or (if (view != null) 2 else 0) or (part.coerceIn(0, 31) shl 2)).toByte()).putShort(w.toShort()).putShort(h.toShort()).putShort(r.l.toShort()).putShort(r.t.toShort()).putShort(r.w.toShort()).putShort(r.h.toShort()).putInt(j.size() + if (view != null) VIEW else 0)
         val v = if (view != null) ByteBuffer.allocate(VIEW).also { b2 -> for (x in view) b2.putFloat(x) }.array() else ByteArray(0); o.seek(pos); o.write(head.array() + v + j.toByteArray()) } }
 
     /** Toglie gli ultimi [n] scatti di questa sessione. */
@@ -40,7 +40,7 @@ class Lapse(private val file: File) {
     fun close() = io.execute { runCatching { f?.close() }; f = null }
 
     /** [view]: da dove si guardava il modello, con i valori di [com.enricomika.prodraw.engine.Cam]. */
-    class Rec(val at: Long, val size: Int, val full: Boolean, val w: Int, val h: Int, val l: Int, val t: Int, val view: FloatArray? = null)
+    class Rec(val at: Long, val size: Int, val full: Boolean, val w: Int, val h: Int, val l: Int, val t: Int, val view: FloatArray? = null, val part: Int = 0)
 
     companion object {
         private val io = Executors.newSingleThreadExecutor { Thread(it, "time-lapse").apply { priority = Thread.MIN_PRIORITY + 1 } }
@@ -59,7 +59,7 @@ class Lapse(private val file: File) {
         internal fun index(r: RandomAccessFile): Pair<List<Rec>, Long> { val o = ArrayList<Rec>(); var p = 0L; val end = r.length(); val b = ByteArray(HEAD)
             while (p + HEAD <= end) { r.seek(p); r.readFully(b); val q = ByteBuffer.wrap(b); val type = q.get().toInt(); val full = type and 1 != 0; val w = q.short.toInt(); val h = q.short.toInt(); val l = q.short.toInt(); val t = q.short.toInt(); q.short; q.short; val n = q.int
                 if (n <= 0 || w <= 0 || h <= 0 || p + HEAD + n > end) break
-                val view = if (type and 2 != 0 && n > VIEW) ByteArray(VIEW).let { v -> r.readFully(v); val x = ByteBuffer.wrap(v); FloatArray(VIEW / 4) { x.float } } else null; val skip = if (view != null) VIEW else 0; o += Rec(p + HEAD + skip, n - skip, full, w, h, l, t, view); p += HEAD + n }
+                val view = if (type and 2 != 0 && n > VIEW) ByteArray(VIEW).let { v -> r.readFully(v); val x = ByteBuffer.wrap(v); FloatArray(VIEW / 4) { x.float } } else null; val skip = if (view != null) VIEW else 0; o += Rec(p + HEAD + skip, n - skip, full, w, h, l, t, view, type shr 2 and 31); p += HEAD + n }
             return o to p }
     }
 }
@@ -72,24 +72,27 @@ class LapseReader(file: File) : AutoCloseable {
     val size get() = list.lastOrNull()?.let { it.w to it.h } ?: (2 to 2)
     /** Da dove si guardava il modello allo scatto [k]; se in quel momento si vedeva la texture, vale l'ultima vista prima (o la prima dopo). */
     fun view(k: Int): FloatArray? = (k downTo 0).firstNotNullOfOrNull { list[it].view } ?: list.firstNotNullOfOrNull { it.view }
-    private var cur: Bitmap? = null
-    private var pos = -1
+    private class State { var cur: Bitmap? = null; var pos = -1 }
+    private val states = HashMap<Int, State>()
+    val parts by lazy { list.map { it.part }.distinct() }
 
     /** L'immagine dopo lo scatto [k]. È sempre la stessa bitmap, aggiornata: va usata prima della chiamata dopo. */
-    @Synchronized fun frame(k: Int): Bitmap {
-        val key = (k downTo 0).first { list[it].full }; if (pos > k || pos < key) pos = key - 1
-        while (pos < k) { val r = list[++pos]; val b = ByteArray(r.size); f.seek(r.at); f.readFully(b); val p = BitmapFactory.decodeByteArray(b, 0, b.size) ?: continue
-            val c = cur?.takeIf { it.width == r.w && it.height == r.h } ?: Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888).also { cur = it }
+    @Synchronized fun frame(k: Int): Bitmap = state(list[k].part, k)!!
+    /** Le texture di tutte le parti dopo lo scatto [k]; una parte non ancora dipinta è come al suo primo scatto. */
+    @Synchronized fun frames(k: Int): Map<Int, Bitmap> = parts.mapNotNull { p -> (state(p, k) ?: state(p, list.indexOfFirst { it.part == p }))?.let { p to it } }.toMap()
+    private fun state(part: Int, k: Int): Bitmap? { val s = states.getOrPut(part) { State() }; val last = (k downTo 0).firstOrNull { list[it].part == part } ?: return null; val key = (last downTo 0).first { list[it].part == part && list[it].full }
+        if (s.pos > last || s.pos < key) s.pos = key - 1
+        while (s.pos < last) { val r = list[++s.pos]; if (r.part != part) continue; val b = ByteArray(r.size); f.seek(r.at); f.readFully(b); val p = BitmapFactory.decodeByteArray(b, 0, b.size) ?: continue
+            val c = s.cur?.takeIf { it.width == r.w && it.height == r.h } ?: Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888).also { s.cur = it }
             Canvas(c).drawBitmap(p, r.l.toFloat(), r.t.toFloat(), null); p.recycle() }
-        return cur!!
-    }
+        return s.cur }
 
     /** Disegna lo scatto [k] su [out] senza deformarlo, anche se allora la tela aveva altre misure. */
     fun draw(k: Int, out: Bitmap) { val b = frame(k); val c = Canvas(out); if (b.width == out.width && b.height == out.height) { c.drawBitmap(b, 0f, 0f, null); return }
         val s = min(out.width.toFloat() / b.width, out.height.toFloat() / b.height); val w = b.width * s; val h = b.height * s; val x = (out.width - w) / 2; val y = (out.height - h) / 2
         c.drawColor(0xFF1A1A1E.toInt()); c.drawBitmap(b, Rect(0, 0, b.width, b.height), RectF(x, y, x + w, y + h), Paint(Paint.FILTER_BITMAP_FLAG)) }
 
-    @Synchronized override fun close() { runCatching { f.close() }; cur = null }
+    @Synchronized override fun close() { runCatching { f.close() }; states.clear() }
 
     companion object {
         /** Di quanti giri è avanzato il modello all'immagine [i] di [n]: uno ogni dodici secondi, sempre interi. */
