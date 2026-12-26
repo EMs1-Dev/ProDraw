@@ -96,6 +96,8 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
     val st by ed.engine.state.collectAsState()
     var sizing by remember { mutableStateOf(false) }
     var drop by remember { mutableStateOf<Offset?>(null) }
+    // Quale cursore laterale si è appena toccato: accanto compare il pulsante per memorizzare la misura.
+    var note by remember { mutableStateOf<Boolean?>(null) }; LaunchedEffect(note, sizing, ed.marksOf(true), ed.marksOf(false)) { if (note != null && !sizing) { kotlinx.coroutines.delay(4000); note = null } }
 
     BackHandler { ed.back(true) }
     LaunchedEffect(ed.drawn) { if (ed.drawn != null) { kotlinx.coroutines.delay(7000); ed.drawn = null } }
@@ -127,11 +129,15 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             val more = h > 400.dp; val sl = ((h - (if (wide) 330.dp else 420.dp) - (if (more) 46.dp else 0.dp)) / 2).coerceIn(64.dp, if (wide) 170.dp else 120.dp)
             // Con la tastiera aperta non c'è posto: finirebbe sopra le altre pillole.
             val typing = WindowInsets.ime.getBottom(dens) > 0
-            if (h > 330.dp && !typing) PillColumn(Modifier.align(if (ed.prefs.sideRight) Alignment.CenterEnd else Alignment.CenterStart).systemGestureExclusion()) {
+            val side = if (ed.prefs.sideRight) Alignment.CenterEnd else Alignment.CenterStart
+            note?.takeIf { h > 330.dp && !typing }?.let { size -> val all = sl * 2 + 46.dp * (if (more) 4 else 3) + 10.dp; val y = if (size) sl / 2 + 5.dp - all / 2 else sl * 1.5f + 53.dp - all / 2; val has = ed.markHere(size) != null
+                PillRow(Modifier.align(side).offset(y = y).padding(horizontal = 62.dp)) { Text(if (size) "${ed.diameter().let { if (it < 10) "%.1f".format(java.util.Locale.ITALY, it) else "${it.roundToInt()}" }} px" else "${(ed.cfg.opacity * 100).roundToInt()}%", Modifier.padding(start = 12.dp, end = 6.dp), fontSize = 14.sp)
+                    PillButton(if (has) Icons.Minus else Icons.Plus, if (has) "Togli questa tacca" else "Memorizza questa misura", !has, size = 36.dp) { ed.toggleMark(size) } } }
+            if (h > 330.dp && !typing) PillColumn(Modifier.align(side).systemGestureExclusion()) {
                 val c = ed.cfg
-                SideSlider("Dimensione", c.size, sl, { sizing = it }) { ed.setCfg(ed.tool, ed.cfg.copy(size = it)) }
+                SideSlider("Dimensione", c.size, sl, { sizing = it; if (it) note = true }, ed.marksOf(true)) { ed.setCfg(ed.tool, ed.cfg.copy(size = it)) }
                 PillButton(Icons.Dropper, "Contagocce", ed.picking) { ed.picking = !ed.picking }
-                SideSlider(if (ed.tool == Tool.SMUDGE) "Forza" else "Opacità", c.opacity, sl, { sizing = it }) { ed.setCfg(ed.tool, ed.cfg.copy(opacity = it.coerceAtLeast(.01f))) }
+                SideSlider(if (ed.tool == Tool.SMUDGE) "Forza" else "Opacità", c.opacity, sl, { sizing = it; if (it) note = false }, ed.marksOf(false)) { ed.setCfg(ed.tool, ed.cfg.copy(opacity = it.coerceAtLeast(.01f))) }
                 PillButton(Icons.Undo, "Annulla", enabled = st.canUndo) { ed.undo() }
                 PillButton(Icons.Redo, "Ripeti", enabled = st.canRedo) { ed.redo() }
                 if (more) PillButton(Icons.Quick, "Menu rapido", ed.quickAt != null) { ed.run(com.enricomika.prodraw.Act.QUICK) }
@@ -139,7 +145,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             // Barra della modalità in corso, e sotto i fotogrammi
             val animated = st.doc?.framed == true
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 66.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                when { ed.filling -> FillBar(ed); ed.mode == Mode.SELECT -> SelectBar(ed, st.doc?.selection != null); ed.mode == Mode.TRANSFORM -> TransformBar(ed); ed.mode == Mode.FILTER -> FilterBar(ed); ed.mode == Mode.GUIDE -> GuideBar(ed); ed.mode == Mode.CROP -> CropBar(ed); ed.mode == Mode.SHAPE -> ShapeBar(ed)
+                when { ed.filling -> FillBar(ed); ed.mode == Mode.SELECT -> SelectBar(ed, st.doc?.selection != null); ed.mode == Mode.TRANSFORM -> TransformBar(ed); ed.mode == Mode.FILTER -> FilterBar(ed); ed.mode == Mode.GUIDE -> GuideBar(ed); ed.mode == Mode.CROP -> CropBar(ed); ed.mode == Mode.SHAPE -> ShapeBar(ed); ed.mode == Mode.RECOLOR -> RecolorBar(ed)
                     ed.shapeLabel != null -> PillRow { Text(ed.shapeLabel ?: "", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 14.sp) }
                     ed.drawn != null && ed.panel == null && ed.mode == Mode.DRAW -> PillRow { Text(ed.drawn?.shape?.label ?: "", Modifier.padding(start = 14.dp, end = 6.dp), fontSize = 14.sp); Chip("Modifica", true, Icons.Pencil) { ed.startShape() } }
                     ed.carried != null && ed.panel == null && ed.mode == Mode.DRAW -> CarriedPill(ed, false) { ed.dropCarried(true) } }
@@ -232,7 +238,14 @@ private fun Bar(title: String?, onCancel: (() -> Unit)?, onOk: () -> Unit, conte
 }
 
 @Composable
-private fun FillBar(ed: Editor) = Bar("Riempimento", { ed.fillEnd(false) }, { ed.fillEnd(true) }) { PillSlider("Soglia", ed.prefs.fillTolerance, 0f, 1f) { ed.fillTolerance(it) } }
+private fun FillBar(ed: Editor) = Bar("Riempimento", { ed.fillEnd(false) }, { ed.fillEnd(true) }) { PillSlider("Soglia", ed.prefs.fillTolerance, 0f, 1f) { ed.fillTolerance(it) }; Chip("Continua toccando altre zone", icon = Icons.Bucket) { ed.startRecolor() } }
+
+/** Ogni tocco sulla tela riempie. */
+@Composable
+private fun RecolorBar(ed: Editor) = Bar("Ricolora", null, { ed.leaveMode() }) {
+    Text("Tocca una zona del livello attivo per darle il colore scelto. Tenendo giù, trascina di lato per regolare la soglia.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
+    Chips(listOf(false, true), ed.recolorAll, { if (it) "Tutte le zone di quel colore" else "Solo la zona toccata" }) { ed.recolorAll = it }
+    PillSlider("Soglia", ed.prefs.fillTolerance, 0f, 1f) { ed.prefs = ed.prefs.copy(fillTolerance = it) } }
 
 /** Bassa e stretta, per non coprire i nodi. */
 @Composable
@@ -276,7 +289,7 @@ private fun FilterBar(ed: Editor) { val f = ed.filter ?: return
         if (f == Filter.GRADIENT) Chips(Editor.gradients, Editor.gradients.firstOrNull { it.second == ed.gradient } ?: Editor.gradients[0], { it.first }) { ed.chooseGradient(it.second) }
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> if (k.label != "Direzione" || ed.filterMode == 1) PillSlider(k.label, ed.knobs.getOrElse(i) { k.def }, k.min, k.max, text = ed.knobs.getOrElse(i) { k.def }.let { v -> if (k.label.startsWith("Angolo") || k.label == "Direzione") "${(v * 180 / PI).roundToInt()}°" else if (k.label == "Tonalità") "${(v * 360).roundToInt()}°" else pretty(v, k.min, k.max) }) { ed.knob(i, it) } } }
         if (f == Filter.PERSPECTIVE) Text(if (ed.filterMode == 1) "Sposta il cerchio e gira la maniglia per scegliere da che parte sfocare." else "Sposta il cerchio sul punto che resta nitido.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
-        if (f == Filter.LIQUIFY) Text("Trascina sulla tela per deformare.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
+        if (f == Filter.LIQUIFY) Text(when (ed.filterMode) { 5 -> "Trascina per spezzare i colori in schegge."; 6 -> "Trascina lungo una linea: ciò che sta ai lati si stringe verso di lei."; 7 -> "Trascina dove vuoi tornare all'originale."; else -> "Trascina sulla tela per deformare." }, Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
     } }
 
 @Composable

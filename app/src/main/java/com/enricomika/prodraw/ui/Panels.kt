@@ -336,6 +336,7 @@ fun AdjustPanel(ed: Editor, modifier: Modifier) = PanelCard(modifier, "Regolazio
     Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) {
         val icons = mapOf(Filter.HSB to Icons.Adjust, Filter.LIQUIFY to Icons.Smudge, Filter.CLONE to Icons.Stamp, Filter.PERSPECTIVE to Icons.Zoom, Filter.GAUSS to Icons.Drop)
         Label("Colore"); for (f in Filter.entries.take(4)) MenuRow(icons[f] ?: Icons.Invert, f.label) { ed.startFilter(f) }
+        MenuRow(Icons.Bucket, "Ricolora", "Tocca una zona per darle il colore scelto") { ed.startRecolor() }
         Label("Effetti"); for (f in Filter.entries.drop(4)) MenuRow(icons[f] ?: Icons.Adjust, f.label) { ed.startFilter(f) }
         Text("Si applicano al livello attivo o alla sola parte selezionata.", Modifier.padding(6.dp), fontSize = 12.sp, color = skin.dim)
     }
@@ -368,6 +369,7 @@ private enum class ATab(val label: String) { ADD("Aggiungi"), CANVAS("Tela"), SH
 @Composable
 fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(ATab.ADD) }; var info by remember { mutableStateOf(false) }; var name by remember { mutableStateOf(false) }
+    var sign by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(ed::insertImage) }
     val e = ed.engine; fun close(f: () -> Unit) { ed.panel = null; f() }
     PanelCard(modifier, "Azioni") {
@@ -376,7 +378,9 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
             when (tab) {
                 ATab.ADD -> {
                     MenuRow(Icons.Image, "Inserisci una foto", "In un livello nuovo, pronta da posizionare") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    MenuRow(Icons.Camera, "Scatta una foto", "Si apre la fotocamera, e lo scatto finisce in un livello nuovo") { ed.openCamera() }
                     MenuRow(Icons.Text, "Aggiungi testo", "Resta modificabile dal pannello dei livelli") { ed.startText() }
+                    MenuRow(Icons.Pencil, "Firma", if (ed.signature == null) "Creala una volta sola, poi la ritrovi qui" else "In un livello nuovo, del colore scelto") { if (ed.signature == null) sign = true else ed.insertSignature() }
                     MenuRow(Icons.Cut, "Taglia") { close { e.copy(true) } }; MenuRow(Icons.Copy, "Copia") { close { e.copy(false) } }
                     MenuRow(Icons.Layers, "Copia tutto il visibile") { close { e.copy(false, true) } }; MenuRow(Icons.Paste, "Incolla") { close { e.paste() } } }
                 ATab.CANVAS -> {
@@ -394,7 +398,7 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
                 ATab.SHARE -> { val now = ed.engine.state.collectAsState().value.doc; val moving = now?.animated == true || ed.hasModel; val pages = now?.paged == true
                     LaunchedEffect(Unit) { ed.refreshPreview() }; Text("Per portare un file in un'altra app a schermo diviso, tieni premuto un formato e trascinalo.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim)
                     if (pages) { Label("Tutte le pagine"); for ((f, n, t) in listOf(Triple(Format.PDF, "PDF di più pagine", "Tutte le pagine visibili, in ordine"), Triple(Format.FRAMES, "Immagini PNG", "Un'immagine per pagina, in un archivio"))) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, n, t) { onExport(f, true) } }; PillButton(Icons.Save, "Salva $n sul dispositivo", size = 42.dp) { onExport(f, false) } }; Label("Pagina attuale") }
-                    if (moving) { Label(if (ed.hasModel) "Video e immagini animate" else "Animazione"); Chips(listOf(720, 1080, 4096), ed.motionSide, { if (it > 2000) "Misura piena" else "Fino a $it px" }) { ed.motionSide = it } }
+                    if (moving) { Label(if (ed.hasModel) "Video e immagini animate" else "Animazione"); Chips(listOf(720, 1080, 4096), ed.motionSide, { if (it > 2000) "Misura piena" else "Fino a $it px" }) { ed.motionSide = it }; Text("Qualità del video MP4", Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp), fontSize = 12.sp, color = skin.dim); Chips(com.enricomika.prodraw.io.FilmQuality.entries, ed.filmQuality, { it.label }) { ed.filmQuality = it } }
                     if (ed.hasModel && now?.scene?.moving != true) Text("Il video riprende il modello che si muove: scegli il movimento dal pulsante ▷ sotto il modello.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
                     for (f in Format.entries.filter { (moving || !it.moving) && (ed.hasModel || !it.solid) && !(pages && it == Format.PDF) }.sortedBy { !it.moving && !it.solid }) { if (f == Format.GLB) Label("Modello 3D"); if (f == Format.PNG && (moving || ed.hasModel)) Label(if (ed.hasModel) ed.parts.getOrNull(now?.part ?: 0)?.let { "Texture di “$it”" } ?: "Texture" else "Fotogramma attuale")
                     Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, f.label, f.note) { onExport(f, true) } }; PillButton(Icons.Save, "Salva ${f.label} sul dispositivo", size = 42.dp) { onExport(f, false) } } } }
@@ -406,6 +410,7 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
     }
     if (name) NameDialog("Nome del disegno", ed.title, { name = false }) { ed.title = it; ed.save() }
     if (info) CanvasInfo(ed) { info = false }
+    if (sign) SignDialog(ed, { sign = false }) { ed.insertSignature() }
 }
 
 @Composable
@@ -414,6 +419,7 @@ private fun CanvasInfo(ed: Editor, close: () -> Unit) { val st by ed.engine.stat
         Text("Dimensioni: ${d.w} × ${d.h} px\nRisoluzione: ${d.dpi} DPI (${"%.1f".format(d.w * 2.54f / d.dpi)} × ${"%.1f".format(d.h * 2.54f / d.dpi)} cm)\nLivelli: ${d.layers.size} su ${ed.engine.maxLayers(d.w, d.h)}\nColore: ${d.space.kind.label}, ${d.depth} bit per canale", fontSize = 14.sp)
         val s = ed.stats; val size by androidx.compose.runtime.produceState(0L, st.rev) { value = ed.diskSize() }
         Label("Statistiche"); Text(listOfNotNull("Tratti: ${s.strokes}", "Tempo di lavoro: ${duration(s.ms)}", "Creato il " + java.text.SimpleDateFormat("d MMMM yyyy, HH:mm", java.util.Locale.ITALIAN).format(java.util.Date(s.created)).takeIf { s.created > 0 }.orEmpty().ifEmpty { "—" }, "Spazio sul dispositivo: ${"%.1f".format(size / 1e6)} MB").joinToString("\n"), Modifier.padding(start = 6.dp), fontSize = 14.sp)
+        Label("Autore"); AuthorField(s.author, "Nome, finisce nei file esportati") { ed.credit(it) }
         SpacePicker(ed, d.space) { ed.engine.changeSpace(it) }; DepthPicker(ed, d.depth) { ed.engine.changeDepth(it) } } })
 }
 
@@ -449,4 +455,7 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
         SwitchRow("Contorno del pennello", p.hover, "Un cerchio grande come il pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta") { ed.prefs = p.copy(hover = it) }
         SwitchRow("Barra laterale a destra", p.sideRight) { ed.prefs = p.copy(sideRight = it) }
         SwitchRow("Interfaccia chiara", p.light) { ed.prefs = p.copy(light = it) }
+        SwitchRow("Tela sullo schermo esterno", p.project, "Con un monitor o una TV collegati, lì si vede il disegno intero senza menu") { ed.prefs = p.copy(project = it) }
+        Label("Firma e autore"); SignRow(ed); AuthorField(ed.author, "Il tuo nome, per i disegni nuovi") { ed.authorIs(it) }
+        Text("Il nome entra nelle informazioni di PNG, JPEG, TIFF e PDF. Lascialo vuoto per non metterlo.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
     } }

@@ -10,7 +10,7 @@ enum class Act(val label: String) {
     ERASER("Pennello o gomma"), LAST_BRUSH("Pennello precedente"), BRUSHES("Pennelli"), COLORS("Colori"), LAYERS("Livelli"),
     NEW_LAYER("Nuovo livello"), DUPLICATE("Duplica il livello"), MERGE_DOWN("Unisci giù"), ALPHA_LOCK("Blocca alfa"), CLEAR("Svuota il livello"),
     CLIPBOARD("Pannello copia e incolla"), COPY("Copia"), CUT("Taglia"), PASTE("Incolla"), SELECT("Selezione"), DESELECT("Deseleziona"), TRANSFORM("Trasforma"),
-    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva");
+    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto");
 
     companion object { val quickDefaults = listOf(NEW_LAYER, MIRROR, COPY, PASTE, CLEAR, MERGE_DOWN) }
 }

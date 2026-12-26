@@ -87,7 +87,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Mode { DRAW, SELECT, TRANSFORM, FILTER, GUIDE, CROP, SHAPE }
+enum class Mode { DRAW, SELECT, TRANSFORM, FILTER, GUIDE, CROP, SHAPE, RECOLOR }
 enum class Panel { BRUSHES, STUDIO, LAYERS, COLOR, ACTIONS, ADJUST, CLIPBOARD, TEXT, SAVED, MATERIAL, LIGHT, MOVE }
 /** Cosa mostra il time-lapse di un modello 3D. */
 enum class LapseLook(val label: String) { TURN("Modello che gira"), SEEN("Come l'ho visto"), FLAT("Texture") }
@@ -137,7 +137,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var hover by mutableStateOf<V?>(null)
     var shapeLabel by mutableStateOf<String?>(null)
     private var prefsState by mutableStateOf(settings.prefs)
-    var prefs: Prefs get() = prefsState; set(p) { val rec = p.lapse != prefsState.lapse; prefsState = p; settings.prefs = p; applyTheme(); if (rec) startLapse() }
+    var prefs: Prefs get() = prefsState; set(p) { val rec = p.lapse != prefsState.lapse || p.lapseQuality != prefsState.lapseQuality; prefsState = p; settings.prefs = p; applyTheme(); if (rec) startLapse() }
     private var screen = 1 to 1
     private var inset = 0f to 0f
 
@@ -172,6 +172,21 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Come [pickTool] ma non apre mai il pannello: per i tasti. */
     fun switchTool(t: Tool) { if (tool != t || mode != Mode.DRAW && !painting) pickTool(t) }
     fun step(size: Float, opacity: Float) { val c = cfg; setCfg(tool, c.copy(size = (c.size + size).coerceIn(0f, 1f), opacity = (c.opacity + opacity).coerceIn(.01f, 1f))) }
+
+    // tacche memorizzate sui cursori laterali, per ogni pennello
+    private var marks by mutableStateOf(settings.marks)
+    private fun markKey(size: Boolean) = cfg.brush + if (size) "|s" else "|o"
+    fun marksOf(size: Boolean) = marks[markKey(size)].orEmpty()
+    /** La tacca che sta dove si trova il cursore, se c'è. */
+    fun markHere(size: Boolean) = (if (size) cfg.size else cfg.opacity).let { v -> marksOf(size).firstOrNull { abs(it - v) < .012f } }
+    /** Memorizza il valore attuale, o toglie la tacca se c'è già. Ce ne stanno sei. */
+    fun toggleMark(size: Boolean) { val l = marksOf(size); val m = markHere(size); if (m == null && l.size >= 6) { message = "Ci stanno sei misure: togline una per memorizzarne un'altra"; return }
+        val n = if (m != null) l - m else (l + if (size) cfg.size else cfg.opacity).sorted(); marks = if (n.isEmpty()) marks - markKey(size) else marks + (markKey(size) to n); settings.marks = marks }
+
+    /** Formati di tela salvati. */
+    var formats by mutableStateOf(settings.formats); private set
+    fun saveFormat(f: com.enricomika.prodraw.io.CanvasFormat) { formats = formats.filter { it.name != f.name } + f; settings.formats = formats }
+    fun removeFormat(f: com.enricomika.prodraw.io.CanvasFormat) { formats = formats - f; settings.formats = formats }
 
     fun saveBrush(b: Brush) {
         library = if (library.any { it.id == b.id }) library.map { if (it.id == b.id) b else it } else library + b
@@ -286,6 +301,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun fillTolerance(t: Float) { prefs = prefs.copy(fillTolerance = t); engine.fillUpdate(t) }
     fun fillEnd(ok: Boolean) { if (filling) { filling = false; engine.fillEnd(ok) } }
 
+    // ricolora: ogni tocco dà il colore attuale alla zona toccata
+    /** Cambia tutte le zone di quel colore, invece della sola zona toccata. */
+    var recolorAll by mutableStateOf(false)
+    private var recoloring = false
+    fun startRecolor() { if (mode == Mode.RECOLOR) { leaveMode(); return }; leaveMode(); panel = null; if (!blocked()) mode = Mode.RECOLOR }
+    private fun recolorAt(c: V) { val d = aim(c.x, c.y) ?: return; if (blocked(on = d)) return; if (!d.active.material) useColor(); recoloring = true; engine.fillStart(c.x, c.y, inkOf(d), prefs.fillTolerance, recolorAll, own = true) }
+    private fun recolorEnd(ok: Boolean) { if (recoloring) { recoloring = false; engine.fillEnd(ok) } }
+
     // ---- vista ----
     fun resized(w: Int, h: Int, ix: Float, iy: Float) { val first = screen.first <= 1; val ch = screen != w to h; screen = w to h; inset = ix to iy; if (first || ch) fitView() }
     fun moveView(v: View2D) { flat = v; engine.setView(v.inverse(), v.scale) }
@@ -335,7 +358,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         n.layers.lastOrNull { it.material == m && n.shown(it) && !it.locked }?.let { return n.copy(activeId = it.id, editMask = false) }
         val id = n.nextId(); return n.copy(layers = n.layers + Layer(id, if (m) "Materiale" else "Livello ${n.layers.size + 1}", arrayOfNulls(n.tileCount), material = m), activeId = id, editMask = false) }
     /** Passa alla parte che sta sotto il punto toccato. Una selezione o una modifica in corso tengono ferma quella attuale. */
-    private fun aim(x: Float, y: Float): Doc? { val d = engine.state.value.doc ?: return null; if (!solid || d.rest.isEmpty() || d.selection != null || mode != Mode.DRAW && mode != Mode.SELECT) return d
+    private fun aim(x: Float, y: Float): Doc? { val d = engine.state.value.doc ?: return null; if (!solid || d.rest.isEmpty() || d.selection != null || mode != Mode.DRAW && mode != Mode.SELECT && mode != Mode.RECOLOR) return d
         val k = strike(x, y)?.first ?: return d; if (k == d.part) return d; engine.touch { it.aimed(k) }; engine.seal(); return d.aimed(k) }
 
     // ---- luci, ambiente e movimento del modello ----
@@ -414,8 +437,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     /** Il modello che si muove, come video o immagine animata. */
     private fun exportReel(f: Format, share: (File, Format) -> Unit) { val s = scene; if (!s.moving) { message = "Prima scegli come si muove il modello"; panel = Panel.MOVE; return }; stop(); leaveMode(); panel = null; busy = "Preparo ${f.label}…"; val c = cam; val end = shown
-        engine.whenIdle { io.execute { val r = runCatching { val fps = if (f == Format.MP4) 30 else 20; val sec = span(s).coerceIn(.1f, 60f); val n = Math.round(sec * fps).coerceAtLeast(2); val big = min(motionSide, if (f == Format.GIF) 720 else 1920); val k = big.toFloat() / max(screen.first, screen.second); val w = (screen.first * k).toInt() / 2 * 2; val h = (screen.second * k).toInt() / 2 * 2; val back = f == Format.MP4 || s.backdrop
-                val file = outFile(f.ext); val o = when (f) { Format.MP4 -> Mp4(file, fps); Format.GIF -> Gif(file.outputStream().buffered(), fps, true); Format.APNG -> Apng(file.outputStream().buffered(), n, fps, true); else -> FrameZip(file.outputStream().buffered()) }
+        engine.whenIdle { io.execute { val r = runCatching { val fps = if (f == Format.MP4 || f == Format.WEBM) 30 else 20; val sec = span(s).coerceIn(.1f, 60f); val n = Math.round(sec * fps).coerceAtLeast(2); val big = min(motionSide, if (f == Format.GIF) 720 else 1920); val k = big.toFloat() / max(screen.first, screen.second); val w = (screen.first * k).toInt() / 2 * 2; val h = (screen.second * k).toInt() / 2 * 2; val back = f == Format.MP4 || f != Format.WEBM && s.backdrop
+                val file = outFile(f.ext); val o = when (f) { Format.MP4 -> Mp4(file, fps, filmQuality); Format.WEBM -> com.enricomika.prodraw.io.WebM(file, fps); Format.GIF -> Gif(file.outputStream().buffered(), fps, true); Format.APNG -> Apng(file.outputStream().buffered(), n, fps, true); else -> FrameZip(file.outputStream().buffered()) }
                 o.use { for (i in 0 until n) { if (i % 5 == 0) progress("Preparo ${f.label}… ${i * 100 / n}%"); val t = sec * i / n; val q = java.util.concurrent.CompletableFuture<Bitmap?>(); engine.reel(poseOf(s, t)!!, w, h, s.move.of(c, t / sec, s.amount), back) { q.complete(it) }; val b = checkNotNull(q.get(60, java.util.concurrent.TimeUnit.SECONDS)) { "immagine non riuscita" }; o.add(b, 1); b.recycle() }; o.finish() }; file }
             engine.reelEnd(end); viewModelScope.launch { busy = null; r.onSuccess { share(it, f) }.onFailure { message = "Esportazione non riuscita: ${it.message}" } } } } }
 
@@ -442,7 +465,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Act.ALPHA_LOCK -> { leaveMode(); engine.edit { d -> message(if (d.active.alphaLock) "Alfa sbloccato" else "Alfa bloccato"); d.update(d.activeId) { it.copy(alphaLock = !it.alphaLock) } } }
             Act.CLEAR -> engine.clearLayer(); Act.CLIPBOARD -> showClipboard(); Act.COPY -> { engine.copy(false); message = "Copiato" }; Act.CUT -> engine.copy(true); Act.PASTE -> { leaveMode(); engine.paste() }
             Act.SELECT -> startSelect(); Act.DESELECT -> engine.selectNone(); Act.TRANSFORM -> startTransform(); Act.FIT -> fitView(); Act.MIRROR -> if (keepsShape()) { leaveMode(); engine.flipCanvas(true) }
-            Act.FULLSCREEN -> fullscreen = !fullscreen; Act.REFERENCE -> showReference(!reference); Act.SAVE -> save { message = "Salvato" }
+            Act.FULLSCREEN -> fullscreen = !fullscreen; Act.REFERENCE -> showReference(!reference); Act.SAVE -> save { message = "Salvato" }; Act.RECOLOR -> startRecolor(); Act.PHOTO -> { panel = null; openCamera() }
         }
     }
     private fun message(s: String) { viewModelScope.launch { message = s } }
@@ -550,7 +573,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Tutte le pagine visibili, in un PDF o in un archivio di immagini. */
     private fun exportPages(f: Format, share: (File, Format) -> Unit) { stop(); leaveMode(); panel = null; longWork("Preparo le pagine…")
         engine.whenIdle { val d = engine.state.value.doc?.public() ?: return@whenIdle; io.execute {
-            val r = runCatching { val seq = d.pageList(); check(seq.isNotEmpty()) { "nessuna pagina visibile" }; val file = outFile(f.ext); file.outputStream().buffered().use { o -> val book = if (f == Format.PDF) com.enricomika.prodraw.io.Print.Book(o, if (d.space.cmyk) profiles.press(d.space.icc) else null, d.space.p3, d.dpi) else null; val zip = if (book == null) FrameZip(o, "pagina") else null
+            val r = runCatching { val seq = d.pageList(); check(seq.isNotEmpty()) { "nessuna pagina visibile" }; val file = outFile(f.ext); file.outputStream().buffered().use { o -> val book = if (f == Format.PDF) com.enricomika.prodraw.io.Print.Book(o, if (d.space.cmyk) profiles.press(d.space.icc) else null, d.space.p3, d.dpi, stats.author) else null; val zip = if (book == null) FrameZip(o, "pagina") else null
                 seq.forEachIndexed { i, k -> checkQuit(); progress("Preparo le pagine… ${i + 1}/${seq.size}"); val q = java.util.concurrent.CompletableFuture<Bitmap?>(); engine.renderFrame(k, max(d.w, d.h), true) { b -> q.complete(b) }
                     val b = checkNotNull(q.get(60, java.util.concurrent.TimeUnit.SECONDS)) { "pagina ${i + 1} non riuscita" }; book?.page(b); zip?.add(b, 1); b.recycle() }
                 book?.finish(); zip?.finish() }; file }
@@ -558,6 +581,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     /** Lato massimo di ciò che si muove quando lo si esporta. */
     var motionSide by mutableStateOf(1080)
+    var filmQuality by mutableStateOf(com.enricomika.prodraw.io.FilmQuality.GOOD)
 
     private fun outFile(ext: String, tail: String = "") = File(exportDir(), title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "disegno" } + tail + "." + ext)
     private fun progress(s: String) = viewModelScope.launch { if (busy != null) busy = s }
@@ -567,16 +591,16 @@ class Editor(app: Application) : AndroidViewModel(app) {
             val r = runCatching { val a = d.anim!!; val seq = d.sequence(); check(seq.isNotEmpty()) { "nessun fotogramma visibile" }
                 val runs = ArrayList<IntArray>(); for (k in seq) if (runs.isNotEmpty() && runs.last()[0] == k) runs.last()[1]++ else runs += intArrayOf(k, 1)
                 val file = outFile(f.ext); val again = a.loop != Loop.ONCE
-                val w = when (f) { Format.MP4 -> Mp4(file, a.fps); Format.GIF -> Gif(file.outputStream().buffered(), a.fps, again); Format.APNG -> Apng(file.outputStream().buffered(), runs.size, a.fps, again); else -> FrameZip(file.outputStream().buffered()) }
+                val w = when (f) { Format.MP4 -> Mp4(file, a.fps, filmQuality); Format.WEBM -> com.enricomika.prodraw.io.WebM(file, a.fps); Format.GIF -> Gif(file.outputStream().buffered(), a.fps, again); Format.APNG -> Apng(file.outputStream().buffered(), runs.size, a.fps, again); else -> FrameZip(file.outputStream().buffered()) }
                 w.use { runs.forEachIndexed { i, (k, n) -> progress("Preparo ${f.label}… ${i + 1}/${runs.size}")
-                    val q = java.util.concurrent.CompletableFuture<Bitmap?>(); engine.renderFrame(k, if (f == Format.MP4) min(motionSide, 3840) else motionSide, true) { b -> q.complete(b) }
+                    val q = java.util.concurrent.CompletableFuture<Bitmap?>(); engine.renderFrame(k, if (f == Format.MP4 || f == Format.WEBM) min(motionSide, 3840) else motionSide, f != Format.WEBM) { b -> q.complete(b) }
                     val b = checkNotNull(q.get(60, java.util.concurrent.TimeUnit.SECONDS)) { "fotogramma non riuscito" }
                     val s = if (f == Format.MP4 && !d.backgroundVisible) Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { o -> android.graphics.Canvas(o).apply { drawColor(-1); drawBitmap(b, 0f, 0f, null) } } else b
                     w.add(s, n); if (s !== b) s.recycle(); b.recycle() }; w.finish() }; file }
             viewModelScope.launch { busy = null; r.onSuccess { share(it, f) }.onFailure { message = "Esportazione non riuscita: ${it.message}" } } } } }
 
     // ---- time-lapse ----
-    private fun startLapse() { val id = openId ?: return; engine.record(if (prefs.lapse) Lapse(store.lapse(id)) else null) }
+    private fun startLapse() { val id = openId ?: return; engine.record(if (prefs.lapse) Lapse(store.lapse(id), prefs.lapseQuality) else null) }
     /** Aperto il riproduttore del time-lapse. */
     var lapseOpen by mutableStateOf(false)
     suspend fun lapseReader(): LapseReader? { val id = openId ?: return null; return withContext(Dispatchers.IO) { val l = java.util.concurrent.CountDownLatch(1); engine.whenIdle { Lapse.whenWritten { l.countDown() } }; l.await(5, java.util.concurrent.TimeUnit.SECONDS)
@@ -584,7 +608,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun removeLapse() { val id = openId ?: return; lapseOpen = false; engine.record(null); engine.whenIdle { Lapse.whenWritten { store.lapse(id).delete(); viewModelScope.launch { startLapse(); message = "Registrazione eliminata" } } } }
     /** Cosa si vede nel time-lapse di un modello. */
     var lapseLook by mutableStateOf(LapseLook.TURN)
-    fun lapseSize(rd: LapseReader) = if (hasModel && lapseLook != LapseLook.FLAT) Lapse.size(screen.first, screen.second) else rd.size
+    fun lapseSize(rd: LapseReader) = if (hasModel && lapseLook != LapseLook.FLAT) Lapse.size(screen.first, screen.second, prefs.lapseQuality) else rd.size
     /** Il modello che gira fa almeno un giro in otto secondi, anche se i tratti sono pochi. */
     fun lapsePlan(rd: LapseReader, seconds: Int) = LapseReader.plan(rd.count, 30, seconds, if (hasModel && lapseLook == LapseLook.TURN) 8 else 0)
     /** Disegna su [out] lo scatto [k]; [turn] è di quanti giri si è mosso il modello. Aspetta il motore: mai dal thread principale. */
@@ -593,7 +617,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         val q = java.util.concurrent.CompletableFuture<Bitmap?>(); engine.film(rd.frames(k), out.width, out.height, c) { q.complete(it) }; val b = checkNotNull(q.get(60, java.util.concurrent.TimeUnit.SECONDS)) { "fotogramma non riuscito" }; android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, null); b.recycle() }
     fun exportLapse(seconds: Int, share: (File, Format) -> Unit) { lapseOpen = false; busy = "Preparo il video…"; viewModelScope.launch { val rd = lapseReader(); if (rd == null) { busy = null; message = "Non c'è ancora niente di registrato"; return@launch }
         val r = withContext(Dispatchers.IO) { runCatching { val file = outFile("mp4", " time-lapse"); val (w, h) = lapseSize(rd); val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val plan = lapsePlan(rd, seconds); var last = -1
-            Mp4(file, 30).use { m -> plan.forEachIndexed { i, k -> if (i % 30 == 0) progress("Preparo il video… ${i * 100 / plan.size}%"); if (k != last || hasModel && lapseLook == LapseLook.TURN) lapseFrame(rd, k, LapseReader.turn(i, plan.size), out); last = k; m.add(out) }; m.finish() }; file } }
+            Mp4(file, 30, filmQuality).use { m -> plan.forEachIndexed { i, k -> if (i % 30 == 0) progress("Preparo il video… ${i * 100 / plan.size}%"); if (k != last || hasModel && lapseLook == LapseLook.TURN) lapseFrame(rd, k, LapseReader.turn(i, plan.size), out); last = k; m.add(out) }; m.finish() }; file } }
         rd.close(); engine.filmEnd(); busy = null; r.onSuccess { share(it, Format.MP4) }.onFailure { message = "Esportazione non riuscita: ${it.message}" } } }
 
     // ---- livelli in viaggio verso un altro disegno ----
@@ -611,9 +635,12 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun editText(id: Int) { leaveMode(); if (blocked(listOf(id))) return
         // Un testo appoggiato sul modello si ritocca da dove lo si era scritto.
         engine.state.value.doc?.layers?.firstOrNull { it.id == id }?.text?.view?.let { v -> showSolid(true); look(Cam(v[0], v[1], v[2], v[3], v[4], cam.light)) }; textId = id; panel = Panel.TEXT }
-    fun setText(s: TextSpec) { val id = textId ?: return; if (s.font != settings.font) settings.font = s.font; engine.setText(id, s) }
-    /** Cambia allineamento senza spostare il testo sulla tela. */
-    fun alignText(s: TextSpec, align: Int): TextSpec { val f = engine.fonts.face(s.font); val n = s.copy(align = align); val dx = TextArt.bounds(s, f).left - TextArt.bounds(n, f).left; return n.copy(m = s.m.toMutableList().also { it[4] += it[0] * dx; it[5] += it[1] * dx }) }
+    fun setText(s: TextSpec) { val id = textId ?: return; if (s.font != settings.font) settings.font = s.font; textQueue.incrementAndGet(); engine.setText(id, s); engine.whenIdle { textQueue.decrementAndGet() } }
+    private val textQueue = java.util.concurrent.atomic.AtomicInteger()
+    /** Il motore sta ancora disegnando ciò che si è scritto: il testo nel documento è vecchio. */
+    val textLate get() = textQueue.get() > 0
+    /** Cambia allineamento o verso di scrittura senza spostare il testo sulla tela: l'angolo in alto a sinistra resta dov'era. */
+    fun relaid(s: TextSpec, n: TextSpec): TextSpec { val f = engine.fonts.face(s.font); val a = TextArt.bounds(s, f); val b = TextArt.bounds(n, f); val dx = a.left - b.left; val dy = a.top - b.top; return n.copy(m = s.m.toMutableList().also { it[4] += it[0] * dx + it[2] * dy; it[5] += it[1] * dx + it[3] * dy }) }
     fun textDone() { val id = textId ?: return; textId = null; engine.edit { d -> if (d.layers.firstOrNull { it.id == id }?.text?.text?.isBlank() == true) d.without(listOf(id)) else null }; engine.seal() }
     fun importFont(uri: Uri, done: (String) -> Unit) = viewModelScope.launch { withContext(Dispatchers.IO) { runCatching { engine.fonts.add(bytes(uri), name(uri)) } }.onSuccess { fonts = engine.fonts.list(); done(it) }.onFailure { message = it.message ?: "Carattere non leggibile" } }
     fun removeFont(id: String) { engine.fonts.remove(id); fonts = engine.fonts.list() }
@@ -670,7 +697,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Conferma e chiude qualunque modalità aperta. */
     fun leaveMode() {
         fillEnd(true)
-        when (mode) { Mode.TRANSFORM -> endTransform(true); Mode.FILTER -> endFilter(true); Mode.SHAPE -> endShape(true); Mode.SELECT -> { closePolygon(); engine.selectAutoEnd(); mode = Mode.DRAW }; else -> mode = Mode.DRAW }
+        when (mode) { Mode.TRANSFORM -> endTransform(true); Mode.FILTER -> endFilter(true); Mode.SHAPE -> endShape(true); Mode.RECOLOR -> { recolorEnd(true); mode = Mode.DRAW }; Mode.SELECT -> { closePolygon(); engine.selectAutoEnd(); mode = Mode.DRAW }; else -> mode = Mode.DRAW }
         picking = false
     }
 
@@ -702,6 +729,20 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private fun begin(b: TransformBox) { box = b; mode = Mode.TRANSFORM; if (tMode == TMode.WARP) tMode = TMode.UNIFORM; push() }
     fun insert(b: Bitmap, name: String) { leaveMode(); panel = null
         engine.insertBitmap(b, name) { i -> val (w, h) = desk(); val room = if (solid) .4f else .9f; if (i != null) { val t = TransformBox.of(i.bounds, b.width, b.height); val k = min(1f, min(w * room / b.width, h * room / b.height)); begin(t.scale(k).let { it.move(V(w / 2f, h / 2f) - it.center) }) } } }
+
+    // firma e autore
+    var signature by mutableStateOf(settings.signature); private set
+    fun sign(s: com.enricomika.prodraw.io.Signature?) { signature = s; settings.signature = s }
+    var author by mutableStateOf(settings.author); private set
+    /** Vale per i disegni nuovi. */
+    fun authorIs(s: String) { author = s; settings.author = s }
+    /** L'autore del disegno aperto. */
+    fun credit(s: String) { stats = stats.copy(author = s); scheduleSave() }
+    /** La firma in un livello nuovo, del colore attuale: in basso a destra, da spostare dove si vuole. */
+    fun insertSignature() { val s = signature ?: return; leaveMode(); panel = null; val (w, h) = desk(); val b = s.draw((min(w, h) * .3f).toInt().coerceIn(120, 1600), color, if (engine.state.value.doc?.space?.p3 == true) Export.P3 else Export.SRGB); val m = min(w, h) * .03f
+        engine.insertBitmap(b, "Firma") { i -> if (i != null) { val t = TransformBox.of(i.bounds, b.width, b.height); begin(t.move((if (solid) V(w / 2f, h / 2f) else V(w - m - b.width / 2f, h - m - b.height / 2f)) - t.center))
+            // In fondo alla tela finirebbe sotto la barra della trasformazione: la vista sale quanto basta.
+            if (!solid) { val over = view.toScreen(V(w / 2f, h.toFloat())).y - (screen.second - 170 * px); if (over > 0) moveView(view.copy(ty = view.ty - over)) } } } }
     fun insertImage(uri: Uri) = viewModelScope.launch { val b = withContext(Dispatchers.IO) { runCatching { decode(uri, engine.maxTexture) }.getOrNull() }; if (b == null) message = "Immagine non leggibile" else insert(b, "Immagine") }
     private fun push() { box?.let { engine.transformUpdate(it.mesh(), interp) } }
     fun edit(f: (TransformBox) -> TransformBox) { box = box?.let(f); push() }
@@ -762,6 +803,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         if (w !in 16..m || h !in 16..m) message = "La tela deve essere tra 16 e $m pixel per lato" else if (n > engine.maxLayers(w, h)) message = "Troppi livelli per una tela così grande" else { f(); engine.whenIdle { viewModelScope.launch { fitView() } } } }
 
     // ---- puntatore nelle modalità diverse dal disegno ----
+    private var edgeDir = V(1f, 0f); private var edgeOn = false
     private var toolStart = V(0f, 0f); private var toolLast = V(0f, 0f); private var knobStart = 0f; private var toolScreen = V(0f, 0f)
 
     fun toolDown(c: V, s: V, pen: Boolean) {
@@ -773,12 +815,13 @@ class Editor(app: Application) : AndroidViewModel(app) {
                 else -> draft = listOf(c)
             }
             Mode.TRANSFORM -> grab = grabBox(c, s)
-            Mode.FILTER -> { knobStart = knobs.firstOrNull() ?: 0f; val near = { v: V, r: Float -> (v - s).len < r * px }
+            Mode.FILTER -> { knobStart = knobs.firstOrNull() ?: 0f; edgeDir = V(1f, 0f); edgeOn = false; val near = { v: V, r: Float -> (v - s).len < r * px }
                 grab = if (cloning) { val o = cloneAt; { p -> cloneAt = o + p - c } }
                     else if (filter == Filter.PERSPECTIVE && filterMode == 1 && near(focusArrow(), 28f)) { p -> knob(1, ((p - focus).let { kotlin.math.atan2(it.y, it.x) } + 2 * PI.toFloat()) % (2 * PI.toFloat())) }
                     else if (filter == Filter.PERSPECTIVE && near(view.toScreen(focus), 34f)) { val o = focus; { p -> focus = o + p - c; runFilter() } } else null }
             Mode.GUIDE -> grab = grabGuide(c, s)
             Mode.CROP -> grab = grabCrop(c, s)
+            Mode.RECOLOR -> { knobStart = prefs.fillTolerance; recolorAt(c) }
             Mode.SHAPE -> shape?.let { o -> val n = o.nodes(); val i = n.indices.minBy { (view.toScreen(n[it]) - s).len }; val hit = (view.toScreen(n[i]) - s).len < 32 * px; shapeHit = hit
                 grab = if (hit) { p -> reshape(o.moveNode(i, p)) } else { p -> reshape(o.move(p - c)) } }
             else -> {}
@@ -795,8 +838,12 @@ class Editor(app: Application) : AndroidViewModel(app) {
             }
             Mode.TRANSFORM, Mode.GUIDE, Mode.CROP -> grab?.invoke(c)
             Mode.SHAPE -> if ((s - toolScreen).len > 4 * px) grab?.invoke(c)
+            Mode.RECOLOR -> if (recoloring && abs(s.x - toolScreen.x) > 12 * px) { val t = (knobStart + (s.x - toolScreen.x) / screen.first).coerceIn(0f, 1f); prefs = prefs.copy(fillTolerance = t); engine.fillUpdate(t) }
             Mode.FILTER -> { val f = filter ?: return; grab?.let { it(c); return }
-                if (f == Filter.LIQUIFY) { val d = c - toolLast; if (d.len * view.scale > 1.5f || filterMode in 1..5) { engine.liquify(filterMode, c.x, c.y, d.x, d.y, knobs[0], knobs[1]); toolLast = c } }
+                if (f == Filter.LIQUIFY) { val d = c - toolLast; if (d.len * view.scale > 1.5f || filterMode in 1..7 && filterMode != 6) { var v = d
+                    // La linea di "Bordo" segue il tratto, senza scatti.
+                    if (filterMode == 6) { val n = d * (1 / d.len); val o = if (edgeOn) edgeDir * .75f + n * .25f else n; edgeDir = if (o.len < .05f) n else o * (1 / o.len); edgeOn = true; v = edgeDir }
+                    engine.liquify(filterMode, c.x, c.y, v.x, v.y, knobs[0], knobs[1]); toolLast = c } }
                 else if (f.knobs.isNotEmpty()) { val k = f.knobs[0]; if (abs(s.x - toolScreen.x) > 10) knob(0, (knobStart + (s.x - toolScreen.x) / screen.first * (k.max - k.min)).coerceIn(k.min, k.max)) } }
             else -> {}
         }
@@ -811,6 +858,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
                 else -> if (draft.size > 2) commitDraft() else draft = emptyList()
             }
             Mode.SHAPE -> if (tap && !shapeHit) endShape(true)
+            Mode.RECOLOR -> recolorEnd(true)
             Mode.FILTER -> if (cloning && tap) { cloneLock = !cloneLock; haptic() }
             Mode.GUIDE -> if (tap && guide.type == GuideType.PERSPECTIVE && guideHit == null && guide.vps.size < 3) updateGuide(guide.copy(vps = guide.vps + (c.x to c.y)))
             else -> {}
@@ -818,7 +866,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         grab = null
     }
 
-    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; else -> {} }; grab = null }
+    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); else -> {} }; grab = null }
 
     private var shapeHit = false
     private var guideHit: Int? = null
@@ -837,7 +885,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private var saveJob: Job? = null
     private var savedRev = 0L
 
-    fun refresh() { viewModelScope.launch { val (l, s) = withContext(Dispatchers.IO) { store.list() to store.stacks() }; artworks = l; stacks = s; listed = true; if (stackOpen != null && l.none { it.stack == stackOpen }) stackOpen = null } }
+    fun refresh() { viewModelScope.launch { val (l, s) = withContext(Dispatchers.IO) { store.list() to store.stacks() }; artworks = l; stacks = s; listed = true; io.execute { LastWidget.show(a) { l.firstOrNull() } }; if (stackOpen != null && l.none { it.stack == stackOpen }) stackOpen = null } }
 
     /** Salva a 1,5 s dall'ultima modifica, ma mai oltre 15 s dalla prima non salvata: chi disegna senza pause non perde il lavoro. */
     private fun scheduleSave() {
@@ -852,9 +900,15 @@ class Editor(app: Application) : AndroidViewModel(app) {
         engine.thumbnail(640) { b -> io.execute { runCatching { store.save(id, n, d, g, b, st); savedRev = s.rev }.onFailure { viewModelScope.launch { message = "Salvataggio non riuscito: ${it.message}" } }; viewModelScope.launch { done() } } }
     }
 
+    /** L'app passa in secondo piano: si salva, e il widget mostra a che punto si è. */
+    fun leaving() = save { io.execute { LastWidget.show(a) { store.list().firstOrNull() } } }
+    /** Dal widget. L'identificativo arriva da fuori: vale solo se è di un disegno che c'è. */
+    fun reopen(id: String) { viewModelScope.launch { val up = kotlinx.coroutines.CompletableDeferred<Unit>(); engine.whenIdle { up.complete(Unit) }; up.await(); while (busy != null) delay(150); if (openId == id) return@launch
+        if (withContext(Dispatchers.IO) { store.list().none { it.id == id } }) { message = "Questo disegno non c'è più"; refresh() } else if (openId == null) open(id) else close { open(id) } } }
+
     fun create(w: Int, h: Int, dpi: Int, bg: Int, space: Space = Space.SRGB, depth: Int = 8) = openDoc(store.newId(stackOpen ?: ""), Doc.blank(w, h, dpi, if (space.p3) Gamut.convert(bg, true) else bg, space, if (engine.deepSupported) depth else 8), Guide(cx = w / 2f, cy = h / 2f), "Senza titolo", true)
 
-    private fun openDoc(id: String, d: Doc, g: Guide, name: String, isNew: Boolean, st: Stats = Stats(created = System.currentTimeMillis()), model: Mesh? = null, then: () -> Unit = {}) {
+    private fun openDoc(id: String, d: Doc, g: Guide, name: String, isNew: Boolean, st: Stats = Stats(created = System.currentTimeMillis(), author = settings.author), model: Mesh? = null, then: () -> Unit = {}) {
         stop(); lapseOpen = false; openId = id; stats = st; lastTouch = 0; drawn = null; quickAt = null; textId = null; shape = null; fxPaint = false; reference = false; refLive = true; refCanvas = null; refImage = null
         viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.reference(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && b != null) { refImage = b; refLive = false } }
         title = name; guide = g; mode = Mode.DRAW; panel = null; fullscreen = false; box = null; filter = null; draft = emptyList(); picked = emptySet(); applySpace(d.space)
@@ -914,6 +968,23 @@ class Editor(app: Application) : AndroidViewModel(app) {
         by["palette"]?.let(::importPalettes); by["font"]?.forEach { importFont(it) { n -> message = "Carattere “$n” aggiunto" } }; by["brush"]?.let { importBrushes(it, say) }; val rest = uris.filter { u -> by.any { it.key !in setOf("palette", "font", "brush") && u in it.value } }; if (rest.isEmpty()) return@launch
         if (openId == null) { importFile(rest[0], rest.drop(1)); return@launch }
         val img = by["image"].orEmpty(); if (img.size == 1) insertImage(img[0]) else if (img.isNotEmpty()) insertImages(img) else by["pdf"]?.let { importPdf(it[0], !hasModel) } ?: by["video"]?.let { askVideo(it[0]) } ?: run { message = "Questo file si apre dalla galleria" } } }
+    /** File da "Apri con" o "Condividi" mentre c'è un disegno aperto: si chiede dove metterli. */
+    var arrived by mutableStateOf<List<Uri>?>(null)
+    /** Aspetta che il motore sia pronto e che finisca un eventuale lavoro in corso. */
+    fun arrive(uris: List<Uri>) { if (uris.isEmpty()) { message = "Nessun file da aprire"; return }; viewModelScope.launch { val up = kotlinx.coroutines.CompletableDeferred<Unit>(); engine.whenIdle { up.complete(Unit) }; up.await(); while (busy != null) delay(150)
+        val by = withContext(Dispatchers.IO) { uris.groupBy { runCatching { kind(it) }.getOrDefault("file") } }; val kit = setOf("palette", "font", "brush")
+        if (openId == null || by.keys.all { it in kit }) received(uris) else if ("file" in by) apart(uris) else arrived = uris } }
+    /** Chiude il disegno aperto e apre questi file da soli. */
+    fun apart(uris: List<Uri>) = close { received(uris) }
+
+    // ---- foto ----
+    var openCamera: () -> Unit = {}
+    private val photo = File(File(a.cacheDir, "foto"), "scatto.jpg")
+    fun photoFile(): File { photo.parentFile?.mkdirs(); photo.delete(); return photo }
+    /** La foto entra nel disegno, da posizionare. Se intanto l'app è stata chiusa dal sistema, diventa un disegno. */
+    fun photoTaken(ok: Boolean) { if (!ok || photo.length() == 0L) { photo.delete(); return }; val u = Uri.fromFile(photo); viewModelScope.launch { val b = withContext(Dispatchers.IO) { runCatching { decode(u, engine.maxTexture) }.getOrNull().also { photo.delete() } }
+        if (b == null) message = "Foto non leggibile" else if (openId != null) insert(b, "Foto") else withContext(Dispatchers.IO) { Export.fromBitmap(b, false) }.let { d -> openDoc(store.newId(stackOpen ?: ""), d, Guide(cx = d.w / 2f, cy = d.h / 2f), "Foto", true) } } }
+
     /** Un livello per ogni immagine, intera e centrata nella tela. */
     private fun insertImages(uris: List<Uri>) { leaveMode(); val d = engine.state.value.doc ?: return; longWork("Importo le immagini…"); viewModelScope.launch { val l = withContext(Dispatchers.IO) { uris.mapNotNull { u -> if (quit) null else runCatching { val b = decode(u, max(d.w, d.h)); Export.placed(b, d.w, d.h, d.space, d.depth) }.getOrNull() } }; workDone(); if (quit) return@launch
         if (l.isEmpty()) message = "Immagini non leggibili" else { engine.addFrames(l, "Immagine", null); message = "${l.size} livelli aggiunti" } } }
@@ -927,10 +998,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var preview: Bitmap? = null; private set
     fun refreshPreview() = engine.thumbnail(320) { preview = it }
     /** Un solo livello, in PNG. */
-    fun parcel(l: Layer, shadow: Bitmap?) = if (l.secret || l.material) null else com.enricomika.prodraw.ui.Parcel("${l.name}.png", "image/png", shadow) { waitFor { done -> engine.renderOnly(l.id) { b, d -> io.execute { runCatching { val o = File(exportDir(), "livello.png"); o.outputStream().buffered().use { Export.write(Format.PNG, d, b, it) }; done(o) } } } } }
+    fun parcel(l: Layer, shadow: Bitmap?) = if (l.secret || l.material) null else com.enricomika.prodraw.ui.Parcel("${l.name}.png", "image/png", shadow) { waitFor { done -> engine.renderOnly(l.id) { b, d -> io.execute { runCatching { val o = File(exportDir(), "livello.png"); o.outputStream().buffered().use { Export.write(Format.PNG, d, b, it, author = stats.author) }; done(o) } } } } }
     /** Un disegno della galleria, in PNG: si apre di nascosto solo quando l'altra app lo legge. Di un modello si dà l'anteprima. */
-    fun parcel(w: Artwork) = com.enricomika.prodraw.ui.Parcel("${w.name}.png", "image/png", android.graphics.BitmapFactory.decodeFile(w.thumb.path)) { if (store.model(w.id).exists()) w.thumb else { check(openId == null) { "c'è un disegno aperto" }; val d = store.load(w.id).doc
-        waitFor { done -> if (openId != null || busy != null) return@waitFor; busy = "Preparo “${w.name}”…"; engine.open(d, Guide()) { engine.render(true) { b, deep -> io.execute { val r = runCatching { File(exportDir(), "disegno.png").also { o -> o.outputStream().buffered().use { Export.write(Format.PNG, d.public(), b, it, null, deep) } } }; viewModelScope.launch { engine.close(); busy = null; r.onSuccess(done).onFailure { message = "File non pronto: ${it.message}" } } } } } } } }
+    fun parcel(w: Artwork) = com.enricomika.prodraw.ui.Parcel("${w.name}.png", "image/png", android.graphics.BitmapFactory.decodeFile(w.thumb.path)) { if (store.model(w.id).exists()) w.thumb else { check(openId == null) { "c'è un disegno aperto" }; val (d, _, _, info) = store.load(w.id)
+        waitFor { done -> if (openId != null || busy != null) return@waitFor; busy = "Preparo “${w.name}”…"; engine.open(d, Guide()) { engine.render(true) { b, deep -> io.execute { val r = runCatching { File(exportDir(), "disegno.png").also { o -> o.outputStream().buffered().use { Export.write(Format.PNG, d.public(), b, it, null, deep, info.author) } } }; viewModelScope.launch { engine.close(); busy = null; r.onSuccess(done).onFailure { message = "File non pronto: ${it.message}" } } } } } } } }
+
+    /** Un disegno della galleria da guardare a tutto schermo; nullo se basta la miniatura. */
+    suspend fun glimpse(w: Artwork): Bitmap? = withContext(Dispatchers.IO) { runCatching { if (store.model(w.id).exists()) null else { val d = store.load(w.id).doc; val side = (a.resources.displayMetrics.let { max(it.widthPixels, it.heightPixels) } * 1.5f).toInt().coerceIn(2048, 3600)
+        val q = kotlinx.coroutines.CompletableDeferred<Bitmap?>(); engine.glimpse(d, side) { q.complete(it) }; q.await() } }.getOrNull() }
 
     /** [next]: gli altri file da importare dopo questo, se sono immagini. */
     fun importFile(uri: Uri, next: List<Uri> = emptyList()) { busy = if (next.isEmpty()) "Importo…" else "Importo… ne mancano ${next.size + 1}"
@@ -952,7 +1027,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun export(f: Format, share: (File, Format) -> Unit) { if (engine.state.value.doc?.paged == true && (f == Format.PDF || f == Format.FRAMES)) return exportPages(f, share); if (f.moving) return if (hasModel) exportReel(f, share) else exportMotion(f, share); if (f.solid) return exportModel(f, share); stop(); leaveMode(); panel = null; busy = "Preparo ${f.label}…"
         engine.whenIdle { val d = engine.state.value.doc?.public() ?: return@whenIdle
             engine.render(true) { img, deep -> io.execute {
-                val r = runCatching { outFile(f.ext).also { o -> o.outputStream().buffered().use { Export.write(f, d, img, it, if (d.space.cmyk && (f == Format.TIFF || f == Format.PDF)) profiles.press(d.space.icc) else null, deep) } } }
+                val r = runCatching { outFile(f.ext).also { o -> o.outputStream().buffered().use { Export.write(f, d, img, it, if (d.space.cmyk && (f == Format.TIFF || f == Format.PDF)) profiles.press(d.space.icc) else null, deep, stats.author) } } }
                 img.recycle(); viewModelScope.launch { busy = null; r.onSuccess { share(it, f) }.onFailure { message = "Esportazione non riuscita: ${it.message}" } } } } } }
 
     // In fondo: lo stato del motore arriva subito, e tutte le proprietà qui sopra devono già esistere.

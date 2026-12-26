@@ -153,6 +153,7 @@ fun VideoTab(ed: Editor) { val st by ed.engine.state.collectAsState(); val d = s
     Label("Time-lapse")
     MenuRow(Icons.Play, "Guarda ed esporta il time-lapse", if (size == 0L) "Non c'è ancora niente di registrato" else if (size < 1_000_000) "Meno di 1 MB sul dispositivo" else "%.0f MB sul dispositivo".format(java.util.Locale.ITALY, size / 1e6)) { ed.panel = null; ed.lapseOpen = true }
     SwitchRow("Registra mentre disegno", p.lapse, "I passi annullati e i livelli privati non entrano nel video") { ed.prefs = p.copy(lapse = it) }
+    if (p.lapse) { Text("Qualità della registrazione", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 14.sp); Chips(com.enricomika.prodraw.io.LapseQuality.entries, p.lapseQuality, { it.label }) { ed.prefs = p.copy(lapseQuality = it) }; Text("Vale da adesso in poi, per tutti i disegni. Più è alta, più spazio occupa.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim) }
     if (size > 0) { var sure by remember { mutableStateOf(false) }; MenuRow(Icons.Trash, if (sure) "Tocca ancora per eliminare la registrazione" else "Elimina la registrazione", if (sure) "Non si può annullare" else null, danger = true) { if (sure) { sure = false; ed.removeLapse() } else sure = true } }
 }
 
@@ -256,14 +257,16 @@ fun LapsePlayer(ed: Editor, export: (Pair<Int, Boolean>) -> Unit) {
         run = false }
     LaunchedEffect(r, at, run, look) { if (r != null && !run) withContext(Dispatchers.IO) { shoot(r, if (at >= r.count - 1) plan.lastIndex else plan.indexOfFirst { it >= at }.coerceAtLeast(0), at.coerceIn(0, r.count - 1)) }?.let { shot = it } }
     Box(Modifier.fillMaxSize().background(Color(0xF2101013)).eatTouches().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
-        shot?.let { b -> Image(remember(b) { b.asImageBitmap() }, "Time-lapse", Modifier.fillMaxSize().padding(top = 60.dp, bottom = if (ed.hasModel) 176.dp else 130.dp), contentScale = ContentScale.Fit) }
+        shot?.let { b -> Image(remember(b) { b.asImageBitmap() }, "Time-lapse", Modifier.fillMaxSize().padding(top = 60.dp, bottom = if (ed.hasModel) 222.dp else 176.dp), contentScale = ContentScale.Fit) }
         if (r == null) { if (empty) Text("Non c'è ancora niente di registrato.\nDisegna qualcosa e torna qui.", Modifier.align(Alignment.Center), color = Color.White, fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center) else CircularProgressIndicator(Modifier.align(Alignment.Center)) }
         PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, "Chiudi il time-lapse") { ed.lapseOpen = false } }
         if (r != null) Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).pillSurface(RoundedCornerShape(28.dp)).padding(8.dp), Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { PillButton(if (run) Icons.Pause else Icons.Play, if (run) "Ferma" else "Riproduci", run, size = 42.dp) { run = !run }
                 Box(Modifier.weight(1f)) { PillSlider("Momento", at.toFloat(), 0f, max(1, r.count - 1).toFloat(), text = "${at + 1} di ${r.count}") { run = false; at = Math.round(it) } } }
             if (ed.hasModel) Chips(com.enricomika.prodraw.LapseLook.entries, look, { it.label }) { ed.lapseLook = it }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("30 secondi", short) { short = true }; Chip("Completo", !short) { short = false }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("30 secondi", short) { short = true }; Chip("Completo", !short) { short = false } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) { Text("Qualità del video", Modifier.padding(horizontal = 8.dp), fontSize = 13.sp, color = skin.dim); for (q in com.enricomika.prodraw.io.FilmQuality.entries) Chip(q.label, ed.filmQuality == q) { ed.filmQuality = q } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val s = if (short) 30 else 0; Chip("Condividi il video", icon = Icons.Share) { export(s to true) }; Chip("Salva", icon = Icons.Save) { export(s to false) } } }
     }
 }

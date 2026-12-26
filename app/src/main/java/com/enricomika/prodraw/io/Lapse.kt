@@ -16,12 +16,15 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/** Quanto è fitta la registrazione: lato lungo e corto del video che ne può uscire, e qualità delle immagini. */
+enum class LapseQuality(val label: String, val long: Int, val short: Int, val jpeg: Int, val limit: Long) { LIGHT("Leggera, 720p", 1280, 720, 85, 400L shl 20), GOOD("Buona, 1080p", 1920, 1080, 90, 600L shl 20), BEST("Massima, 4K", 3840, 2160, 95, 1536L shl 20) }
+
 /**
  * Registrazione del disegno. Invece di un video si tiene, per ogni modifica, solo il rettangolo cambiato (JPEG):
  * pesa poco, non impegna l'encoder mentre si disegna e i passi annullati si tolgono accorciando il file.
  * Ogni voce: tipo (1 = immagine intera, 2 = c'è anche il punto di vista sul modello 3D, il resto è il numero della parte dipinta), larghezza, altezza, rettangolo, lunghezza, dati.
  */
-class Lapse(private val file: File) {
+class Lapse(private val file: File, val quality: LapseQuality = LapseQuality.GOOD) {
     private var f: RandomAccessFile? = null
     private val at = ArrayList<Long>()
     private var stopped = false
@@ -29,9 +32,9 @@ class Lapse(private val file: File) {
     init { io.execute { runCatching { file.parentFile?.mkdirs(); f = RandomAccessFile(file, "rw").also { it.setLength(index(it).second) } } } }
 
     fun add(rgba: ByteArray, w: Int, h: Int, r: IRect, full: Boolean, view: FloatArray? = null, part: Int = 0) = io.execute { runCatching {
-        val o = f ?: return@execute; val pos = o.length(); if (pos > LIMIT) stopped = true
+        val o = f ?: return@execute; val pos = o.length(); if (pos > quality.limit) stopped = true
         at += pos; if (stopped) return@execute
-        val b = Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba)); val j = ByteArrayOutputStream(rgba.size / 16 + 1024); b.compress(Bitmap.CompressFormat.JPEG, 90, j); b.recycle()
+        val b = Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba)); val j = ByteArrayOutputStream(rgba.size / 16 + 1024); b.compress(Bitmap.CompressFormat.JPEG, quality.jpeg, j); b.recycle()
         val head = ByteBuffer.allocate(HEAD).put(((if (full) 1 else 0) or (if (view != null) 2 else 0) or (part.coerceIn(0, 31) shl 2)).toByte()).putShort(w.toShort()).putShort(h.toShort()).putShort(r.l.toShort()).putShort(r.t.toShort()).putShort(r.w.toShort()).putShort(r.h.toShort()).putInt(j.size() + if (view != null) VIEW else 0)
         val v = if (view != null) ByteBuffer.allocate(VIEW).also { b2 -> for (x in view) b2.putFloat(x) }.array() else ByteArray(0); o.seek(pos); o.write(head.array() + v + j.toByteArray()) } }
 
@@ -45,12 +48,11 @@ class Lapse(private val file: File) {
     companion object {
         private val io = Executors.newSingleThreadExecutor { Thread(it, "time-lapse").apply { priority = Thread.MIN_PRIORITY + 1 } }
         private const val HEAD = 17; private const val VIEW = 24
-        private const val LIMIT = 600L shl 20
         /** Ogni quanti scatti se ne fa uno intero, per potersi spostare avanti e indietro. */
         const val KEY = 150
 
-        /** Misure del video per una tela: al massimo 1920 pixel di lato e l'area di un Full HD, sempre pari. */
-        fun size(w: Int, h: Int): Pair<Int, Int> { val k = min(1f, min(1920f / max(w, h), sqrt(1920f * 1080f / (w.toFloat() * h)))); return max(2, (w * k).toInt() / 2 * 2) to max(2, (h * k).toInt() / 2 * 2) }
+        /** Misure del video per una tela: al massimo il lato lungo e l'area della qualità scelta, sempre pari. */
+        fun size(w: Int, h: Int, q: LapseQuality = LapseQuality.GOOD): Pair<Int, Int> { val k = min(1f, min(q.long.toFloat() / max(w, h), sqrt(q.long.toFloat() * q.short / (w.toFloat() * h)))); return max(2, (w * k).toInt() / 2 * 2) to max(2, (h * k).toInt() / 2 * 2) }
 
         /** Esegue [g] quando tutti gli scatti già presi sono sul disco. */
         fun whenWritten(g: () -> Unit) = io.execute(g)

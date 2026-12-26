@@ -17,7 +17,10 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.IntentCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -54,8 +57,23 @@ class MainActivity : ComponentActivity() {
     private val ed: Editor by viewModels()
     private lateinit var touch: TouchController
 
+    // Registrati qui e non in un pannello: la risposta arriva anche se intanto l'attività è stata ricreata.
+    private val shoot = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> ed.photoTaken(ok) }
+    private val mayShoot = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) takePhoto() else ed.message = "Senza il permesso di usare la fotocamera non si può scattare" }
+    /** Il manifesto chiede la fotocamera per la realtà aumentata: per questo serve il permesso anche per farla aprire a un'altra app. */
+    private fun takePhoto() { if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) { mayShoot.launch(android.Manifest.permission.CAMERA); return }
+        runCatching { shoot.launch(FileProvider.getUriForFile(this, "$packageName.files", ed.photoFile())) }.onFailure { ed.message = "Nessuna app per scattare foto" } }
+
+    /** File arrivati da "Apri con" o "Condividi". */
+    private fun incoming(i: Intent?) { if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (i.action == LastWidget.OPEN) { i.getStringExtra(LastWidget.ID)?.let(ed::reopen); return }
+        val l = when (i.action) { Intent.ACTION_VIEW -> listOfNotNull(i.data); Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)); Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty(); else -> return }
+        ed.arrive(l.filter { it.scheme == "content" }) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); incoming(intent) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) incoming(intent)
         enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) }
         val canvas = SurfaceView(this); touch = TouchController(canvas, ed)
@@ -68,14 +86,17 @@ class MainActivity : ComponentActivity() {
                 ed.resized(w, hh, if (wide) 78 * d else 14 * d, if (wide) 76 * d else 84 * d); ed.engine.attachSurface(h.surface, w, hh) }
             override fun surfaceDestroyed(h: SurfaceHolder) = ed.engine.detachSurface()
         })
+        ed.openCamera = ::takePhoto
         ed.openAr = { startActivity(Intent(this, ArActivity::class.java)) }
         ed.haptic = { canvas.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
         val ui = ComposeView(this).apply { setContent {
             ProTheme(ed.prefs.light) {
                 LaunchedEffect(ed.openId) { canvas.visibility = if (ed.openId == null) View.INVISIBLE else View.VISIBLE }
+                LaunchedEffect(ed.openId, ed.prefs.project) { project() }
                 LaunchedEffect(ed.space.p3) { window.colorMode = if (ed.space.p3) android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT }
                 if (ed.openId == null) GalleryScreen(ed) else EditorScreen(ed, ::export, ::share) { ed.exportLapse(it.first, deliver(it.second)) }
                 ed.ask?.let { com.enricomika.prodraw.ui.VariantsDialog(it) }
+                ed.arrived?.let { com.enricomika.prodraw.ui.ArrivedDialog(ed, it) }
                 ed.video?.let { com.enricomika.prodraw.ui.VideoDialog(ed, it) }
                 if (ed.dropping) com.enricomika.prodraw.ui.DropHere(ed)
                 ed.busy?.let { Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(it); if (ed.canQuit) androidx.compose.material3.TextButton(ed::quitWork) { Text("Annulla") } } } } }
@@ -125,7 +146,22 @@ class MainActivity : ComponentActivity() {
         for ((g, l) in Key.all.groupBy { it.group }) data += KeyboardShortcutGroup(g, l.map { KeyboardShortcutInfo(it.label, it.code, (if (it.ctrl) KeyEvent.META_CTRL_ON else 0) or (if (it.shift) KeyEvent.META_SHIFT_ON else 0)) })
     }
 
-    override fun onStop() { super.onStop(); ed.save() }
+    override fun onStart() { super.onStart(); displays.registerDisplayListener(watch, null); project() }
+    override fun onStop() { super.onStop(); displays.unregisterDisplayListener(watch); projector?.dismiss(); projector = null; ed.leaving() }
+
+    // ---- monitor esterno ----
+    private val displays by lazy { getSystemService(android.hardware.display.DisplayManager::class.java) }
+    private var projector: Projector? = null
+    private val watch = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) { if (!ed.prefs.project && displays.getDisplays(PRESENTATION).any { it.displayId == id }) ed.message = "Schermo collegato: per vederci la tela intera c'è “Tela sullo schermo esterno” nelle preferenze"; project() }
+        override fun onDisplayRemoved(id: Int) = project()
+        override fun onDisplayChanged(id: Int) {} }
+    /** Accende o spegne la tela sul monitor, secondo le preferenze e se c'è un disegno aperto. */
+    private fun project() { val d = if (ed.prefs.project && ed.openId != null && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.CREATED)) displays.getDisplays(PRESENTATION).firstOrNull() else null
+        if (projector?.display?.displayId == d?.displayId && (d == null) == (projector == null)) return
+        projector?.dismiss(); projector = null
+        // Lo schermo può sparire proprio adesso.
+        if (d != null) projector = runCatching { Projector(this, d, ed.engine).apply { show() } }.getOrNull() }
 
     private fun export(f: Format, share: Boolean) = ed.export(f, deliver(share))
 
@@ -139,11 +175,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveToDevice(file: File, f: Format): String {
-        val image = f.mime == "image/png" || f == Format.JPEG || f == Format.GIF; val film = f == Format.MP4; val dir = if (image) "Pictures/ProDraw" else if (film) "Movies/ProDraw" else "Download/ProDraw"
+        val image = f.mime == "image/png" || f == Format.JPEG || f == Format.GIF; val film = f == Format.MP4 || f == Format.WEBM; val dir = if (image) "Pictures/ProDraw" else if (film) "Movies/ProDraw" else "Download/ProDraw"
         val v = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, file.name); put(MediaStore.MediaColumns.MIME_TYPE, f.mime); put(MediaStore.MediaColumns.RELATIVE_PATH, dir); put(MediaStore.MediaColumns.IS_PENDING, 1) }
         val uri = contentResolver.insert(if (image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("memoria non disponibile")
         contentResolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
         contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         return "Salvato in $dir"
     }
+    private companion object { const val PRESENTATION = android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION }
 }

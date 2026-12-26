@@ -233,11 +233,12 @@ object Psd {
         fun has(vararg w: String) = w.any { it in f }
         val font = if (has("mono", "courier", "consol")) "mono" else if (has("condensed", "narrow", "impact", "bebas", "oswald")) "condensed" else if (has("script", "brush", "hand", "cursive", "corsiva", "chancery")) "cursive" else if (!has("sans") && has("serif", "times", "georgia", "garamond", "palatino", "baskerville", "bodoni", "didot", "cambria", "roman", "trajan", "minion")) "serif" else "sans"
         val rgb = Regex("/FillColor\\s*<<\\s*/Type 1\\s*/Values \\[([^\\]]*)]").find(run)?.groupValues?.get(1)?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.drop(1)?.fold(255) { c, v -> (c shl 8) or (v * 255 + .5f).toInt().coerceIn(0, 255) } ?: (255 shl 24)
-        val align = when (num("Justification")?.toInt()) { 1 -> 2; 2 -> 1; else -> 0 }; val lead = if (yes("AutoLeading") || num("Leading") == null || num("Leading") == 0f) 1f else (num("Leading")!! / (size * 1.17f)).coerceIn(.5f, 3f)
+        val align = when (num("Justification")?.toInt()) { 1 -> 2; 2 -> 1; 3, 4, 5, 6 -> 3; else -> 0 }; val lead = if (yes("AutoLeading") || num("Leading") == null || num("Leading") == 0f) 1f else (num("Leading")!! / (size * 1.17f)).coerceIn(.5f, 3f)
         // L'origine del file sta sulla prima linea di base; in un riquadro di testo sta nell'angolo in alto.
         val box = Regex("/BoxBounds \\[([^\\]]*)]").find(run)?.groupValues?.get(1)?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 && "/ShapeType 1" in run }
-        val x = if (box == null) 0f else when (align) { 0 -> box[0]; 1 -> (box[0] + box[2]) / 2; else -> box[2] }; val y = box?.get(1) ?: (-.93f * size); val q = m.map { it.toFloat() }
-        return TextSpec(s, font, size, color(rgb), yes("FauxBold") || has("bold", "black", "heavy"), yes("FauxItalic") || has("italic", "oblique"), align, lead, (num("Tracking") ?: 0f) / 1000f, listOf(q[0], q[1], q[2], q[3], q[4] + q[0] * x + q[2] * y, q[5] + q[1] * x + q[3] * y), raster = true)
+        val upright = Regex("Ornt.{0,8}Vrtc", RegexOption.DOT_MATCHES_ALL).containsMatchIn(t)
+        val x = if (box == null) (if (upright) -size / 2 else 0f) else when (align) { 0, 3 -> box[0]; 1 -> (box[0] + box[2]) / 2; else -> box[2] }; val y = box?.get(1) ?: if (upright) 0f else -.93f * size; val q = m.map { it.toFloat() }
+        return TextSpec(s, font, size, color(rgb), yes("FauxBold") || has("bold", "black", "heavy"), yes("FauxItalic") || has("italic", "oblique"), align, lead, (num("Tracking") ?: 0f) / 1000f, listOf(q[0], q[1], q[2], q[3], q[4] + q[0] * x + q[2] * y, q[5] + q[1] * x + q[3] * y), raster = true, underline = yes("Underline"), vertical = upright)
     }
 
     private fun unpack(b: ByteBuffer, o: ByteArray, at: Int, n: Int, end: Int) { var x = 0

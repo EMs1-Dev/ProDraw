@@ -2,19 +2,20 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.2"
+    const val VERSION = "0.3"
     val news = listOf(
-        "Assistente pagine per fumetti e quaderni: una pagina alla volta, esportazione in un PDF di più pagine e importazione dei PDF.",
-        "I video si importano nell'animazione: scegli il pezzo e quanti fotogrammi al secondo.",
-        "I modelli 3D si muovono: le animazioni di GLB e USDZ si riproducono, si dipingono in posa e si esportano come video, GIF o PNG animato.",
-        "Luci 3D regolabili una per una, fino a sei, e otto ambienti diversi.",
-        "Ogni parte di un modello ha la sua texture e i suoi livelli, e si può nascondere.",
-        "I file si trascinano da e verso le altre app, anche a schermo diviso.",
-        "I modelli USDZ con più versioni chiedono quale aprire, e mostrano rilievo e ombre dei materiali.",
+        "Galleria: tenendo premuto un disegno lo si seleziona, e i tre puntini aprono il menu. C'è l'anteprima a tutto schermo, con zoom.",
+        "“Apri con” e “Condividi” dalle altre app, e foto scattate direttamente su un livello.",
+        "Le misure del pennello si memorizzano sulla barra laterale, i formati di tela si salvano con un nome.",
+        "Testo sottolineato, solo contorno, verticale e giustificato.",
+        "Ricolora: un tocco cambia colore a una zona, o a tutte quelle dello stesso colore. In Fluidifica arrivano Cristalli e Bordo.",
+        "Esportazione dei livelli come immagini separate, video con sfondo trasparente e qualità di video e time-lapse a scelta.",
+        "La tua firma sempre pronta, e il nome dell'autore dentro i file esportati.",
+        "La tela intera su un monitor o una TV, e un widget per riaprire l'ultimo disegno.",
     )
     val fixes = listOf(
-        "I modelli USDZ più recenti si aprivano senza colori.",
-        "L'icona delle impostazioni sembrava un sole: ora è un ingranaggio.",
+        "Le impostazioni della schermata iniziale si chiudono anche toccando fuori.",
+        "Scrivendo in fretta un testo su una tela grande il disegno restava indietro.",
     )
 
     enum class Intro { None, Welcome, News }

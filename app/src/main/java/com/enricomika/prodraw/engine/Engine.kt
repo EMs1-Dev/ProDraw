@@ -140,7 +140,7 @@ class Engine(private val app: Context) {
     private fun recover() {
         runCatching { egl.release() }
         live = null; filter = null
-        solid?.lost(); initGl(); surface?.let { egl.attach(it, doc?.space?.p3 == true) }
+        solid?.lost(); initGl(); surface?.let { egl.attach(it, doc?.space?.p3 == true) }; castTex = null; castNew = true; castSurface?.let { egl.attachMonitor(it) }
         doc?.let { sync(null, it) }
     }
 
@@ -150,6 +150,24 @@ class Engine(private val app: Context) {
 
     fun attachSurface(s: Surface, w: Int, h: Int) = runSync { surface = s; if (sw != w || sh != h) turned = true; sw = w; sh = h; egl.attach(s, doc?.space?.p3 == true); frame() }
     fun detachSurface() = runSync { surface = null; egl.detach() }
+
+    // ---- monitor esterno ----
+    private var castSurface: Surface? = null; private var castW = 0; private var castH = 0
+    /** Cosa va ridisegnato sul monitor, nelle coordinate della tela; [castNew] se tutto. */
+    private var castArea = IRect.EMPTY; private var castNew = true; private var castAt = 0L; private var castLate = false
+    /** Copia della tela senza ciò che resta privato; serve solo quando differisce da quella che si vede. */
+    private var castTex: Tex? = null
+    fun attachMonitor(s: Surface, w: Int, h: Int) = runSync { castSurface = s; castW = w; castH = h; castNew = true; egl.attachMonitor(s); schedule() }
+    fun detachMonitor() = runSync { castSurface = null; egl.detachMonitor(); castTex?.release(); castTex = null }
+    /** La tela intera, o il modello com'è inquadrato. Livelli privati e fotogrammi vicini restano su questo schermo. */
+    private fun cast(view: Tex?) { val d = doc; if (!egl.hasMonitor || view == null && castArea.isEmpty && !castNew) return
+        val now = android.os.SystemClock.uptimeMillis(); if (now - castAt < 15 && !castNew) { if (!castLate) { castLate = true; gl.postDelayed({ castLate = false; schedule() }, 16) }; return }; castAt = now
+        val own = d != null && view == null && showing < 0 && (d.hasSecret || d.framed && !d.paged); var t = view ?: comp
+        if (own) { val c = castTex?.takeIf { it.w == d!!.w && it.h == d.h && it.fmt == cf }; val n = c ?: Tex(d!!.w, d.h, cf).also { castTex?.release(); castTex = it }; val all = IRect(0, 0, d!!.w, d.h); composite(if (c == null || castNew) all else castArea.clip(d.w, d.h), n, true, d.hiding()); t = n } else { castTex?.release(); castTex = null }
+        castArea = IRect.EMPTY; castNew = false; val src = t.takeIf { d != null }
+        egl.onMonitor { glBindFramebuffer(GL_FRAMEBUFFER, 0); glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glViewport(0, 0, castW, castH); glClearColor(.07f, .07f, .08f, 1f); glClear(GL_COLOR_BUFFER_BIT)
+            if (src != null) { val k = min(castW / src.w.toFloat(), castH / src.h.toFloat()); val w = (src.w * k).toInt().coerceAtLeast(1); val h = (src.h * k).toInt().coerceAtLeast(1); val x = (castW - w) / 2; val y = (castH - h) / 2; glViewport(x, y, w, h)
+                rect(prog(Shaders.MONITOR_FS).tex("uTex", 0, src).f("uFit", x.toFloat(), y.toFloat(), w.toFloat(), h.toFloat()).i("uP3", d!!.space.p3 && view == null), IRect(0, 0, w, h), w, h) } } }
 
     private fun runSync(f: () -> Unit) {
         val l = CountDownLatch(1)
@@ -179,12 +197,12 @@ class Engine(private val app: Context) {
         }
         if (!egl.hasWindow) { shoot(); return }
         val wide = doc?.space?.p3 == true; if (egl.wide != wide) surface?.let { egl.attach(it, wide) } // anche annullando un cambio di profilo
-        present()
-        if (!egl.swap()) { recover(); schedule() } else shoot()
+        val view = present()
+        if (!egl.swap()) { recover(); schedule() } else { shoot(); cast(view) }
     }
 
     /** Aggiorna l'immagine composta dove è cambiata. */
-    private fun refresh() { if (dirty.isEmpty) return; val d = doc!!; composite(dirty, onion = showing < 0 && !d.paged, frame = if (showing in d.frames.indices) showing else d.frameIndex); solid?.let { it.finish(d.part, d.metal, d.rough); it.changed(comp!!, gloss(d, dirty), dirty) }; dirty = IRect.EMPTY }
+    private fun refresh() { if (dirty.isEmpty) return; val d = doc!!; composite(dirty, onion = showing < 0 && !d.paged, frame = if (showing in d.frames.indices) showing else d.frameIndex); solid?.let { it.finish(d.part, d.metal, d.rough); it.changed(comp!!, gloss(d, dirty), dirty) }; if (egl.hasMonitor) castArea = castArea.union(dirty); dirty = IRect.EMPTY }
 
     // ---- materiali del modello ----
     /** I livelli di materiale uniti: metallo nel rosso, ruvidità nel verde. Nullo se non ce ne sono. */
@@ -220,13 +238,14 @@ class Engine(private val app: Context) {
     /** Unendo colori e materiali non resterebbe né l'uno né l'altro. */
     private fun mixed(ls: List<Layer>): Boolean { val m = ls.any { it.material } && ls.any { !it.material }; if (m) main.post { onError("Un livello di materiale non si può unire a uno di colore") }; return m }
 
-    private fun present() {
+    /** Disegna lo schermo; se si sta guardando il modello, ne restituisce l'immagine. */
+    private fun present(): Tex? {
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND)
         val d = doc; val bg = background; val so = solid; val ca = cam
         val c = if (d != null && so != null && ca == null && d.active.material) shineTex ?: comp else comp // in piano, di un livello di materiale si vede il materiale
-        if (d == null || c == null) { glClearColor(bg[0], bg[1], bg[2], 1f); glClear(GL_COLOR_BUFFER_BIT); return }
+        if (d == null || c == null) { glClearColor(bg[0], bg[1], bg[2], 1f); glClear(GL_COLOR_BUFFER_BIT); return null }
         if (so != null && ca != null) { val chosen = sel != null && maskVisible && floatTex == null; if (chosen && selNew) { so.select(sel); selNew = false } else if (sel == null) { so.select(null); selNew = true }
-            so.look(ca, sw, sh); val t = so.render(bg, chosen); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); rect(prog(Shaders.SHOW_FS).tex("uTex", 0, t).f("uH", sh.toFloat()), IRect(0, 0, sw, sh), sw, sh); return }
+            so.look(ca, sw, sh); val t = so.render(bg, chosen); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); rect(prog(Shaders.SHOW_FS).tex("uTex", 0, t).f("uH", sh.toFloat()), IRect(0, 0, sw, sh), sw, sh); return t }
         val g = guide; val pr = press?.takeIf { proofOn && d.space.cmyk }
         if (pr != null && lut == null) lut = Lut3(pr.proof, Cmyk.GRID)
         val p = prog(Shaders.PRESENT_FS).tex("uTex", 0, c).tex("uSel", 1, sel).m3("uInv", viewInv).f("uScreen", sw.toFloat(), sh.toFloat())
@@ -237,7 +256,7 @@ class Engine(private val app: Context) {
             .v2("uVp[0]", FloatArray(6) { val v = g.vps.getOrNull(it / 2); if (v == null) 0f else if (it % 2 == 0) v.first else v.second })
         p.i("uLut", 5).i("uProof", pr != null).i("uP3", d.space.p3 && !egl.p3).i("uDeep", d.depth == 16); if (pr != null) lut!!.bind(p, "uLut", 5)
         rect(p, IRect(0, 0, sw, sh), sw, sh)
-        so?.outline(viewInv, d.w, d.h, sw, sh)
+        so?.outline(viewInv, d.w, d.h, sw, sh); return null
     }
 
     // ---- modello 3D ----
@@ -564,7 +583,7 @@ class Engine(private val app: Context) {
     private fun shoot() {
         val l = lapse ?: return; val d = doc ?: return; if (!lapseWant || filter != null || floatTex != null || showing >= 0) return
         lapseWant = false; if (lapseArea.isEmpty) return
-        val (w, h) = Lapse.size(d.w, d.h); val size = Triple(w, h, d.part); val full = lapseFull || lapseSize != size || lapseSteps.size % Lapse.KEY == 0; val kx = w.toFloat() / d.w; val ky = h.toFloat() / d.h; val g = 16
+        val (w, h) = Lapse.size(d.w, d.h, l.quality); val size = Triple(w, h, d.part); val full = lapseFull || lapseSize != size || lapseSteps.size % Lapse.KEY == 0; val kx = w.toFloat() / d.w; val ky = h.toFloat() / d.h; val g = 16
         val r = if (full) IRect(0, 0, w, h) else IRect(((lapseArea.l * kx).toInt() - 1) / g * g, ((lapseArea.t * ky).toInt() - 1) / g * g, ((lapseArea.r * kx).toInt() + 1 + g) / g * g, ((lapseArea.b * ky).toInt() + 1 + g) / g * g).clip(w, h)
         val own = d.hasSecret || d.framed; val src = if (own) Tex(d.w, d.h, cf).also { composite(IRect((r.l / kx).toInt() - 4, (r.t / ky).toInt() - 4, (r.r / kx).toInt() + 5, (r.b / ky).toInt() + 5), it, true, d.hiding()) } else comp!!
         val t = Tex(r.w, r.h, Fmt.RGBA8); t.bindFbo(); glDisable(GL_BLEND)
@@ -638,8 +657,11 @@ class Engine(private val app: Context) {
         val d = doc ?: return@post; if (busy() || !room(d)) return@post reply(cb, null)
         val id = nextId(d); push(d.insertAbove(Layer(id, s.title, textTiles(d, s), text = s)), "text$id"); reply(cb, id)
     }
-    fun setText(id: Int, s: TextSpec) = post {
-        val d = doc ?: return@post; val l = d.layers.firstOrNull { it.id == id } ?: return@post; if (busy() || l.text == null || locked(listOf(l))) return@post
+    fun setText(id: Int, spec: TextSpec) { textNext[id] = spec; post { textNext.remove(id)?.let { textNow(id, it) } } }
+    /** Chi scrive in fretta manda un testo per lettera: si disegna solo l'ultimo arrivato. */
+    private val textNext = java.util.concurrent.ConcurrentHashMap<Int, TextSpec>()
+    private fun textNow(id: Int, s: TextSpec) {
+        val d = doc ?: return; val l = d.layers.firstOrNull { it.id == id } ?: return; if (busy() || l.text == null || locked(listOf(l))) return
         push(d.update(id) { it.copy(text = s.copy(raster = false), name = if (it.name == it.text!!.title) s.title else it.name, tiles = textTiles(d, s)) }, "text$id")
     }
     /** I pixel di un testo. Se è appoggiato sul modello si scrive sullo schermo di allora e si proietta sulla texture. */
@@ -1043,12 +1065,14 @@ class Engine(private val app: Context) {
     private var fillColor = 0
     /** I contorni vengono letti da un altro livello (quello di riferimento). */
     private var fillOther = false
+    private var fillAll = false
 
-    fun fillStart(x: Float, y: Float, color: Int, tolerance: Float) = post {
+    /** Con [everywhere] cambiano tutte le zone di quel colore, non solo quella toccata. Con [own] contano solo i pixel del livello attivo, anche se c'è un livello di riferimento. */
+    fun fillStart(x: Float, y: Float, color: Int, tolerance: Float, everywhere: Boolean = false, own: Boolean = false) = post {
         val d = doc ?: return@post; if (busy()) return@post
         val at = onCanvas(x, y) ?: return@post; val xi = at.x.toInt(); val yi = at.y.toInt(); if (xi !in 0 until d.w || yi !in 0 until d.h) return@post
         if (locked(listOf(d.active))) return@post
-        val ref = d.layers.firstOrNull { it.reference } ?: d.active
+        val ref = d.layers.firstOrNull { it.reference && !own } ?: d.active; fillAll = everywhere
         fillPixels = read8(gpu[ref.id]!!.color, IRect(0, 0, d.w, d.h)); fillAt = xi to yi; fillColor = color; fillOther = ref.id != d.activeId
         live = Live(null, d.activeId, d.editMask, 1, 1f, d.active.alphaLock); pair(live!!, d.active); doFill(tolerance)
     }
@@ -1058,7 +1082,7 @@ class Engine(private val app: Context) {
 
     private fun doFill(tol: Float) {
         val d = doc!!; val s = live!!; if (!s.area.isEmpty) rollback(s)
-        val m = Masks.flood(fillPixels!!, d.w, d.h, fillAt.first, fillAt.second, tol, true)
+        val m = Masks.flood(fillPixels!!, d.w, d.h, fillAt.first, fillAt.second, tol, true, fillAll)
         val b = Masks.bounds(m, d.w, d.h); if (b.isEmpty) return
         val t = Tex(d.w, d.h, Fmt.R8); val bb = ByteBuffer.allocateDirect(m.size); bb.put(m); bb.flip(); t.upload(0, 0, d.w, d.h, bb)
         val at = (fillAt.second * d.w + fillAt.first) * 4; fun seed(k: Int) = (fillPixels!![at + k].toInt() and 255) / 255f
@@ -1312,7 +1336,7 @@ class Engine(private val app: Context) {
         }
     }
 
-    /** Un movimento del pennello di fluidificazione. */
+    /** Un movimento del pennello di fluidificazione; [kind] è il posto del modo in [Filter.LIQUIFY]. Per "Bordo" (6) [dx] e [dy] sono la direzione della linea, lunga 1. */
     fun liquify(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float) = post {
         val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null); val dd = disp!!
         val dst = dd[1]; dst.bindFbo(); glDisable(GL_BLEND)
@@ -1372,6 +1396,9 @@ class Engine(private val app: Context) {
     fun renderFrame(k: Int, side: Int, background: Boolean, cb: (Bitmap?) -> Unit) = post {
         val b = runCatching { val d = doc!!.hiding(); val t = Tex(d.w, d.h, cf); try { composite(IRect(0, 0, d.w, d.h), t, background, d, false, k); scaled(t, side, d) } finally { t.release() } }.getOrNull(); cb(b)
     }
+
+    /** Un disegno che non è aperto, in un'immagine di [side] pixel al massimo e senza i livelli privati. */
+    fun glimpse(o: Doc, side: Int, cb: (Bitmap?) -> Unit) = post { cb(if (o.depth == 16 && !deepSupported) null else runCatching { aside(o.hiding()) { d -> val t = Tex(d.w, d.h, cf); try { composite(IRect(0, 0, d.w, d.h), t, true, d); scaled(t, side, d) } finally { t.release() } } }.onFailure { Log.e("ProDraw", "anteprima", it) }.getOrNull()) }
 
     /** Versione ridotta per la galleria. Con [all] ci sono anche i livelli privati. */
     fun thumbnail(side: Int, all: Boolean = false, cb: (Bitmap) -> Unit): Unit = thumbnail(side, all, true, cb)

@@ -16,8 +16,9 @@ object Masks {
      * di colore, così il riempimento entra sotto il contorno sfumato di una linea senza lasciare un alone.
      * Con [wide] il bordo è di due pixel; il secondo si aggiunge solo dove la linea si fa più piena, così una
      * linea sottile non viene scavalcata.
+     * Con [everywhere] entrano tutti i pixel di quel colore, anche lontani dal punto.
      */
-    fun flood(px: ByteArray, w: Int, h: Int, x: Int, y: Int, tolerance: Float, wide: Boolean = false): ByteArray {
+    fun flood(px: ByteArray, w: Int, h: Int, x: Int, y: Int, tolerance: Float, wide: Boolean = false, everywhere: Boolean = false): ByteArray {
         val out = ByteArray(w * h)
         if (x !in 0 until w || y !in 0 until h) return out
         val s = (y * w + x) * 4
@@ -25,7 +26,7 @@ object Masks {
         val tol = (tolerance * 255f).toInt()
         val full = (-1).toByte()
         var stack = IntArray(4096); var sp = 0
-        stack[sp++] = y * w + x
+        if (everywhere) { for (i in out.indices) if (diff(px, i, r, g, b, a) <= tol) out[i] = full } else stack[sp++] = y * w + x
         while (sp > 0) {
             val p = stack[--sp]
             if (out[p] == full) continue

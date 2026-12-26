@@ -111,6 +111,7 @@ object Icons {
     val Share = i("M12,15V4", "M8.500,7.500L12,4l3.500,3.500", "M7,11H5v9h14v-9h-2")
     val Save = i("M12,4v11", "M8.500,11.500L12,15l3.500,-3.500", "M5,16v4h14v-4")
     val Image = i("M4,5h16v14H4z", "M4,16l4.500,-4.500l4,4l2.500,-2.500l5,5", "M15.500,8.200a1.300,1.300 0 1 0 0.010,0z")
+    val Camera = i("M4,8h3.500l1.500,-2.500h6l1.500,2.500H20v11H4z", "M12,10a3.300,3.300 0 1 0 0.010,0z")
     val Text = i("M5,7V5h14v2", "M12,5v14", "M9.500,19h5")
     val Crop = i("M7,3v14h14", "M3,7h14v14")
     val FlipH = i("M12,3v18", "M9,7L4,17h5z", "M15,7l5,10h-5z")
@@ -155,6 +156,10 @@ object Icons {
     val Film = i("M4,5h16v14H4z", "M8,5v14", "M16,5v14", "M4,9.700h4", "M4,14.300h4", "M16,9.700h4", "M16,14.300h4")
     val Hand = i("M5,12h14", "M9,8l-4,4l4,4", "M15,8l4,4l-4,4")
 }
+
+/** Lo sfondo di un riquadro: toccarlo chiude. Il riquadro tiene per sé i suoi tocchi. */
+@Composable
+fun Modifier.tapOut(close: () -> Unit): Modifier { val f by rememberUpdatedState(close); return pointerInput(Unit) { detectTapGestures { f() } } }
 
 fun Modifier.eatTouches() = pointerInput(Unit) { detectTapGestures { } }
 
@@ -232,14 +237,16 @@ fun pretty(v: Float, min: Float, max: Float): String = if (max - min <= 6f) "${M
 
 /** Cursore verticale della barra laterale. Spostandosi di lato mentre si trascina il passo diventa più fine. */
 @Composable
-fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Unit, onChange: (Float) -> Unit) {
-    val s = skin; val cb by rememberUpdatedState(onChange); val dr by rememberUpdatedState(onDrag); val v by rememberUpdatedState(value)
+fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Unit, marks: List<Float> = emptyList(), onChange: (Float) -> Unit) {
+    val s = skin; val cb by rememberUpdatedState(onChange); val dr by rememberUpdatedState(onDrag); val v by rememberUpdatedState(value); val ms by rememberUpdatedState(marks)
     Box(Modifier.width(44.dp).height(height).hoverName(label).padding(vertical = 4.dp, horizontal = 7.dp).clip(CircleShape).background(s.raised).semantics { contentDescription = "$label ${Math.round(value * 100)}%" }.pointerInput(Unit) {
         awaitEachGesture {
-            val d = awaitFirstDown(); d.consume(); var y = d.position.y; var cur = v; dr(true)
+            val d = awaitFirstDown(); d.consume(); var y = d.position.y; var cur = v; dr(true); var moved = false
             while (true) {
                 val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
-                if (!c.pressed) break
+                // Un tocco vicino a una tacca ci porta il cursore.
+                if (!c.pressed) { if (!moved) ms.minByOrNull { abs((1 - it) * size.height - c.position.y) }?.let { if (abs((1 - it) * size.height - c.position.y) < 14.dp.toPx()) cb(it) }; break }
+                if (!moved && abs(c.position.y - d.position.y) < 4.dp.toPx()) continue; moved = true
                 val side = (abs(c.position.x - d.position.x) - size.width).coerceAtLeast(0f); val fine = 1f / (1f + side / (28.dp.toPx()))
                 cur = (cur - (c.position.y - y) / size.height * fine).coerceIn(0f, 1f); y = c.position.y; cb(cur); c.consume()
             }
@@ -247,6 +254,7 @@ fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Uni
         }
     }, Alignment.BottomCenter) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceIn(.02f, 1f)).background(s.accent.copy(alpha = .42f)))
+        for (m in marks) Box(Modifier.fillMaxHeight(m.coerceIn(.02f, 1f)).fillMaxWidth()) { Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp).background(s.accent)) }
         Box(Modifier.fillMaxHeight(value.coerceIn(.06f, 1f)).fillMaxWidth()) { Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(14.dp, 4.dp).clip(CircleShape).background(s.text)) }
     }
 }

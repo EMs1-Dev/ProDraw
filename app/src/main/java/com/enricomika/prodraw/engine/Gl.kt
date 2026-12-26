@@ -193,6 +193,17 @@ class Egl {
         window = null
     }
 
+    // ---- secondo schermo ----
+    private var monitor: EGLSurface? = null
+    val hasMonitor get() = monitor != null
+    fun attachMonitor(s: Surface) { detachMonitor(); monitor = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0)?.takeIf { it != EGL14.EGL_NO_SURFACE }; if (monitor == null) EGL14.eglGetError()
+        // Non deve mai far aspettare la penna.
+        onMonitor(false) { EGL14.eglSwapInterval(display, 0) } }
+    fun detachMonitor() { monitor?.let { EGL14.eglDestroySurface(display, it) }; monitor = null }
+    /** Esegue [f] disegnando sul secondo schermo, poi torna al primo. */
+    fun onMonitor(show: Boolean = true, f: () -> Unit) { val m = monitor ?: return; if (!EGL14.eglMakeCurrent(display, m, m, context)) { EGL14.eglGetError(); return }
+        try { f(); if (show) EGL14.eglSwapBuffers(display, m) } finally { val w = window ?: pbuffer; EGL14.eglMakeCurrent(display, w, w, context) } }
+
     /** Falso se il sistema ha tolto il contesto e bisogna ricrearlo. */
     fun swap(): Boolean {
         val w = window ?: return true
@@ -202,7 +213,7 @@ class Egl {
 
     fun release() {
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        window?.let { EGL14.eglDestroySurface(display, it) }
+        window?.let { EGL14.eglDestroySurface(display, it) }; detachMonitor()
         EGL14.eglDestroySurface(display, pbuffer)
         EGL14.eglDestroyContext(display, context)
     }

@@ -86,13 +86,15 @@ import kotlin.math.roundToInt
 
 @Composable
 fun TextPanel(ed: Editor, modifier: Modifier) {
-    val st by ed.engine.state.collectAsState(); val spec = ed.textOf(st.doc); val id = ed.textId
+    val st by ed.engine.state.collectAsState(); val now = ed.textOf(st.doc); val id = ed.textId
     DisposableEffect(Unit) { onDispose { ed.textDone() } }
-    if (spec == null || id == null) { LaunchedEffect(id) { kotlinx.coroutines.delay(600); if (ed.panel == Panel.TEXT && ed.textOf(ed.engine.state.value.doc) == null) ed.panel = null }; return }
-    var field by remember(id) { mutableStateOf(TextFieldValue(spec.text, TextRange(0, spec.text.length))) }; val focus = remember { FocusRequester() }; var forget by remember { mutableStateOf<String?>(null) }
-    // Un annulla cambia il testo da fuori: il campo lo segue.
-    LaunchedEffect(spec.text) { kotlinx.coroutines.delay(400); ed.textOf(ed.engine.state.value.doc)?.let { if (it.text != field.text) field = TextFieldValue(it.text, TextRange(it.text.length)) } }
-    LaunchedEffect(id) { if (spec.text == "Testo") runCatching { focus.requestFocus() } }
+    if (now == null || id == null) { LaunchedEffect(id) { kotlinx.coroutines.delay(600); if (ed.panel == Panel.TEXT && ed.textOf(ed.engine.state.value.doc) == null) ed.panel = null }; return }
+    var field by remember(id) { mutableStateOf(TextFieldValue(now.text, TextRange(0, now.text.length))) }; val focus = remember { FocusRequester() }; var forget by remember { mutableStateOf<String?>(null) }
+    // Chi cambia lo stile subito dopo aver scritto non deve perdere le ultime lettere.
+    val spec = now.copy(text = field.text)
+    // Un annulla cambia il testo da fuori: il campo lo segue. Se invece il motore è solo rimasto indietro, lo si aspetta.
+    LaunchedEffect(now.text) { do kotlinx.coroutines.delay(400) while (ed.textLate); ed.textOf(ed.engine.state.value.doc)?.let { if (it.text != field.text) field = TextFieldValue(it.text, TextRange(it.text.length)) } }
+    LaunchedEffect(id) { if (now.text == "Testo") runCatching { focus.requestFocus() } }
     val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) ed.importFont(u) { f -> ed.textOf(ed.engine.state.value.doc)?.let { ed.setText(it.copy(font = f)) } } }
     PanelCard(modifier, "Testo", trailing = { PillButton(Icons.Check, "Fine", true, size = 38.dp) { ed.panel = null } }) {
         Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
@@ -102,8 +104,12 @@ fun TextPanel(ed: Editor, modifier: Modifier) {
                 Chip("Importa un carattere", icon = Icons.Plus) { font.launch(arrayOf("*/*")) } }
             PillSlider("Dimensione", spec.size, 8f, max(400f, spec.size), text = "${spec.size.roundToInt()} px") { ed.setText(spec.copy(size = it)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Grassetto", spec.bold) { ed.setText(spec.copy(bold = !spec.bold)) }; Chip("Corsivo", spec.italic) { ed.setText(spec.copy(italic = !spec.italic)) }
-                listOf("A sinistra", "Al centro", "A destra").forEachIndexed { i, n -> Chip(n, spec.align == i) { ed.setText(ed.alignText(spec, i)) } } }
+                Chip("Grassetto", spec.bold) { ed.setText(spec.copy(bold = !spec.bold)) }; Chip("Corsivo", spec.italic) { ed.setText(spec.copy(italic = !spec.italic)) }; Chip("Sottolineato", spec.underline) { ed.setText(spec.copy(underline = !spec.underline)) }
+                Chip("Solo contorno", spec.outline > 0) { ed.setText(spec.copy(outline = if (spec.outline > 0) 0f else .04f)) }; Chip("Verticale", spec.vertical) { ed.setText(ed.relaid(spec, spec.copy(vertical = !spec.vertical))) } }
+            if (spec.outline > 0) PillSlider("Spessore del contorno", spec.outline, .005f, .2f, text = "${(spec.outline * spec.size * 10).roundToInt() / 10f} px".replace('.', ',')) { ed.setText(spec.copy(outline = it)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (if (spec.vertical) listOf("In alto", "Al centro", "In basso", "Giustificato") else listOf("A sinistra", "Al centro", "A destra", "Giustificato")).forEachIndexed { i, n -> Chip(n, spec.align == i) { ed.setText(ed.relaid(spec, spec.copy(align = i))) } } }
+            if (spec.align == 3) Text("Le righe si allargano fino alla più lunga; l'ultima di ogni paragrafo resta com'è.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             PillSlider("Interlinea", spec.leading, .6f, 3f) { ed.setText(spec.copy(leading = it)) }
             PillSlider("Spazio tra le lettere", spec.tracking, -.1f, 1f) { ed.setText(spec.copy(tracking = it)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -137,8 +143,8 @@ fun SavedPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.colle
 
 val Act.icon: ImageVector get() = when (this) {
     Act.NONE -> Icons.Close; Act.QUICK -> Icons.Quick; Act.UNDO -> Icons.Undo; Act.REDO -> Icons.Redo; Act.PICK -> Icons.Dropper; Act.SWAP_COLOR -> Icons.Drop; Act.ERASER -> Icons.Eraser; Act.LAST_BRUSH, Act.BRUSHES -> Icons.Brush
-    Act.COLORS -> Icons.Bucket; Act.LAYERS -> Icons.Layers; Act.NEW_LAYER -> Icons.Plus; Act.DUPLICATE, Act.COPY -> Icons.Copy; Act.MERGE_DOWN -> Icons.Merge; Act.ALPHA_LOCK -> Icons.Lock; Act.CLEAR -> Icons.Clear; Act.CLIPBOARD, Act.PASTE -> Icons.Paste; Act.CUT -> Icons.Cut
-    Act.SELECT -> Icons.Select; Act.DESELECT -> Icons.Close; Act.TRANSFORM -> Icons.Transform; Act.FIT, Act.FULLSCREEN -> Icons.Fit; Act.MIRROR -> Icons.FlipH; Act.REFERENCE -> Icons.Image; Act.SAVE -> Icons.Save }
+    Act.COLORS -> Icons.Drop; Act.LAYERS -> Icons.Layers; Act.NEW_LAYER -> Icons.Plus; Act.DUPLICATE, Act.COPY -> Icons.Copy; Act.MERGE_DOWN -> Icons.Merge; Act.ALPHA_LOCK -> Icons.Lock; Act.CLEAR -> Icons.Clear; Act.CLIPBOARD, Act.PASTE -> Icons.Paste; Act.CUT -> Icons.Cut
+    Act.SELECT -> Icons.Select; Act.DESELECT -> Icons.Close; Act.TRANSFORM -> Icons.Transform; Act.FIT, Act.FULLSCREEN -> Icons.Fit; Act.MIRROR -> Icons.FlipH; Act.REFERENCE -> Icons.Image; Act.SAVE -> Icons.Save; Act.RECOLOR -> Icons.Bucket; Act.PHOTO -> Icons.Camera }
 
 @Composable
 fun ActDialog(title: String, cur: Act, close: () -> Unit, on: (Act) -> Unit) = AlertDialog(close, { TextButton(close) { Text("Annulla") } }, title = { Text(title) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {

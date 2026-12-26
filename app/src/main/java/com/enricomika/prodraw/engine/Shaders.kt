@@ -198,6 +198,13 @@ layout(location=2) in vec2 t; uniform vec2 uCanvas,uScreen,uT; uniform vec4 uM; 
 uniform sampler2D uTex; uniform vec3 uTint; uniform float uAlpha; uniform bool uOn; out vec4 o;
 void main(){ vec4 c=texelFetch(uTex,ivec2(gl_FragCoord.xy),0); if(uOn&&c.a>0.){ float l=dot(c.rgb/c.a,vec3(.3,.59,.11)); c.rgb=mix(uTint,vec3(1.),l*.65)*c.a; } o=c*uAlpha; }"""
 
+    /** La tela intera su un altro schermo: [uFit] è l'angolo in basso a sinistra e la misura del riquadro. */
+    const val MONITOR_FS = HEAD + """
+uniform sampler2D uTex; uniform vec4 uFit; uniform bool uP3; out vec4 o;
+"""+GAMMA+"""void main(){ vec2 t=vec2(textureSize(uTex,0)); vec2 st=t/uFit.zw; vec2 q=(gl_FragCoord.xy-uFit.xy)*st; vec2 p=vec2(q.x,t.y-q.y); vec4 s=vec4(0.); float n=clamp(ceil(max(st.x,st.y)*.6),1.,6.);
+ for(float y=0.;y<n;y++)for(float x=0.;x<n;x++){ vec2 d=((vec2(x,y)+.5)/n-.5)*st; s+=textureLod(uTex,(p+d)/t,0.);} s/=n*n;
+ vec3 c=clamp(s.rgb+(1.-s.a),0.,1.); if(uP3){ vec3 k=lin(c); c=enc(vec3(1.2249402*k.r-.2249402*k.g,-.0420569*k.r+1.0420569*k.g,-.0196376*k.r-.0786361*k.g+1.0982735*k.b)); } o=vec4(c,1.); }"""
+
     /** Scatto del time-lapse: ridotto, su bianco, sempre in sRGB. */
     const val LAPSE_FS = HEAD + """
 uniform sampler2D uTex; uniform vec2 uOutSize,uOff; uniform bool uP3; out vec4 o;
@@ -246,10 +253,15 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float s=uHasSel?texelFetch(uSel,q,0
     // ---- Fluidifica ----
     const val LIQ_FS = HEAD + """
 uniform sampler2D uDisp; uniform vec2 uC,uV,uDispSize; uniform float uR,uS,uCanvasScale; uniform int uKind; out vec2 o;
+vec2 h22(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 void main(){ vec2 p=gl_FragCoord.xy*uCanvasScale; vec2 r=p-uC; float t=clamp(1.-length(r)/uR,0.,1.); float m=t*t*(3.-2.*t)*uS; vec2 q=p;
  if(uKind==0) q=p-uV*m; else if(uKind==1||uKind==2){ float a=(uKind==1?1.:-1.)*m*.12; float c=cos(a),s=sin(a); q=uC+vec2(r.x*c-r.y*s,r.x*s+r.y*c); }
  else if(uKind==3) q=uC+r*(1.+m*.06); else if(uKind==4) q=uC+r*(1.-m*.06);
- vec2 d=texture(uDisp,q/uCanvasScale/uDispSize).xy; o=uKind==5?d*(1.-m*.2):q-p+d; }"""
+ // Cristalli: ogni cella di un mosaico irregolare scappa per conto suo, allontanandosi dal centro.
+ else if(uKind==5){ float k=max(uR*.16,4.); vec2 c=floor(p/k); float best=9.; vec2 id=c; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=c+vec2(i,j); float e=length(g+h22(g)-p/k); if(e<best){ best=e; id=g; } } vec2 z=h22(id+17.); float l=length(r); q=p-(l>0.?r/l:vec2(0.))*z.x*z.x*uR*.07*m-(z-.5)*uR*.02*m; }
+ // Bordo: tutto si stringe verso la linea che passa dal centro nella direzione uV.
+ else if(uKind==6){ vec2 n=vec2(-uV.y,uV.x); q=p+n*dot(r,n)*m*.1; }
+ vec2 d=texture(uDisp,q/uCanvasScale/uDispSize).xy; o=uKind==7?d*(1.-m*.2):q-p+d; }"""
 
     private const val FILTER = HEAD + BLEND + """
 uniform sampler2D uSrc,uAux,uSel,uOrig; uniform float P[12]; uniform vec2 uDir; uniform bool uHasSel,uLast; out vec4 o; vec2 sz; ivec2 q; vec2 uv;

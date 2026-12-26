@@ -26,9 +26,11 @@ enum class Format(val label: String, val ext: String, val mime: String, val note
     JPEG("JPEG", "jpg", "image/jpeg", "File leggero, senza livelli"),
     PSD("PSD", "psd", "image/vnd.adobe.photoshop", "Con livelli, maschere e fusioni"),
     ORA("OpenRaster", "ora", "image/openraster", "Con livelli, per Krita, GIMP e MyPaint"),
+    LAYERS("Livelli separati", "zip", "application/zip", "Un PNG per ogni livello visibile, in un archivio"),
     TIFF("TIFF", "tif", "image/tiff", "Senza perdite, per la stampa"),
     PDF("PDF", "pdf", "application/pdf", "Una pagina, per la stampa"),
     MP4("Video MP4", "mp4", "video/mp4", "Si vede ovunque, senza trasparenza", moving = true),
+    WEBM("Video WebM trasparente", "webm", "video/webm", "Senza sfondo, per il montaggio e il web", moving = true),
     GIF("GIF animata", "gif", "image/gif", "Per il web e le chat, 255 colori per fotogramma", moving = true),
     APNG("PNG animato", "png", "image/png", "Colori pieni e trasparenza", moving = true),
     FRAMES("Fotogrammi PNG", "zip", "application/zip", "Un'immagine per fotogramma, in un archivio", moving = true),
@@ -58,16 +60,17 @@ object Export {
     private fun onWhite(image: Bitmap) = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888, true, image.colorSpace ?: SRGB).also { b -> android.graphics.Canvas(b).apply { drawColor(-1); drawBitmap(image, 0f, 0f, null) } }
 
     /** Con [press] i formati di stampa (TIFF e PDF) escono in CMYK con il profilo incorporato. [deep]: immagine finale a 16 bit, se il disegno lo è. */
-    fun write(f: Format, d: Doc, image: Bitmap, out: OutputStream, press: Press? = null, deep: Array<Tile?>? = null) {
+    fun write(f: Format, d: Doc, image: Bitmap, out: OutputStream, press: Press? = null, deep: Array<Tile?>? = null, author: String = "") {
         when (f) {
-            Format.TIFF -> Print.tiff(d, image, press, out, deep)
-            Format.PNG -> if (deep != null) Deep.png(d, deep, out) else image.compress(Bitmap.CompressFormat.PNG, 100, out)
+            Format.TIFF -> Print.tiff(d, image, press, out, deep, author)
+            Format.PNG -> Credit.png(out, author).let { o -> if (deep != null) Deep.png(d, deep, o) else image.compress(Bitmap.CompressFormat.PNG, 100, o) }
             Format.JPEG -> {
                 val b = onWhite(image)
-                b.compress(Bitmap.CompressFormat.JPEG, 95, out); b.recycle() }
-            Format.PDF -> Print.Book(out, press, d.space.p3, d.dpi).run { page(image); finish() }
+                b.compress(Bitmap.CompressFormat.JPEG, 95, Credit.jpeg(out, author)); b.recycle() }
+            Format.PDF -> Print.Book(out, press, d.space.p3, d.dpi, author).run { page(image); finish() }
             Format.ORA -> ora(d, image, out, deep)
-            Format.MP4, Format.GIF, Format.APNG, Format.FRAMES -> error("Serve un'animazione")
+            Format.LAYERS -> layers(d, out)
+            Format.MP4, Format.WEBM, Format.GIF, Format.APNG, Format.FRAMES -> error("Serve un'animazione")
             Format.GLB, Format.USDZ, Format.OBJ, Format.VIEW -> error("Serve un modello")
             Format.PSD -> Psd.write(d, deep ?: tiles(d.w, d.h, image, 0, 0, d.space, 8), out)
         }
@@ -81,6 +84,12 @@ object Export {
         if (l.mask != null && l.maskOn) { val m = pixels(d, l.mask, 1); for (i in m.indices) { val k = m[i].toInt() and 255; if (k != 255) for (c in 0..3) p[i * 4 + c] = ((p[i * 4 + c].toInt() and 255) * k / 255).toByte() } }
         return Bitmap.createBitmap(d.w, d.h, Bitmap.Config.ARGB_8888, true, d.space.android).apply { copyPixelsFromBuffer(ByteBuffer.wrap(p)) }
     }
+
+    /** Un PNG grande come la tela per ogni livello che si vede, numerati dal basso; i gruppi diventano cartelle. Restano fuori opacità e fusione, che un'immagine da sola non può dire. */
+    private fun layers(d: Doc, out: OutputStream) { val z = ZipOutputStream(out).apply { setLevel(1) }; val l = d.layers.filter { d.shown(it) }; check(l.isNotEmpty()) { "nessun livello visibile" }; fun clean(s: String) = s.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60).ifEmpty { "Senza nome" }
+        l.forEachIndexed { i, x -> var path = ""; var g = x.group; while (g != 0) { val o = d.groups.firstOrNull { it.id == g } ?: break; path = clean(o.name) + "/" + path; g = o.parent }
+            z.putNextEntry(ZipEntry(path + "%02d ".format(i + 1) + clean(x.name) + (if (x.material) " (materiale)" else "") + ".png")); if (d.depth == 16) Deep.png(d, x.tiles, z, x.mask?.takeIf { x.maskOn }) else bitmap(d, x).let { b -> b.compress(Bitmap.CompressFormat.PNG, 100, z); b.recycle() }; z.closeEntry() }
+        z.finish() }
 
     private fun png(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")

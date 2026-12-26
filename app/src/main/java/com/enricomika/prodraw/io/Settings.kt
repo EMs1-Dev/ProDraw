@@ -31,9 +31,15 @@ data class Prefs(
     val hints: Boolean = true,
     /** Registra il time-lapse mentre si disegna. */
     val lapse: Boolean = true,
+    val lapseQuality: LapseQuality = LapseQuality.GOOD,
+    /** La tela intera su un monitor collegato. */
+    val project: Boolean = false,
 )
 
 data class Palette(val name: String, val colors: List<Int>)
+
+/** Un formato di tela salvato da chi disegna. */
+data class CanvasFormat(val name: String, val w: Int, val h: Int, val dpi: Int, val bg: Int, val space: String, val depth: Int)
 
 class Settings(ctx: Context) {
     private val sp = ctx.getSharedPreferences("prodraw", Context.MODE_PRIVATE)
@@ -49,9 +55,9 @@ class Settings(ctx: Context) {
 
     var prefs: Prefs
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
-            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true)) }
+            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
-            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).apply() }
+            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).apply() }
 
     var color: Int get() = sp.getInt("color", 0xFF1F2937.toInt()); set(v) = sp.edit().putInt("color", v).apply()
     var history: List<Int> get() = ints(sp.getString("history", null)); set(v) = sp.edit().putString("history", JSONArray(v).toString()).apply()
@@ -65,6 +71,19 @@ class Settings(ctx: Context) {
     var brushes: List<Brush>
         get() = runCatching { JSONArray(bp.getString("brushes", null) ?: sp.getString("brushes", "[]")).let { a -> List(a.length()) { brush(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
         set(v) { bp.edit().putString("brushes", JSONArray().apply { v.forEach { put(json(it)) } }.toString()).apply(); if (sp.contains("brushes")) sp.edit().remove("brushes").apply() }
+
+    /** Il nome che va nei disegni nuovi e nei file esportati. */
+    var author: String get() = sp.getString("author", "")!!; set(v) = sp.edit().putString("author", v).apply()
+    var signature: Signature? get() = Signature.parse(sp.getString("signature", null)); set(v) = sp.edit().putString("signature", v?.json()).apply()
+
+    var formats: List<CanvasFormat>
+        get() = runCatching { JSONArray(sp.getString("formats", "[]")).let { a -> List(a.length()) { val o = a.getJSONObject(it); CanvasFormat(o.getString("n"), o.getInt("w"), o.getInt("h"), o.getInt("dpi"), o.getInt("bg"), o.optString("space"), o.optInt("depth", 8)) } } }.getOrDefault(emptyList())
+        set(v) = sp.edit().putString("formats", JSONArray().apply { v.forEach { put(JSONObject().put("n", it.name).put("w", it.w).put("h", it.h).put("dpi", it.dpi).put("bg", it.bg).put("space", it.space).put("depth", it.depth)) } }.toString()).apply()
+
+    /** Tacche memorizzate sui cursori laterali: la chiave è il pennello, con "|s" per la dimensione e "|o" per l'opacità. */
+    var marks: Map<String, List<Float>>
+        get() = runCatching { JSONObject(sp.getString("marks", "{}")!!).let { j -> j.keys().asSequence().associateWith { k -> j.getJSONArray(k).let { a -> List(a.length()) { a.getDouble(it).toFloat() } } } } }.getOrDefault(emptyMap())
+        set(v) = sp.edit().putString("marks", JSONObject().apply { v.forEach { (k, l) -> put(k, JSONArray(l.map { it.toDouble() })) } }.toString()).apply()
 
     /** Carattere scelto l'ultima volta. */
     var font: String get() = sp.getString("font", "sans")!!; set(v) = sp.edit().putString("font", v).apply()

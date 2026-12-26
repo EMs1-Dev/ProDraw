@@ -151,7 +151,7 @@ class InputTest {
 
     @Test fun textFromTheEditor() {
         ui { ed.startText() }; idle(); until { ed.panel == Panel.TEXT && ed.textId != null }; val id = ed.textId!!; ui { ed.setText(ed.textOf(doc)!!.copy(text = "Prova\nlunga lunga")) }; idle(); fun left(): Int { val t = ed.textOf(doc)!!; return (com.enricomika.prodraw.engine.TextArt.bounds(t, app.engine.fonts.face(t.font)).left + t.m[4]).toInt() }
-        val l = left(); ui { ed.setText(ed.alignText(ed.textOf(doc)!!, 0)) }; idle(); assertEquals("allineare non sposta", l.toFloat(), left().toFloat(), 1f); ui { ed.panel = null; ed.textDone() }; idle(); assertNotNull(doc.layers.first { it.id == id }.text)
+        val l = left(); ui { ed.setText(ed.textOf(doc)!!.let { t -> ed.relaid(t, t.copy(align = 0)) }) }; idle(); assertEquals("allineare non sposta", l.toFloat(), left().toFloat(), 1f); ui { ed.panel = null; ed.textDone() }; idle(); assertNotNull(doc.layers.first { it.id == id }.text)
         ui { ed.startTransform() }; idle(); until { ed.mode == Mode.TRANSFORM }; ui { ed.edit { it.rotate(.5f) }; ed.endTransform(true) }; idle(); assertNotNull("trasformato resta testo", doc.layers.first { it.id == id }.text); ui { ed.editText(id) }; assertEquals(Panel.TEXT, ed.panel); ui { ed.setText(ed.textOf(doc)!!.copy(text = " ")); ed.panel = null; ed.textDone() }; idle(); assertTrue("vuoto sparisce", doc.layers.none { it.id == id }) }
 
     @Test fun effectsArePaintedByThePen() {

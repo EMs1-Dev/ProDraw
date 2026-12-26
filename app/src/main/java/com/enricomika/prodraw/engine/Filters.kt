@@ -19,7 +19,7 @@ enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<Stri
     HALFTONE("Mezzetinte", listOf(Knob("Punto", 3f, 60f, 12f), Knob("Angolo", 0f, 1.5708f, .4f)), listOf("Colore", "Bianco e nero")),
     CHROMA("Aberrazione cromatica", listOf(Knob("Spostamento", 0f, 80f, 10f), Knob("Angolo", 0f, 6.2832f, 0f)), listOf("Prospettica", "Direzionale")),
     GLITCH("Disturbo digitale", listOf(Knob("Spostamento", 0f, 300f, 60f), Knob("Altezza bande", 4f, 200f, 28f), Knob("Variante", 0f, 1f, .2f), Knob("Righe", 0f, 1f, .3f))),
-    LIQUIFY("Fluidifica", listOf(Knob("Dimensione", 20f, 800f, 250f), Knob("Forza", .05f, 1f, .6f)), listOf("Spingi", "Ruota destra", "Ruota sinistra", "Pizzica", "Espandi", "Ricostruisci")),
+    LIQUIFY("Fluidifica", listOf(Knob("Dimensione", 20f, 800f, 250f), Knob("Forza", .05f, 1f, .6f)), listOf("Spingi", "Ruota destra", "Ruota sinistra", "Pizzica", "Espandi", "Cristalli", "Bordo", "Ricostruisci")),
     CLONE("Clona", emptyList());
 
     fun defaults() = FloatArray(knobs.size) { knobs[it].def }

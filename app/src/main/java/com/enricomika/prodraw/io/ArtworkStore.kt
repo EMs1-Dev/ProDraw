@@ -35,7 +35,7 @@ import org.json.JSONObject
 data class Artwork(val id: String, val name: String, val w: Int, val h: Int, val modified: Long, val thumb: File, val stack: String = "")
 
 /** Quanto si è lavorato a un disegno. [created] è 0 per quelli nati prima che si contasse. */
-data class Stats(val strokes: Int = 0, val ms: Long = 0, val created: Long = 0)
+data class Stats(val strokes: Int = 0, val ms: Long = 0, val created: Long = 0, val author: String = "")
 data class Opened(val doc: Doc, val guide: Guide, val name: String, val stats: Stats)
 
 /**
@@ -87,7 +87,7 @@ class ArtworkStore(ctx: Context) {
         var th = old?.optString("thumb") ?: ""
         if (thumb != null) { th = "t$stamp.png"; FileOutputStream(File(d, th)).use { thumb.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         val meta = body(doc).put("version", 2).put("name", name).put("modified", System.currentTimeMillis()).put("guide", guide.json()).put("thumb", th)
-            .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
+            .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("author", stats.author).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
         val tmp = File(d, "meta.tmp"); FileOutputStream(tmp).use { it.write(meta.toString().toByteArray()); it.fd.sync() }
         check(tmp.renameTo(File(d, "meta.json"))) { "Salvataggio non riuscito" }
         // Solo ora si possono togliere i file della versione precedente.
@@ -106,7 +106,7 @@ class ArtworkStore(ctx: Context) {
     @Synchronized
     fun load(id: String): Opened {
         val d = dir(id); val j = JSONObject(File(d, "meta.json").readText()); names.clear(); namesFor = id
-        return Opened(body(d, j), guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created")))
+        return Opened(body(d, j), guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created"), j.optString("author")))
     }
 
     private fun body(d: File, j: JSONObject): Doc {
@@ -161,8 +161,8 @@ class ArtworkStore(ctx: Context) {
         return Scene(runCatching { Ambient.valueOf(j.getString("ambient")) }.getOrDefault(Ambient.STUDIO), f("strength"), f("turn"), f("exposure"), j.getBoolean("backdrop"), j.getBoolean("follow"), List(l.length()) { i -> l.getJSONObject(i).let { Light(it.getDouble("yaw").toFloat(), it.getDouble("pitch").toFloat(), it.getInt("color"), it.getDouble("power").toFloat()) } }, runCatching { Move.valueOf(j.getString("move")) }.getOrDefault(Move.NONE), f("seconds"), f("amount"), j.getInt("take"), f("speed")) }
     private fun json(a: Anim) = JSONObject().put("on", a.on).put("fps", a.fps).put("loop", a.loop.name).put("onion", a.onion).put("alpha", a.onionAlpha.toDouble()).put("pages", a.pages).put("tint", a.tint).put("back", a.back).put("front", a.front).put("hold", JSONObject(a.hold.mapKeys { "${it.key}" }))
     private fun anim(j: JSONObject) = Anim(j.getBoolean("on"), j.getInt("fps").coerceIn(1, 60), Loop.valueOf(j.getString("loop")), j.getInt("onion"), j.getDouble("alpha").toFloat(), j.getBoolean("tint"), j.getBoolean("back"), j.getBoolean("front"), j.getJSONObject("hold").let { h -> h.keys().asSequence().associate { it.toInt() to h.getInt(it) } }, j.optBoolean("pages"))
-    private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
-    private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } })
+    private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).put("underline", t.underline).put("outline", t.outline.toDouble()).put("vertical", t.vertical).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
+    private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } }, j.optBoolean("underline"), j.optDouble("outline", 0.0).toFloat(), j.optBoolean("vertical"))
 
     private companion object { const val REFERENCE = "riferimento.jpg"; const val LAPSE = "timelapse.bin"; const val MODEL = "modello.bin" }
 

@@ -2,7 +2,7 @@
 
 App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
 
-La versione 0.2 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+La versione 0.3 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
 
 ## Installare
 Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
@@ -15,13 +15,14 @@ Gli aggiornamenti si installano sopra la versione precedente senza perdere i dis
 - sRGB, Display P3 e CMYK, 8 o 16 bit per canale
 - Animazione (anche da un video), pagine per fumetti e quaderni, time-lapse, guide e simmetria
 - Pittura su modelli 3D parte per parte (colore, metallo, ruvidità), con luci, ambienti, animazioni e realtà aumentata
-- Trascinamento di file da e verso altre app
+- Trascinamento di file da e verso altre app, “Apri con” e “Condividi”, foto dalla fotocamera
+- Firma e autore, tela su uno schermo esterno, widget con l'ultimo disegno
 
 | | Importa | Esporta |
 |---|---|---|
-| Immagini | PNG, JPEG, WebP e gli altri formati di Android, PSD, OpenRaster | PNG, JPEG, TIFF, PDF, PSD, OpenRaster |
+| Immagini | PNG, JPEG, WebP e gli altri formati di Android, PSD, OpenRaster | PNG, JPEG, TIFF, PDF, PSD, OpenRaster, un PNG per livello |
 | Pagine | PDF | PDF di più pagine, archivio di PNG |
-| Movimento | MP4 e gli altri video di Android | MP4, GIF, PNG animato, sequenza di PNG |
+| Movimento | MP4 e gli altri video di Android | MP4, WebM trasparente, GIF, PNG animato, sequenza di PNG |
 | Modelli 3D | OBJ, STL, glTF, GLB, USDZ, USD | GLB, USDZ, OBJ |
 | Pennelli | `.brush`, `.brushset`, `.abr`, `.probrush`, immagini | `.probrush` |
 | Tavolozze | `.swatches`, `.ase`, `.aco`, `.gpl`, immagini | `.ase` |
@@ -40,11 +41,13 @@ In `app/src/main/java/com/enricomika/prodraw`:
 - `engine/` – motore: livelli, tratti, regolazioni, cronologia (`Engine.kt`), shader (`Shaders.kt`), documento immutabile (`Doc.kt`), modelli 3D (`Mesh.kt`, `Solid.kt`, `Rig.kt` per le animazioni, `Scene.kt` per luci e ambienti), colore e profili (`Color.kt`)
 - `brush/` – parametri dei pennelli e pennelli di serie
 - `input/` – penna, dita, gesti, forme e trasformazioni
-- `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` per video e PDF, `Export.kt`, `Lapse.kt`), profili ICC (`Profiles.kt`)
+- `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` per video e PDF, `Export.kt`, `WebM.kt`, `Lapse.kt`), firma e autore (`Signature.kt`), profili ICC (`Profiles.kt`)
 - `ui/` – interfaccia
 - `WhatsNew.kt` – le novità mostrate dopo un aggiornamento
 - `Editor.kt` – stato dell'editor e azioni
 - `ArActivity.kt` – realtà aumentata
+- `Projector.kt` – tela su uno schermo esterno
+- `LastWidget.kt` – widget con l'ultimo disegno
 
 ## Pubblicare una versione
 1. Aggiorna `versionCode` e `versionName` in `app/build.gradle.kts`.

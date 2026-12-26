@@ -24,6 +24,11 @@ class LogicTest {
     private fun run(s: StrokeSpec, pts: List<Pt>, total: Float = -1f) = StrokeBuilder(s, total).apply { pts.forEach { add(it) }; finish() }
     private fun line(n: Int = 40, p: (Int) -> Float = { 1f }) = (0..n).map { Pt(10f + it * 5f, 50f, p(it), t = it * 8L) }
 
+    @Test fun fillEverywhereOrNot() { val w = 9; val px = ByteArray(w * 4); fun set(x: Int, r: Int, b: Int) { px[x * 4] = r.toByte(); px[x * 4 + 2] = b.toByte(); px[x * 4 + 3] = -1 }
+        for (x in 0..2) set(x, 255, 0); for (x in 3..5) set(x, 0, 255); for (x in 6..8) set(x, 255, 0)
+        fun hit(all: Boolean) = Masks.flood(px, w, 1, 1, 0, .2f, false, all).indices.filter { Masks.flood(px, w, 1, 1, 0, .2f, false, all)[it] != 0.toByte() }
+        assertTrue(6 !in hit(false)); assertTrue(1 in hit(false)); assertEquals(listOf(0, 1, 2, 6, 7, 8), hit(true).filter { it !in 3..5 }) }
+
     @Test fun newsFollowTheVersion() {
         assertEquals("le novità sono di un'altra versione", BuildConfig.VERSION_NAME, WhatsNew.VERSION); assertTrue(WhatsNew.news.isNotEmpty())
         val log = java.io.File("../CHANGELOG.md").readText(); assertTrue("manca la sezione ${BuildConfig.VERSION_NAME} nel CHANGELOG", Regex("(?m)^## ${Regex.escape(BuildConfig.VERSION_NAME)} - ").containsMatchIn(log))

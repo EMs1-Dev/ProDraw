@@ -44,7 +44,7 @@ import com.enricomika.prodraw.io.FingerMode
 const val SOURCE = "https://github.com/EMs1-Dev/ProDraw"
 
 @Composable
-private fun AppIcon(size: Dp) = Image(painterResource(R.drawable.app_icon), null, Modifier.size(size).clip(RoundedCornerShape(size * .24f)))
+fun AppIcon(size: Dp) = Image(painterResource(R.drawable.app_icon), null, Modifier.size(size).clip(RoundedCornerShape(size * .24f)))
 
 // ==== Primo avvio ====
 
@@ -74,7 +74,7 @@ fun WelcomeScreen(ed: Editor) { val p = ed.prefs; BackHandler { ed.closeWelcome(
 /** Le novità, in basso sopra la galleria. */
 @Composable
 fun NewsBanner(ed: Editor) { BackHandler { ed.closeNews() }
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x55000000)).eatTouches().windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x55000000)).tapOut { ed.closeNews() }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.BottomCenter) {
         Column(Modifier.widthIn(max = 560.dp).pillSurface(RoundedCornerShape(28.dp)).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(40.dp); Text("Novità della versione ${WhatsNew.VERSION}", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
             Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) { Points(WhatsNew.news); if (WhatsNew.fixes.isNotEmpty()) { Text("Problemi risolti", Modifier.padding(top = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Points(WhatsNew.fixes) } }
@@ -87,6 +87,11 @@ private fun Points(l: List<String>) = l.forEach { Row(horizontalArrangement = Ar
 @Composable
 fun DropHere(ed: Editor) = Box(Modifier.fillMaxSize().padding(8.dp).border(3.dp, skin.accent, RoundedCornerShape(28.dp)), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { Text(if (ed.openId == null) "Lascia qui per importare" else "Lascia qui per aggiungere al disegno") } }
 
+/** Dove mettere i file arrivati da un'altra app mentre si disegna. */
+@Composable
+fun ArrivedDialog(ed: Editor, l: List<android.net.Uri>) = androidx.compose.material3.AlertDialog({ ed.arrived = null }, { androidx.compose.material3.TextButton({ ed.arrived = null; ed.received(l) }) { Text("Aggiungi qui") } }, dismissButton = { androidx.compose.material3.TextButton({ ed.arrived = null; ed.apart(l) }) { Text("Apri a parte") } },
+    title = { Text(if (l.size == 1) "È arrivato un file" else "Sono arrivati ${l.size} file") }, text = { Text("Vuoi aggiungerlo a “${ed.title}” o aprirlo come disegno nuovo? Il disegno aperto viene comunque salvato.".let { if (l.size == 1) it else it.replace("aggiungerlo", "aggiungerli").replace("aprirlo come disegno nuovo", "aprirli come disegni nuovi") }) })
+
 // ==== Impostazioni dalla galleria ====
 
 /** Solo ciò che non dipende da una tela aperta. */
@@ -94,7 +99,7 @@ enum class Setup(val label: String) { PREFS("Preferenze"), HELP("Gesti"), KEYS("
 
 @Composable
 fun SetupScreen(ed: Editor) { val tab = ed.setup ?: return; BackHandler { ed.setup = null }
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x66000000)).eatTouches().windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x66000000)).tapOut { ed.setup = null }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), Alignment.Center) {
         PanelCard(Modifier.widthIn(max = 520.dp).fillMaxHeight(.94f), "Impostazioni", trailing = { PillButton(Icons.Close, "Chiudi le impostazioni", size = 38.dp) { ed.setup = null } }) {
             Chips(Setup.entries, tab, { it.label }) { ed.setup = it }
             androidx.compose.runtime.key(tab) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { when (tab) { Setup.PREFS -> PrefsTab(ed); Setup.HELP -> GesturesTab(ed); Setup.KEYS -> KeysTab(); Setup.INFO -> InfoTab(ed) } } } } }

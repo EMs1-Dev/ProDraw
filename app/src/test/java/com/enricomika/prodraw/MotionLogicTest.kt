@@ -1,7 +1,10 @@
 package com.enricomika.prodraw
 
 import com.enricomika.prodraw.engine.*
+import com.enricomika.prodraw.io.Ebml
 import com.enricomika.prodraw.io.Lapse
+import com.enricomika.prodraw.io.LapseQuality
+import com.enricomika.prodraw.io.WebM
 import com.enricomika.prodraw.io.LapseReader
 import com.enricomika.prodraw.io.Palettes
 import kotlin.math.PI
@@ -30,6 +33,12 @@ class MotionLogicTest {
         val a = LapseReader.plan(5000, 30, 30); assertEquals(900, a.size); assertEquals(0, a[0]); assertEquals(4999, a.last()); assertTrue(a.zipWithNext().all { (x, y) -> y >= x }); assertEquals(145, LapseReader.plan(100, 30, 30).size); assertEquals(5045, LapseReader.plan(5000, 30, 0).size); assertTrue(LapseReader.plan(0, 30, 30).isEmpty())
         for ((w, h) in listOf(5520 to 3704, 2048 to 2048, 300 to 401, 8192 to 100)) { val (x, y) = Lapse.size(w, h); assertTrue(x % 2 == 0 && y % 2 == 0 && x <= 1920 && y <= 1920 && x * y <= 1920 * 1080); assertTrue(abs(x.toFloat() / y / (w.toFloat() / h) - 1) < .05f || h == 100) }
     }
+
+    @Test fun lapseQualityChangesTheSize() { assertEquals(1280 to 720, Lapse.size(3840, 2160, LapseQuality.LIGHT)); assertEquals(3840 to 2160, Lapse.size(5120, 2880, LapseQuality.BEST)); assertEquals("un disegno piccolo non si ingrandisce", 300 to 400, Lapse.size(300, 401, LapseQuality.BEST)) }
+
+    @Test fun matroskaNumbers() { assertArrayEquals(byteArrayOf(0x81.toByte()), Ebml.size(1)); assertArrayEquals("127 è riservato", byteArrayOf(0x40, 127), Ebml.size(127)); assertArrayEquals(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()), Ebml.id(0x1A45DFA3)); assertArrayEquals(byteArrayOf(0), Ebml.int(0)); assertEquals(8, Ebml.long(5).size); assertEquals(0x4000, Ebml.size(16383).size.let { if (it == 3) 0x4000 else 0 }) }
+
+    @Test fun coloursReachTheHoles() { val p = IntArray(64 * 32); for (y in 0 until 32) for (x in 0 until 20) p[y * 64 + x] = 0xFFFF0000.toInt(); WebM.bleed(p, 64, 32); assertEquals(0xFFFF0000.toInt(), p[0]); assertEquals("trasparente, ma rosso", 0x00FF0000, p[21]); assertEquals(0x00FF0000, p[63]) }
 
     @Test fun fewColoursStayExact() { val px = IntArray(100) { if (it == 0) 0 else (255 shl 24) or (it % 7 * 1000) }; val (pal, i) = Palettes.quantize(px, 10, 10); assertEquals(-1, i[0].toInt()); for (k in 1 until 100) assertEquals(px[k] and 0xFFFFFF, pal[i[k].toInt() and 255]) }
 

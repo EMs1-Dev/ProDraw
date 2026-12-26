@@ -22,7 +22,7 @@ import kotlin.math.min
 /** Qualcosa che riceve fotogrammi tutti della stessa misura. [ticks]: per quanti scatti dell'orologio resta. */
 interface MotionWriter : AutoCloseable { fun add(b: Bitmap, ticks: Int = 1); fun finish() }
 
-private fun Bitmap.argb() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+internal fun Bitmap.argb() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
 /** GIF animata: 255 colori scelti per ogni fotogramma, con diffusione dell'errore quando non bastano. */
 class Gif(private val o: OutputStream, private val fps: Int, private val repeat: Boolean) : MotionWriter {
@@ -131,38 +131,49 @@ class FrameZip(out: OutputStream, private val name: String = "") : MotionWriter 
     override fun close() = z.close()
 }
 
+/** Un'immagine nei colori dei video. [old]: con i coefficienti dei video vecchi (BT.601). */
+class Yuv(private val w: Int, private val h: Int, private val old: Boolean = false) { private val y8 = ByteArray(w * h); private val u8 = ByteArray(w * h / 4); private val v8 = ByteArray(w * h / 4)
+
+    fun load(p: IntArray) { val c0 = if (old) intArrayOf(16829, 33039, 6416, -9714, -19070, 28784, 28784, -24103, -4681) else intArrayOf(11966, 40254, 4064, -6596, -22189, 28784, 28784, -26145, -2639); val t = min(4, Runtime.getRuntime().availableProcessors()); val rows = (h / 2 + t - 1) / t
+        java.util.stream.IntStream.range(0, t).parallel().forEach { k -> for (j in k * rows until min(h / 2, (k + 1) * rows)) for (i in 0 until w / 2) { var rs = 0; var gs = 0; var bs = 0
+            for (q in 0..3) { val at = (j * 2 + (q shr 1)) * w + i * 2 + (q and 1); val c = p[at]; val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; rs += r; gs += g; bs += b; y8[at] = (16 + (r * c0[0] + g * c0[1] + b * c0[2] + 32768 shr 16)).toByte() }
+            u8[j * (w / 2) + i] = (128 + (rs * c0[3] + gs * c0[4] + bs * c0[5] + 131072 shr 18)).toByte(); v8[j * (w / 2) + i] = (128 + (rs * c0[6] + gs * c0[7] + bs * c0[8] + 131072 shr 18)).toByte() } } }
+
+    /** La trasparenza come immagine in grigio, su tutta la scala da 0 a 255. */
+    fun alpha(p: IntArray) { for (i in y8.indices) y8[i] = (p[i] ushr 24).toByte(); u8.fill(-128); v8.fill(-128) }
+
+    fun fill(img: android.media.Image) { for ((k, src) in listOf(y8, u8, v8).withIndex()) { val p = img.planes[k]; val pw = if (k == 0) w else w / 2; val ph = if (k == 0) h else h / 2; val bb = p.buffer; val base = bb.position()
+        if (p.pixelStride == 1) for (j in 0 until ph) { bb.position(base + j * p.rowStride); bb.put(src, j * pw, pw) }
+        else { val st = p.pixelStride; val row = ByteArray((pw - 1) * st + 1) // una riga alla volta: i byte in mezzo sono dell'altro colore e restano com'erano
+            for (j in 0 until ph) { val o = base + j * p.rowStride; bb.position(o); bb.get(row); var i = j * pw; var x = 0; while (x < row.size) { row[x] = src[i++]; x += st }; bb.position(o); bb.put(row) } } } }
+}
+
+/** Quanto pesa un video: moltiplica i dati al secondo. */
+enum class FilmQuality(val label: String, val k: Float) { LIGHT("Leggera", .4f), GOOD("Buona", 1f), BEST("Massima", 2.5f) }
+
 /** Video H.264 con il codificatore del dispositivo. I pixel arrivano come YUV: niente superfici, quindi funziona da qualsiasi thread. */
-class Mp4(file: File, private val fps: Int) : MotionWriter {
+class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = FilmQuality.GOOD) : MotionWriter {
     private val mux = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); private var codec: MediaCodec? = null
     private var w = 0; private var h = 0; private var track = -1; private var n = 0L; private var done = false
-    private val info = MediaCodec.BufferInfo(); private var y8 = ByteArray(0); private var u8 = ByteArray(0); private var v8 = ByteArray(0)
+    private val info = MediaCodec.BufferInfo(); private lateinit var yuv: Yuv
 
     override fun add(b: Bitmap, ticks: Int) {
-        val c = codec ?: start(b.width, b.height); convert(if (b.width == w && b.height == h) b.argb() else { val s = Bitmap.createScaledBitmap(b, w, h, true); s.argb().also { if (s !== b) s.recycle() } })
-        repeat(ticks) { var i: Int; do { drain(c); i = c.dequeueInputBuffer(20_000) } while (i < 0); fill(c.getInputImage(i)!!); c.queueInputBuffer(i, 0, w * h * 3 / 2, n++ * 1_000_000 / fps, 0) }
+        val c = codec ?: start(b.width, b.height); yuv.load(if (b.width == w && b.height == h) b.argb() else { val s = Bitmap.createScaledBitmap(b, w, h, true); s.argb().also { if (s !== b) s.recycle() } })
+        repeat(ticks) { var i: Int; do { drain(c); i = c.dequeueInputBuffer(20_000) } while (i < 0); yuv.fill(c.getInputImage(i)!!); c.queueInputBuffer(i, 0, w * h * 3 / 2, n++ * 1_000_000 / fps, 0) }
     }
 
     private fun start(bw: Int, bh: Int): MediaCodec {
         // Misure pari, e più piccole se il codificatore non arriva a tanto.
         for (k in floatArrayOf(1f, .75f, .5f, .35f, .25f)) { w = max(16, (bw * k).toInt() / 16 * 16).let { x -> if (k == 1f) max(16, bw / 2 * 2) else x }; h = max(16, Math.round(w.toFloat() * bh / bw) / 2 * 2)
-            for (exact in listOf(true, false)) { if (!exact) { w = w / 16 * 16; h = h / 16 * 16 }
-                val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible); setInteger(MediaFormat.KEY_BIT_RATE, min(24_000_000L, max(2_000_000L, w.toLong() * h * fps / 7)).toInt())
+            // Se la qualità massima è troppo per il codificatore, meglio scendere di qualità che di misura.
+            for (exact in listOf(true, false)) for (q in setOf(quality.k, min(1f, quality.k))) { if (!exact) { w = w / 16 * 16; h = h / 16 * 16 }
+                val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply { setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible); setInteger(MediaFormat.KEY_BIT_RATE, (min(24_000_000L, max(2_000_000L, w.toLong() * h * fps / 7)) * q).toInt())
                     setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1); setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709); setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED); setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO) }
                 // Il ritmo non può far parte della ricerca del codificatore: si imposta dopo.
                 val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(f) ?: continue; f.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 val c = MediaCodec.createByCodecName(name); if (runCatching { c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); c.start() }.isFailure) { c.release(); continue }
-                y8 = ByteArray(w * h); u8 = ByteArray(w * h / 4); v8 = ByteArray(w * h / 4); codec = c; return c } }
+                yuv = Yuv(w, h); codec = c; return c } }
         error("Questo dispositivo non sa creare video") }
-
-    private fun convert(p: IntArray) { val y8 = y8; val u8 = u8; val v8 = v8; val w = w; val h = h; val t = min(4, Runtime.getRuntime().availableProcessors()); val rows = (h / 2 + t - 1) / t
-        java.util.stream.IntStream.range(0, t).parallel().forEach { k -> for (j in k * rows until min(h / 2, (k + 1) * rows)) for (i in 0 until w / 2) { var rs = 0; var gs = 0; var bs = 0
-            for (q in 0..3) { val at = (j * 2 + (q shr 1)) * w + i * 2 + (q and 1); val c = p[at]; val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; rs += r; gs += g; bs += b; y8[at] = (16 + (r * 11966 + g * 40254 + b * 4064 + 32768 shr 16)).toByte() }
-            u8[j * (w / 2) + i] = (128 + (rs * -6596 + gs * -22189 + bs * 28784 + 131072 shr 18)).toByte(); v8[j * (w / 2) + i] = (128 + (rs * 28784 + gs * -26145 + bs * -2639 + 131072 shr 18)).toByte() } } }
-
-    private fun fill(img: android.media.Image) { for ((k, src) in listOf(y8, u8, v8).withIndex()) { val p = img.planes[k]; val pw = if (k == 0) w else w / 2; val ph = if (k == 0) h else h / 2; val bb = p.buffer; val base = bb.position()
-        if (p.pixelStride == 1) for (j in 0 until ph) { bb.position(base + j * p.rowStride); bb.put(src, j * pw, pw) }
-        else { val st = p.pixelStride; val row = ByteArray((pw - 1) * st + 1) // una riga alla volta: i byte in mezzo sono dell'altro colore e restano com'erano
-            for (j in 0 until ph) { val o = base + j * p.rowStride; bb.position(o); bb.get(row); var i = j * pw; var x = 0; while (x < row.size) { row[x] = src[i++]; x += st }; bb.position(o); bb.put(row) } } } }
 
     private fun drain(c: MediaCodec, wait: Long = 0): Boolean { while (true) { val i = c.dequeueOutputBuffer(info, wait)
         if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(c.outputFormat); mux.start() } else if (i < 0) return false
