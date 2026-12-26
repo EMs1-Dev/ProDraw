@@ -137,7 +137,9 @@ internal object Abr {
         val op = o.obj("opVr"); val fl = o.obj("prVr")
         if (o.on("usePaintDynamics")) { val both = listOf(op, fl); both.filter { it.by() == 2 }.maxOfOrNull { 1 - (it?.num("Mnm ") ?: 0.0) / 100 }?.let { p.put(P.PRESS_OPACITY, it) }; both.filter { it.by() == 3 }.maxOfOrNull { 1 - (it?.num("Mnm ") ?: 0.0) / 100 }?.let { p.put(P.TILT_OPACITY, it) }; p.put(P.FLOW_J, both.maxOf { it.jitter() }) }
         else if (tool?.on("usePressureOverridesOpacity") == true) p[P.PRESS_OPACITY] = 1f
-        if (o.on("useColorDynamics")) { val each = o["colorDynamicsPerTip"] != false; p.put(if (each) P.HUE_J else P.HUE_S, o.num("H   ")?.div(100)); p.put(if (each) P.VAL_J else P.VAL_S, o.num("Brgh")?.div(100)); if (each) p.put(P.SAT_J, o.num("Strt")?.div(100)) }
+        if (o.on("useColorDynamics")) { val each = o["colorDynamicsPerTip"] != false; p.put(if (each) P.HUE_J else P.HUE_S, o.num("H   ")?.div(100)); p.put(if (each) P.VAL_J else P.VAL_S, o.num("Brgh")?.div(100)); p.put(if (each) P.SAT_J else P.SAT_S, o.num("Strt")?.div(100))
+            // Lì a mano leggera esce il colore di sfondo e premendo quello in primo piano: il contrario di qui.
+            val two = o.obj("clVr"); p.put(if (each) P.SEC_J else P.SEC_S, two.jitter()); if (two.by() == 2) p[P.PRESS_SEC] = -1f else if (two.by() == 3) p[P.TILT_SEC] = 1f }
         if (o.on("Wtdg")) p[P.WET_EDGE] = .8f
         // La trama: in quei modi anche una profondità bassa si vede bene.
         val paper = if (o.on("useTexture")) o.obj("Txtr")?.str("Idnt")?.let { papers[it] } else null

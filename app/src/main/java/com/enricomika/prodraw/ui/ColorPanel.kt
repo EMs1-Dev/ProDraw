@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
@@ -88,21 +89,25 @@ internal fun DrawScope.knob(at: Offset, c: Color, r: Float = 13.dp.toPx()) { dra
 @Composable
 fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit) {
     val paint = LocalPaint.current; var tab by rememberSaveable { mutableStateOf(CTab.DISC) }
-    var hsv by remember { mutableStateOf(rgbToHsv(ed.color).toList()) }
-    if (hsvToRgb(hsv[0], hsv[1], hsv[2]) != ed.color) hsv = rgbToHsv(ed.color).let { n -> listOf(if (n[1] == 0f) hsv[0] else n[0], if (n[2] == 0f) hsv[1] else n[1], n[2]) }
-    fun set(h: Float = hsv[0], s: Float = hsv[1], v: Float = hsv[2]) { hsv = listOf(h, s, v); ed.chooseColor(hsvToRgb(h, s, v)) }
+    var hsv by remember { mutableStateOf(rgbToHsv(ed.tint).toList()) }
+    if (hsvToRgb(hsv[0], hsv[1], hsv[2]) != ed.tint) hsv = rgbToHsv(ed.tint).let { n -> listOf(if (n[1] == 0f) hsv[0] else n[0], if (n[2] == 0f) hsv[1] else n[1], n[2]) }
+    fun set(h: Float = hsv[0], s: Float = hsv[1], v: Float = hsv[2]) { hsv = listOf(h, s, v); ed.chooseTint(hsvToRgb(h, s, v)) }
 
     PanelCard(modifier, "Colore", trailing = {
-        Row(Modifier.clip(CircleShape).border(1.dp, skin.line, CircleShape)) {
-            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.color)).semantics { contentDescription = "Colore attuale" })
+        if (!ed.onSecond) Row(Modifier.clip(CircleShape).border(1.dp, skin.line, CircleShape)) {
+            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.tint)).semantics { contentDescription = "Colore attuale" })
             Box(Modifier.size(44.dp, 30.dp).background(paint(ed.previousColor)).clickable { ed.swapColor() }.semantics { contentDescription = "Colore precedente" }) }
     }) {
+        // Il secondario si sceglie con gli stessi comandi; chiudendo il pannello si torna al principale.
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ed.onSecond = false } }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { TintChip("Principale", ed.color, !ed.onSecond, Modifier.weight(1f)) { ed.onSecond = false }; TintChip("Secondario", ed.second, ed.onSecond, Modifier.weight(1f)) { ed.onSecond = true }
+            PillButton(Icons.Swap, "Scambia principale e secondario", size = 38.dp) { ed.swapTints() } }
         Chips(CTab.entries, tab, { it.label }) { tab = it }
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             when (tab) {
                 CTab.DISC -> Disc(hsv, ::set)
                 CTab.CLASSIC -> {
-                    val cur = paint(ed.color)
+                    val cur = paint(ed.tint)
                     Canvas(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(18.dp)).track { p, s -> set(s = (p.x / s.width).coerceIn(0f, 1f), v = 1 - (p.y / s.height).coerceIn(0f, 1f)) }) {
                         drawRect(Brush.horizontalGradient(listOf(Color.White, paint(hsvToRgb(hsv[0], 1f, 1f))))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
                         knob(Offset(hsv[1] * size.width, (1 - hsv[2]) * size.height), cur) }
@@ -111,19 +116,23 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
                 CTab.HARMONY -> HarmonyTab(ed, hsv, ::set)
                 CTab.VALUES -> {
                     Bars(hsv, ::set)
-                    val c = ed.color
+                    val c = ed.tint
                     for ((n, sh) in listOf("R" to 16, "G" to 8, "B" to 0)) { val v = c shr sh and 255
-                        Bar(n, v / 255f, "$v", (0..1).map { paint((c and (255 shl sh).inv()) or ((it * 255) shl sh)) }) { f -> ed.chooseColor((c and (255 shl sh).inv()) or ((f * 255 + .5f).toInt() shl sh)) } }
+                        Bar(n, v / 255f, "$v", (0..1).map { paint((c and (255 shl sh).inv()) or ((it * 255) shl sh)) }) { f -> ed.chooseTint((c and (255 shl sh).inv()) or ((f * 255 + .5f).toInt() shl sh)) } }
                     var hex by remember(c) { mutableStateOf("%06X".format(c and 0xFFFFFF)) }
-                    OutlinedTextField(hex, { t -> hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6); if (hex.length == 6) ed.chooseColor(hex.toInt(16)) }, Modifier.fillMaxWidth(), prefix = { Text("#") }, label = { Text("Esadecimale") }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
+                    OutlinedTextField(hex, { t -> hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6); if (hex.length == 6) ed.chooseTint(hex.toInt(16)) }, Modifier.fillMaxWidth(), prefix = { Text("#") }, label = { Text("Esadecimale") }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
                     ed.press?.let { p -> val k = remember(c, p) { p.percent(c) }; Text("In stampa: C ${k[0]}%  M ${k[1]}%  Y ${k[2]}%  K ${k[3]}%", Modifier.fillMaxWidth().padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim) }
                 }
                 CTab.PALETTES -> Palettes(ed, share)
             }
         }
-        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { for (c in ed.history) Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseColor(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) } }
+        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { for (c in ed.history) Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) } }
     }
 }
+
+@Composable
+private fun TintChip(text: String, c: Int, active: Boolean, modifier: Modifier, on: () -> Unit) = Row(modifier.height(38.dp).clip(CircleShape).background(if (active) skin.raised else Color.Transparent).border(1.dp, if (active) skin.accent else skin.line, CircleShape).clickable(onClick = on).semantics { selected = active }.padding(start = 6.dp, end = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(26.dp).clip(CircleShape).background(LocalPaint.current(c)).border(1.dp, skin.line, CircleShape)); Text(text, fontSize = 14.sp, maxLines = 1) }
 
 @Composable
 private fun Disc(hsv: List<Float>, set: (Float, Float, Float) -> Unit) {
@@ -170,13 +179,13 @@ private fun HarmonyTab(ed: Editor, hsv: List<Float>, set: (Float, Float, Float) 
         val r = size.width * .48f; drawCircle(sweep, r); drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = r), r); drawCircle(Color.Black.copy(alpha = 1 - hsv[2]), r)
         for (t in listOf(0f) + kind.turns) { val a = (hsv[0] + t) * 2 * PI.toFloat(); knob(center + Offset(cos(a), sin(a)) * (r * hsv[1]), paint(hsvToRgb(hsv[0] + t, hsv[1], hsv[2])), (if (t == 0f) 15 else 11).dp.toPx()) } }
     Bar("L", hsv[2], "${(hsv[2] * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(hsv[0], hsv[1], 1f)))) { set(hsv[0], hsv[1], it) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf(0f) + kind.turns) { val c = hsvToRgb(hsv[0] + t, hsv[1], hsv[2]); Box(Modifier.size(44.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseColor(c) }) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf(0f) + kind.turns) { val c = hsvToRgb(hsv[0] + t, hsv[1], hsv[2]); Box(Modifier.size(44.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }) } }
     Chips(Harmony.entries, kind, { it.label }) { kind = it }
 }
 
 @Composable
 private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
-    val paint = LocalPaint.current; val cur = ed.toShared(ed.color)
+    val paint = LocalPaint.current; val cur = ed.toShared(ed.tint)
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { ed.importPalettes(it) }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importPalettes(listOf(u)) }
     fun upd(i: Int, p: Palette?) = ed.updatePalettes(ed.palettes.toMutableList().apply { if (p == null) removeAt(i) else this[i] = p })
@@ -194,7 +203,7 @@ private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
                 PillButton(Icons.Share, "Condividi tavolozza", size = 34.dp) { ed.exportPalette(p, share) }
                 PillButton(Icons.Trash, "Elimina tavolozza", size = 34.dp) { upd(i, null) } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (c in p.colors) Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseColor(ed.fromShared(c)) }) }
+                for (c in p.colors) Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseTint(ed.fromShared(c)) }) }
         }
     } }
     Text("Tieni premuto un colore per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)

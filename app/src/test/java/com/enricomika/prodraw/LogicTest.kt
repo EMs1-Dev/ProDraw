@@ -4,6 +4,8 @@ import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.Defaults
 import com.enricomika.prodraw.brush.P
 import com.enricomika.prodraw.engine.*
+import com.enricomika.prodraw.input.Aligner
+import com.enricomika.prodraw.input.SnapLine
 import com.enricomika.prodraw.input.TMode
 import com.enricomika.prodraw.io.Import
 import com.enricomika.prodraw.io.Palette
@@ -250,4 +252,41 @@ class LogicTest {
         val d = Doc(10, 10, listOf(Layer(1, "a", arrayOfNulls(1)), Layer(2, "b", arrayOfNulls(1), group = 5), Layer(3, "c", arrayOfNulls(1), group = 5, secret = true), Layer(4, "d", arrayOfNulls(1), clip = true, group = 5)), 1, groups = listOf(Group(5, "g")))
         val c = d.clip(listOf(5))!!; val r = d.adding(c); assertEquals(7, r.layers.size); assertEquals(2, r.groups.size); assertEquals(r.layers.size + r.groups.size, (r.layers.map { it.id } + r.groups.map { it.id }).toSet().size); assertEquals(3, r.layers.count { it.group != 5 && it.group != 0 })
         assertEquals("il ritagliato sul privato esce con lui", listOf("a", "b"), d.public().layers.map { it.name }) }
+
+    private fun tints(b: Brush, pts: List<Pt>, pen: Boolean = true) = StrokeBuilder(StrokeSpec(b, 20f, 0xFF0000FF.toInt(), 5, pen, second = 0xFFFF0000.toInt())).apply { pts.forEach { add(it) }; finish() }.out.let { o -> (0 until o.n).map { i -> o.data.copyOfRange(i * Dabs.STRIDE + 8, i * Dabs.STRIDE + 11).toList() } }
+
+    /** Il colore secondario e quello che cambia con la penna. */
+    @Test fun colorFollowsThePen() {
+        val blue = listOf(0f, 0f, 1f); val rise = line { it / 40f }; assertEquals(listOf(blue), tints(plain, rise).distinct())
+        val a = tints(plain.with(P.PRESS_SEC, 1f), rise); assertTrue("${a.first()}", a.first()[2] > .95f); assertTrue("${a.last()}", a.last()[0] > .9f && a.last()[2] < .1f); assertTrue("cambia a poco a poco", a.zipWithNext().all { (x, y) -> y[0] >= x[0] - .01f && y[0] - x[0] < .1f })
+        val b = tints(plain.with(P.PRESS_SEC, -1f), rise); assertTrue("al contrario ${b.first()} ${b.last()}", b.first()[0] > .95f && b.last()[2] > .9f)
+        val up = line(); val flat = up.map { Pt(it.x, it.y, 1f, 1.3f, 0f, it.t) }; val t = plain.with(P.TILT_SEC, 1f); assertEquals(listOf(blue), tints(t, up).distinct()); assertTrue(tints(t, flat).last()[0] > .99f); assertEquals("il dito non ha inclinazione", listOf(blue), tints(t, flat, false).distinct())
+        val h = tints(plain.with(P.PRESS_HUE, 1f), up).last(); assertTrue("mezzo giro dal blu è il giallo: $h", h[0] > .95f && h[1] > .95f && h[2] < .05f)
+        assertTrue("più scuro", tints(plain.with(P.PRESS_VAL, -.5f), up).last()[2] in .45f.. .55f); assertTrue("meno saturo", tints(plain.with(P.TILT_SAT, -.5f), flat).last()[0] in .45f.. .55f)
+        val j = tints(plain.with(P.SEC_J, 1f), up); assertTrue("ogni timbro il suo", j.distinct().size > 20 && j.any { it[0] > .8f } && j.any { it[0] < .2f }); val k = tints(plain.with(P.SEC_S, 1f), up); assertEquals("uno per tratto", 1, k.distinct().size); assertTrue(k[0][0] > .01f)
+        assertTrue(plain.with(P.TILT_SEC, .2f).twoTone); assertFalse(plain.with(P.HUE_J, .2f).twoTone); assertTrue(plain.with(P.HUE_J, .2f).lively); assertFalse(plain.lively)
+    }
+
+    /** Trasforma si aggancia alla tela e agli altri livelli. */
+    @Test fun boxesAlign() {
+        val other = IRect(600, 100, 800, 300); val al = Aligner(1000f, 1000f, listOf(other, IRect(0, 0, 1000, 1000)), 10f); fun box(x: Int, y: Int, w: Int = 100, h: Int = 60) = TransformBox.of(IRect(x, y, x + w, y + h), 1000, 1000)
+        fun at(b: TransformBox) = b.quad[0]
+        assertEquals("centro con centro", V(450f, 400f), at(al.moved(box(456, 400)))); assertEquals("bordo sinistro con quello del livello", V(600f, 400f), at(al.moved(box(593, 400)))); assertEquals("bordo in basso", V(300f, 240f), at(al.moved(box(300, 247))))
+        assertEquals("troppo lontano", V(585f, 400f), at(al.moved(box(585, 400)))); assertEquals("angolo della tela", V(0f, 940f), at(al.moved(box(4, 935)))); assertEquals("il bordo cerca il centro della tela", V(500f, 700f), at(al.moved(box(494, 700))))
+        val l = al.lines(al.moved(box(593, 400))); assertEquals(listOf(SnapLine(true, 600f, 100f, 460f, false)), l); assertEquals(listOf(SnapLine(true, 500f, 0f, 1000f, true)), al.lines(box(450, 400))); assertTrue(al.lines(box(585, 400)).isEmpty())
+        val f = al.corner(box(300, 400), 2, V(594f, 495f), TMode.FREE); assertEquals(V(600f, 500f), f.quad[2]); assertEquals(V(300f, 400f), f.quad[0])
+        val u = al.corner(box(300, 400), 2, V(594f, 576f), TMode.UNIFORM); assertEquals(600f, u.quad[2].x, .01f); assertEquals("resta in proporzione", 100 / 60f, u.width / u.height, .001f)
+        val s = al.side(box(300, 400), 1, V(597f, 480f), TMode.FREE); assertEquals(600f, s.quad[1].x, .01f); assertEquals(300f, s.quad[0].x, .01f); assertEquals(60f, s.height, .01f)
+        val r = box(300, 400).rotate(.3f); assertEquals("storto: il ridimensionamento resta libero", r.dragCorner(2, V(597f, 470f), TMode.FREE), al.corner(r, 2, V(597f, 470f), TMode.FREE))
+        val turned = al.moved(r.move(V(250f, 0f) - V(r.quad.minOf { it.x } - 300f, 0f) + V(47f, 0f))); assertEquals("storto: conta l'ingombro", 600f, turned.quad.minOf { it.x }, .01f)
+    }
+
+    @Test fun layerExtent() {
+        val d = Doc(700, 600, emptyList(), 1); fun layer(vararg p: Pair<Int, Int>, bytes: Int = 4): Layer { val t = Array(d.tileCount) { i -> val r = d.tileRect(i); ByteArray(r.w * r.h * bytes).also { b -> for ((x, y) in p) if (x in r.l until r.r && y in r.t until r.b) b[((y - r.t) * r.w + x - r.l) * bytes + bytes - 1] = 60 } }; return Layer(1, "a", Array(d.tileCount) { Tile.of(t[it]) }) }
+        assertEquals(IRect(20, 30, 681, 591), d.extent(layer(20 to 300, 680 to 310, 300 to 30, 310 to 590))); assertEquals(IRect(5, 6, 6, 7), d.extent(layer(5 to 6, bytes = 8))); assertTrue(d.extent(layer()).isEmpty)
+    }
+
+    @Test fun histogramHeights() {
+        val c = List(3) { IntArray(256) }; c[0][100] = 50; c[0][0] = 9000; c[1][200] = 25; val h = Histogram(c).heights(listOf(0, 1, 2)); assertEquals("il nero pieno non schiaccia il resto", 1f, h[0][25]); assertEquals(1f, h[0][0]); assertEquals("stessa scala", .5f, h[1][50]); assertTrue(h[2].all { it == 0f })
+        assertEquals("da solo riempie", 1f, Histogram(c).heights(listOf(1))[0][50]); assertTrue(Histogram(List(3) { IntArray(256) }).heights(listOf(0))[0].all { it == 0f }) }
 }

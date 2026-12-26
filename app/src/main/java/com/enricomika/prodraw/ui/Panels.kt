@@ -242,8 +242,9 @@ private val previews = mutableStateMapOf<Brush, Bitmap>()
 
 @Composable
 fun StrokePreview(ed: Editor, b: Brush, modifier: Modifier) {
-    LaunchedEffect(b) { if (b !in previews) ed.engine.brushPreview(b, 420, 120, -1) { if (previews.size > 150) previews.clear(); previews[b] = it } }
-    val colored = b[P.HUE_J] > .05f
+    // Chi cambia colore si vede a colori, con due tinte fisse; gli altri prendono quella dei testi.
+    val colored = b.lively && P.entries.any { it.group == Group.COLOR && kotlin.math.abs(b[it]) > .15f }
+    LaunchedEffect(b) { if (b !in previews) ed.engine.brushPreview(b, 420, 120, if (colored) 0xFF3FA7D6.toInt() else -1, 0xFFFF7A59.toInt()) { if (previews.size > 150) previews.clear(); previews[b] = it } }
     Box(modifier) { previews[b]?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = if (colored) null else ColorFilter.tint(skin.text)) } }
 }
 
@@ -298,12 +299,14 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             if (group == Group.PROPS) OutlinedTextField(b.name, { ed.editing = b.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true, shape = CircleShape)
             if (group == Group.DUAL) DualTab(ed, b) { second = true; group = Group.SHAPE }
             else for (p in P.entries.filter { it.group == group }) {
+                colorParts[p]?.let { Label(it) }
                 if (p.toggle) SwitchRow(p.label, t.on(p)) { set(t.with(p, if (it) 1f else 0f)) }
                 else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(all, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
                 // Dove i valori vanno dal minuscolo all'enorme il cursore è più fine in basso.
                 else if (p == P.JITTER || p == P.MIN_SIZE || p == P.MAX_SIZE) PillSlider(p.label, kotlin.math.sqrt(t[p]), kotlin.math.sqrt(p.min), kotlin.math.sqrt(p.max), text = if (p == P.JITTER) "${(t[p] * 100).roundToInt()}%" else "${t[p].roundToInt()} px") { v -> set(t.with(p, v * v)) }
-                else PillSlider(p.label, t[p], p.min, p.max, text = when (p) { P.ANGLE -> "${t[p].roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
+                else PillSlider(if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label, t[p], p.min, p.max, text = when (p) { P.ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
             }
+            if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
                 Chip("Duplica", icon = Icons.Copy) { ed.editing = b.copy(id = "p" + System.currentTimeMillis(), name = b.name + " copia", set = "Personali", custom = true) }
                 if (builtIn) Chip("Ripristina", icon = Icons.Reset) { ed.removeBrush(b); ed.editing = Defaults.brushes.first { it.id == b.id } }
@@ -311,6 +314,9 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
         }
     }
 }
+
+/** Dove comincia ogni parte della variazione di colore. */
+private val colorParts = mapOf(P.HUE_J to "A caso, a ogni timbro", P.HUE_S to "A caso, a ogni tratto", P.PRESS_HUE to "Premendo", P.TILT_HUE to "Inclinando la penna")
 
 /** Seconda punta: la sua traccia si combina con quella principale. */
 @Composable
@@ -347,8 +353,12 @@ fun AdjustPanel(ed: Editor, modifier: Modifier) = PanelCard(modifier, "Regolazio
 @Composable
 fun CurveEditor(ed: Editor) {
     var ch by remember { mutableStateOf(0) }; val names = listOf("Tutti", "Rosso", "Verde", "Blu"); val cols = listOf(skin.text, Color(0xFFFF6B6B), Color(0xFF5BD18B), Color(0xFF6BA8FF)); val curves = ed.curves
+    val bars = remember(ed.histogram, ch) { ed.histogram?.heights(if (ch == 0) listOf(0, 1, 2) else listOf(ch - 1)) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CurveBox(curves[ch], cols[ch], Modifier.size(190.dp), ch, draw = { for (k in 0..3) if (k == ch || k == 0 || curves[k].size > 2) curveLine(com.enricomika.prodraw.engine.Curve.eval(curves[k]), cols[k].copy(alpha = if (k == ch) 1f else .35f)) }) { n -> ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) n else v }) }
+        CurveBox(curves[ch], cols[ch], Modifier.size(190.dp), ch, draw = {
+            // Sotto le curve, i colori del livello com'erano: tutti e tre insieme o quello che si sta ritoccando.
+            bars?.forEachIndexed { i, b -> val p = androidx.compose.ui.graphics.Path().apply { moveTo(0f, size.height); b.forEachIndexed { n, v -> lineTo((n + .5f) / b.size * size.width, (1 - v) * size.height) }; lineTo(size.width, size.height); close() }; drawPath(p, cols[if (ch == 0) i + 1 else ch].copy(alpha = .38f)) }
+            for (k in 0..3) if (k == ch || k == 0 || curves[k].size > 2) curveLine(com.enricomika.prodraw.engine.Curve.eval(curves[k]), cols[k].copy(alpha = if (k == ch) 1f else .35f)) }) { n -> ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) n else v }) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { names.forEachIndexed { i, n -> Chip(n, ch == i) { ch = i } } }
     }
 }
@@ -441,6 +451,7 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
         Label("Pulsante della penna"); Chips(listOf(0, 1, 3, 2), p.penButton, { listOf("Contagocce", "Gomma", "Niente", "Menu rapido")[it] }) { ed.prefs = p.copy(penButton = it) }
         SwitchRow("Tocca fuori per chiudere", p.tapOutside, "Un tocco del dito fuori dal pannello aperto lo chiude senza disegnare") { ed.prefs = p.copy(tapOutside = it) }
         SwitchRow("Nomi delle icone con la penna", p.hints, "Compaiono tenendo la penna sospesa sopra un'icona") { ed.prefs = p.copy(hints = it) }
+        PillSlider("Velo fuori dalla selezione", p.veil, 0f, 1f) { ed.prefs = ed.prefs.copy(veil = it) }
         SwitchRow("Forme automatiche", p.holdShape, "Resta fermo a fine tratto") { ed.prefs = p.copy(holdShape = it) }
         SwitchRow("Rotazione con due dita", p.rotate) { ed.prefs = p.copy(rotate = it) }
         SwitchRow("Contorno del pennello", p.hover, "Un cerchio grande come il pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta") { ed.prefs = p.copy(hover = it) }

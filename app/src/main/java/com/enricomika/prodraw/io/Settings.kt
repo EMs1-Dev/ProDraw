@@ -42,6 +42,12 @@ data class Prefs(
     val hevc: Boolean = false,
     /** La risposta alla pressione disegnata a mano, per punti in 0..1. */
     val curve: List<Pair<Float, Float>>? = null,
+    /** Trasforma si aggancia alla tela e agli altri livelli, da quanti pixel dello schermo, e gira a scatti di 15°. */
+    val snap: Boolean = false,
+    val snapReach: Float = 20f,
+    val snapTurn: Boolean = false,
+    /** Quanto si vela ciò che sta fuori dalla selezione. */
+    val veil: Float = .5f,
 ) {
     private val table by lazy { curve?.let(Curve::eval) }
     /** Dalla forza sulla punta (0..1) a quella del tratto. */
@@ -72,13 +78,14 @@ class Settings(ctx: Context) {
 
     var prefs: Prefs
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
-            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null))) }
+            getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
-            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).apply() }
+            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil).apply() }
 
     private fun points(s: String?) = runCatching { s!!.split(" ").map { it.split(",").let { (x, y) -> x.toFloat() to y.toFloat() } }.takeIf { it.size > 1 } }.getOrNull()
 
     var color: Int get() = sp.getInt("color", 0xFF1F2937.toInt()); set(v) = sp.edit().putInt("color", v).apply()
+    var second: Int get() = sp.getInt("secondColor", 0xFFE4572E.toInt()); set(v) = sp.edit().putInt("secondColor", v).apply()
     var history: List<Int> get() = ints(sp.getString("history", null)); set(v) = sp.edit().putString("history", JSONArray(v).toString()).apply()
     private fun ints(s: String?) = if (s == null) emptyList() else JSONArray(s).let { a -> List(a.length()) { a.getInt(it) } }
 

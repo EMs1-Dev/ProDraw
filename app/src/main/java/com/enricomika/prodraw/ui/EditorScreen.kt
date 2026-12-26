@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -189,7 +190,9 @@ private fun ColorButton(ed: Editor, onDrop: (Offset?) -> Unit) {
             }
             onDrop(null)
         }
-    }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.panel == Panel.COLOR) skin.accent else skin.text.copy(alpha = .55f), CircleShape)) }
+    }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.panel == Panel.COLOR) skin.accent else skin.text.copy(alpha = .55f), CircleShape))
+        // Con un pennello a due colori si vede anche il secondario.
+        if (ed.tool == Tool.BRUSH && ed.brush.twoTone) Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(16.dp).clip(CircleShape).background(paint(ed.second)).border(1.5.dp, skin.text.copy(alpha = .7f), CircleShape)) }
 }
 
 private fun V.o() = Offset(x, y)
@@ -206,6 +209,8 @@ private fun Overlay(ed: Editor, sizing: Boolean) {
             val p = Path(); ed.draft.forEachIndexed { i, v -> val s = view.toScreen(v); if (i == 0) p.moveTo(s.x, s.y) else p.lineTo(s.x, s.y) }; if (ed.selTool != SelTool.FREE) p.close()
             drawPath(p, dark, style = Stroke(3.dp.toPx())); drawPath(p, white, style = Stroke(1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))) }
         if (ed.mode == Mode.SELECT && ed.selTool == SelTool.FREE) ed.draft.firstOrNull()?.let { handle(view.toScreen(it)) }
+        // Gli allineamenti: gialli con la tela, azzurri con gli altri livelli.
+        for (l in ed.snapLines) { val at = { v: Float -> view.toScreen(if (l.vertical) V(l.at, v) else V(v, l.at)).o() }; drawLine(dark, at(l.from), at(l.to), 3.4.dp.toPx()); drawLine(if (l.canvas) Color(0xFFFFCF4D) else Color(0xFF5CB3FF), at(l.from), at(l.to), 1.8.dp.toPx()) }
         ed.box?.takeIf { ed.mode == Mode.TRANSFORM }?.let { b ->
             val q = b.quad.map(view::toScreen); val p = Path()
             if (ed.tMode == TMode.WARP && b.warp != null) { val w = b.warp.map(view::toScreen)
@@ -256,26 +261,29 @@ private fun ShapeBar(ed: Editor) = Row(Modifier.pillSurface().padding(5.dp), Arr
 }
 
 @Composable
-private fun SelectBar(ed: Editor, has: Boolean) = Bar(null, null, {}) { val e = ed.engine; var feather by remember(ed.selTool) { mutableStateOf<Float?>(null) }
+private fun SelectBar(ed: Editor, has: Boolean) = Bar(null, null, {}) { val e = ed.engine; var feather by remember(ed.selTool) { mutableStateOf<Float?>(null) }; var veil by remember { mutableStateOf(false) }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (t in SelTool.entries) Chip(t.label, ed.selTool == t) { ed.chooseSelTool(t) } ; PillButton(Icons.Check, "Fine", true, size = 38.dp) { ed.leaveMode() } }
     if (ed.selTool == SelTool.AUTO) PillSlider("Soglia (o trascina di lato sulla tela)", ed.selTolerance, 0f, 1f) { ed.selTolerance = it }
     feather?.let { f -> PillSlider("Sfuma i bordi", f, 0f, 200f, text = "${f.toInt()} px") { feather = it; e.selectFeather(it.toInt()) } }
+    if (veil) PillSlider("Velo fuori dalla selezione", ed.prefs.veil, 0f, 1f) { ed.prefs = ed.prefs.copy(veil = it) }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Chip("Aggiungi", ed.selOp == Masks.Op.ADD, Icons.Plus) { ed.selOp = Masks.Op.ADD }; Chip("Togli", ed.selOp == Masks.Op.SUBTRACT, Icons.Minus) { ed.selOp = Masks.Op.SUBTRACT }
-        Chip("Inverti", icon = Icons.Invert, enabled = has) { e.selectInvert() }; Chip("Sfuma", feather != null, enabled = has) { feather = if (feather == null) 0f else null }
+        Chip("Inverti", icon = Icons.Invert, enabled = has) { e.selectInvert() }; Chip("Sfuma", feather != null, enabled = has) { feather = if (feather == null) 0f else null }; Chip("Velo", veil, Icons.Mask) { veil = !veil }
         Chip("Salva", icon = Icons.Save, enabled = has) { ed.saveSelection() }; Chip("Salvate", ed.panel == Panel.SAVED, Icons.Folder) { ed.panel = if (ed.panel == Panel.SAVED) null else Panel.SAVED }
         Chip("Copia su livello", icon = Icons.Copy, enabled = has) { e.copy(false); e.paste() }; Chip("Riempi", icon = Icons.Bucket, enabled = has) { e.fillLayer(ed.ink) }; Chip("Cancella", icon = Icons.Clear, enabled = has) { e.clearLayer() }; Chip("Tutto") { e.selectAll() }; Chip("Deseleziona", icon = Icons.Close, enabled = has) { feather = null; e.selectNone() } }
 }
 
 @Composable
-private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${(it.angle * 180 / PI).roundToInt()}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) {
+private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${(it.angle * 180 / PI).roundToInt()}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) { val p = ed.prefs; var snap by rememberSaveable { mutableStateOf(false) }
     Chips(TMode.entries, ed.tMode, { it.label }) { ed.chooseTMode(it) }
     if (ed.tMode == TMode.WARP) Chips(listOf(4, 6, 8), ed.box?.side, { "Griglia ${(it ?: 4) - 1} × ${(it ?: 4) - 1}" }) { n -> ed.edit { it.startWarp(n ?: 4) } }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         PillButton(Icons.FlipH, "Capovolgi in orizzontale", size = 40.dp) { ed.edit { it.flip(true) } }; PillButton(Icons.FlipV, "Capovolgi in verticale", size = 40.dp) { ed.edit { it.flip(false) } }
         PillButton(Icons.Rotate, "Ruota di 45°", size = 40.dp) { ed.edit { it.rotate((PI / 4).toFloat()) } }; PillButton(Icons.Fit, "Adatta alla tela", size = 40.dp) { val (w, h) = ed.desk(); ed.edit { it.fitTo(w, h) } }
-        PillButton(Icons.Magnet, "Aggancio", ed.tSnap, size = 40.dp) { ed.tSnap = !ed.tSnap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { it.reset() }; if (ed.tMode == TMode.WARP) ed.chooseTMode(TMode.WARP) }
+        PillButton(Icons.Magnet, "Aggancio", p.snap || p.snapTurn, size = 40.dp) { snap = !snap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { it.reset() }; if (ed.tMode == TMode.WARP) ed.chooseTMode(TMode.WARP) }
         listOf("Netto", "Lineare", "Bicubico").forEachIndexed { i, n -> Chip(n, ed.interp == i) { ed.chooseInterp(i) } } }
+    if (snap) { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (ed.solid) "Allinea allo schermo" else "Allinea a tela e livelli", p.snap) { ed.prefs = p.copy(snap = !p.snap) }; Chip("Ruota a scatti di 15°", p.snapTurn) { ed.prefs = p.copy(snapTurn = !p.snapTurn) } }
+        if (p.snap) PillSlider("Distanza di aggancio", p.snapReach, 4f, 100f, text = "${p.snapReach.roundToInt()} px") { ed.prefs = ed.prefs.copy(snapReach = it) } }
 }
 
 @Composable
@@ -285,10 +293,15 @@ private fun FilterBar(ed: Editor) { val f = ed.filter ?: return
     Bar(f.label, { ed.endFilter(false) }, { ed.endFilter(true) }) {
         if (f != Filter.LIQUIFY) Chips(listOf(false, true), ed.fxPaint, { if (it) "A pennello" else "Tutto il livello" }) { ed.chooseFxPaint(it) }
         if (ed.fxPaint) Text("Dipingi dove vuoi l'effetto; la gomma lo toglie. Il pennello si sceglie come sempre.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
-        if (f.modes.isNotEmpty()) Chips(f.modes.indices.toList(), ed.filterMode, { f.modes[it] }) { ed.chooseFilterMode(it) }
+        if (f.modes.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.modes.forEachIndexed { i, n -> Chip(n, ed.filterMode == i) { ed.chooseFilterMode(i) } }
+            // Gli interruttori stanno qui e non fra i cursori, dove potrebbero restare sotto il bordo.
+            f.knobs.forEachIndexed { i, k -> if (k.toggle) { val on = ed.knobs.getOrElse(i) { k.def } > .5f; Chip(k.label, on, Icons.Drop) { ed.knob(i, if (on) 0f else 1f) } } } }
         if (f == Filter.CURVES) CurveEditor(ed)
         if (f == Filter.GRADIENT) GradientEditor(ed)
-        Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> if (k.label != "Direzione" || ed.filterMode == 1) PillSlider(k.label, ed.knobs.getOrElse(i) { k.def }, k.min, k.max, text = ed.knobs.getOrElse(i) { k.def }.let { v -> if (k.label.startsWith("Angolo") || k.label == "Direzione") "${(v * 180 / PI).roundToInt()}°" else if (k.label == "Tonalità") "${(v * 360).roundToInt()}°" else pretty(v, k.min, k.max) }) { ed.knob(i, it) } } }
+        Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> val now = ed.knobs.getOrElse(i) { k.def }
+            // Il rumore fine è fatto di puntini: niente ottave né turbolenza.
+            if (k.toggle || k.label == "Direzione" && ed.filterMode != 1 || f == Filter.NOISE && ed.filterMode == 0 && (k.label == "Ottave" || k.label == "Turbolenza")) return@forEachIndexed
+            PillSlider(k.label, now, k.min, k.max, text = now.let { v -> if (k.step) "${v.roundToInt()}" else if (k.label.startsWith("Angolo") || k.label == "Direzione") "${(v * 180 / PI).roundToInt()}°" else if (k.label == "Tonalità") "${(v * 360).roundToInt()}°" else pretty(v, k.min, k.max) }) { ed.knob(i, if (k.step) it.roundToInt().toFloat() else it) } } }
         if (f == Filter.PERSPECTIVE) Text(if (ed.filterMode == 1) "Sposta il cerchio e gira la maniglia per scegliere da che parte sfocare." else "Sposta il cerchio sul punto che resta nitido.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
         if (f == Filter.LIQUIFY) Text(when (ed.filterMode) { 5 -> "Trascina per spezzare i colori in schegge."; 6 -> "Trascina lungo una linea: ciò che sta ai lati si stringe verso di lei."; 7 -> "Trascina dove vuoi tornare all'originale."; else -> "Trascina sulla tela per deformare." }, Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
     } }

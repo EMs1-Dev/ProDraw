@@ -2,6 +2,20 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.5 - 2026-12-26
+
+### Novità
+- **Colore secondario**: si sceglie nel pannello Colore, accanto al principale, e i due si scambiano con un tocco.
+- **Colore che segue la penna**: premendo o inclinando, un pennello può cambiare tonalità, saturazione e luminosità, o passare al colore secondario. Il secondario può entrare anche a caso, a ogni timbro o a ogni tratto. Due pennelli nuovi per provarlo: “Due tinte” e “Matita bicolore”. Queste impostazioni si leggono anche dai pennelli `.brush`, `.brushset` e `.abr`.
+- **Trasforma** si aggancia ai bordi e ai centri della tela e degli altri livelli, spostando e ridimensionando, con righe che mostrano l'allineamento. La distanza si regola, e gli scatti di 15° nella rotazione si accendono a parte.
+- **Istogramma** nelle Curve, dei tre canali insieme o di uno solo.
+- **Rumore** a colori, con ottave e turbolenza regolabili.
+- **Velo della selezione**: si sceglie quanto si vede fuori dalla parte selezionata, dalla barra della selezione o dalle preferenze.
+
+### Problemi risolti
+- Con i pennelli che cambiano colore a ogni tratto, la punta del tratto poteva mostrare per un attimo un altro colore.
+- Il contorno della selezione mancava su alcuni lati.
+
 ## 0.4 - 2026-12-26
 
 ### Novità

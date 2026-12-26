@@ -113,7 +113,7 @@ class EngineTest {
 
     @Test fun previewsForEveryBrush() {
         val list = Defaults.brushes; val w = 420; val h = 120; val sheet = Bitmap.createBitmap(w * 4, h * ((list.size + 3) / 4), Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(sheet); c.drawColor(-1); val p = android.graphics.Paint().apply { textSize = 18f; isAntiAlias = true }
-        list.forEachIndexed { i, b -> val t = wait<Bitmap> { e.brushPreview(b, w, h, 0xFF22303F.toInt(), it) }; val px = IntArray(w * h); t.getPixels(px, 0, w, 0, 0, w, h); assertTrue("${b.name} vuoto", px.count { it ushr 24 > 20 } > 150); c.drawBitmap(t, (i % 4 * w).toFloat(), (i / 4 * h).toFloat(), null); c.drawText(b.name, i % 4 * w + 10f, i / 4 * h + 20f, p) }
+        list.forEachIndexed { i, b -> val t = wait<Bitmap> { e.brushPreview(b, w, h, 0xFF22303F.toInt(), cb = it) }; val px = IntArray(w * h); t.getPixels(px, 0, w, 0, 0, w, h); assertTrue("${b.name} vuoto", px.count { it ushr 24 > 20 } > 150); c.drawBitmap(t, (i % 4 * w).toFloat(), (i / 4 * h).toFloat(), null); c.drawText(b.name, i % 4 * w + 10f, i / 4 * h + 20f, p) }
         File(app.getExternalFilesDir(null), "out").apply { mkdirs() }.resolve("pennelli.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }; assertTrue("$errors", errors.isEmpty()) }
 
     /** Molti più tratti di quanti ne tenga la memoria: i passi vecchi vanno su disco e tornano identici. */

@@ -98,6 +98,7 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     /** L'immagine composta è cambiata in [r]; [mat] sono i materiali, se ce ne sono. */
     fun changed(comp: Tex, mat: Tex?, r: IRect, k: Int = part) { val d = dress[k]; d.pad = padded(comp, r, d.pad, k); if (mat != null) d.shine = padded(mat, r, d.shine, k) else { d.shine?.release(); d.shine = null } }
     /** La selezione, da mostrare sul modello. */
+    var veil = .5f
     fun select(s: Tex?) { if (s != null) chosen = padded(s, IRect(0, 0, s.w, s.h), chosen) else { chosen?.release(); chosen = null } }
 
     fun look(c: Cam, w: Int, h: Int) { if (c != cam || w != sw || h != sh) { points = null }; if (w != sw || h != sh) { sw = w; sh = h; inks().forEach { it.release() }; ink = null; ink2 = null; view = null; under = null; depth?.release(); depth = null; stage?.release(); stage = null }; cam = c }
@@ -108,7 +109,7 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     /** Tutte le parti in vista, con le texture di [own] al posto delle loro. Con [bg] nullo dietro resta trasparente. */
     private fun all(s: Stage, c: Cam, bg: FloatArray?, own: Map<Int, Tex>, sel: Boolean) { if (bg != null) s.begin(bg[0], bg[1], bg[2], 1f) else s.begin(0f, 0f, 0f, 0f)
         if (bg != null && scene.backdrop && c.light != 0) { glDisable(GL_DEPTH_TEST); e.rect(scene.apply(e.prog(Shaders.BACKDROP_FS), c.rot()).f("uScreen", s.w.toFloat(), s.h.toFloat()), IRect(0, 0, s.w, s.h), s.w, s.h); glEnable(GL_DEPTH_TEST) }
-        for (k in shown) { val t = own[k] ?: dress[k].pad ?: continue; val p = shade(e.prog(Shaders.MODEL_FS, Shaders.MODEL_VS), t, k, c, s.w, s.h); if (sel && k == part) p.tex("uSel", 2, chosen).i("uHasSel", chosen != null); piece(k) }
+        for (k in shown) { val t = own[k] ?: dress[k].pad ?: continue; val p = shade(e.prog(Shaders.MODEL_FS, Shaders.MODEL_VS), t, k, c, s.w, s.h); if (sel && k == part) p.tex("uSel", 2, chosen).i("uHasSel", chosen != null).f("uVeil", veil); piece(k) }
         s.end() }
     /** Il modello con le texture attuali, in una tela grande come la finestra. */
     fun render(bg: FloatArray, sel: Boolean): Tex { val s = stage ?: Stage(sw, sh).also { stage = it }; all(s, cam, bg, emptyMap(), sel); return s.out }

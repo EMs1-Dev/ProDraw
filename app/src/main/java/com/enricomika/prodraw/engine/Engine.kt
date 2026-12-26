@@ -105,6 +105,8 @@ class Engine(private val app: Context) {
     @Volatile var guide = Guide(); private set
     @Volatile var background = floatArrayOf(.08f, .08f, .09f)
     @Volatile var maskVisible = true
+    /** Quanto si vede il velo fuori dalla selezione, in 0..1. */
+    @Volatile var veil = .5f
 
     // ---- esecuzione ----
     private fun post(f: () -> Unit) {
@@ -244,12 +246,12 @@ class Engine(private val app: Context) {
         val d = doc; val bg = background; val so = solid; val ca = cam
         val c = if (d != null && so != null && ca == null && d.active.material) shineTex ?: comp else comp // in piano, di un livello di materiale si vede il materiale
         if (d == null || c == null) { glClearColor(bg[0], bg[1], bg[2], 1f); glClear(GL_COLOR_BUFFER_BIT); return null }
-        if (so != null && ca != null) { val chosen = sel != null && maskVisible && floatTex == null; if (chosen && selNew) { so.select(sel); selNew = false } else if (sel == null) { so.select(null); selNew = true }
+        if (so != null && ca != null) { so.veil = veil; val chosen = sel != null && maskVisible && floatTex == null; if (chosen && selNew) { so.select(sel); selNew = false } else if (sel == null) { so.select(null); selNew = true }
             so.look(ca, sw, sh); val t = so.render(bg, chosen); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); rect(prog(Shaders.SHOW_FS).tex("uTex", 0, t).f("uH", sh.toFloat()), IRect(0, 0, sw, sh), sw, sh); return t }
         val g = guide; val pr = press?.takeIf { proofOn && d.space.cmyk }
         if (pr != null && lut == null) lut = Lut3(pr.proof, Cmyk.GRID)
         val p = prog(Shaders.PRESENT_FS).tex("uTex", 0, c).tex("uSel", 1, sel).m3("uInv", viewInv).f("uScreen", sw.toFloat(), sh.toFloat())
-            .f("uCanvas", d.w.toFloat(), d.h.toFloat()).f("uScale", viewScale).f("uBg", bg[0], bg[1], bg[2]).i("uHasSel", sel != null && maskVisible && floatTex == null)
+            .f("uCanvas", d.w.toFloat(), d.h.toFloat()).f("uScale", viewScale).f("uBg", bg[0], bg[1], bg[2]).i("uHasSel", sel != null && maskVisible && floatTex == null).f("uVeil", veil)
             .i("uNearest", viewScale > 3f).i("uGuide", g.type.ordinal).i("uSym", g.sym.ordinal)
         if (g.type != GuideType.NONE) p.f("uGStep", g.step).f("uGAng", g.angle).f("uGAlpha", g.alpha).f("uGThick", g.thickness).f("uGC", g.cx, g.cy)
             .f("uGCol", (g.color shr 16 and 255) / 255f, (g.color shr 8 and 255) / 255f, (g.color and 255) / 255f).i("uVpN", g.vps.size)
@@ -814,7 +816,7 @@ class Engine(private val app: Context) {
     private inner class Live(val spec: StrokeSpec?, val layerId: Int, val onMask: Boolean, val mode: Int, val opacity: Float, val alphaLock: Boolean) {
         val touched = BitSet(); val raw = ArrayList<Pt>(); var builder = spec?.let { StrokeBuilder(it) }
         /** Seconda punta di un pennello doppio: stesso percorso, timbri suoi. */
-        val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it, s.diameter * s.brush[P.DUAL_SIZE], s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth) } }
+        val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it, s.diameter * s.brush[P.DUAL_SIZE], s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth, second = s.second) } }
         var builder2 = spec2?.let { StrokeBuilder(it) }; val dualMode = spec?.brush?.get(P.DUAL_MODE)?.let { Math.round(it) } ?: 0
         /** Vero se alla fine il tratto è una forma, quindi ritoccabile. */
         var shaped = false
@@ -842,14 +844,14 @@ class Engine(private val app: Context) {
     @Volatile private var predicted: Pt? = null
     private var predRect = IRect.EMPTY
 
-    fun strokeBegin(tool: Tool, brush: Brush, diameter: Float, opacity: Float, color: Int, pen: Boolean, smooth: Float, first: Pt, source: V? = null) {
+    fun strokeBegin(tool: Tool, brush: Brush, diameter: Float, opacity: Float, color: Int, pen: Boolean, smooth: Float, first: Pt, source: V? = null, second: Int = color) {
         moves.clear(); predicted = null
         post {
             val fx = filter?.paint == true
             val d = doc ?: return@post; if (live != null || floatTex != null || filter != null && !fx) return@post
             val l = d.active; if (!d.shown(l)) { main.post { onError("Il livello attivo è nascosto") }; return@post }; if (locked(listOf(l))) return@post
             val clone = tool == Tool.CLONE; val wet = !clone && !fx && !d.editMask && (tool == Tool.SMUDGE || (tool == Tool.BRUSH && brush.on(P.WET)))
-            val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(l.assist), smooth, wet)
+            val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(l.assist), smooth, wet, second)
             val so = on3d; val stamp = clone && so != null; so?.look(cam!!, sw, sh)
             live = Live(spec, l.id, d.editMask && !clone && !fx, if (clone && !stamp) 4 else if (wet) 3 else if (tool == Tool.ERASER) 2 else 1, opacity, l.alphaLock && !fx).apply {
                 smudge = tool == Tool.SMUDGE; if (source != null) { cloneX = Math.round(source.x - first.x).toFloat(); cloneY = Math.round(source.y - first.y).toFloat(); if (stamp) from = V(cloneX, cloneY) }
@@ -881,7 +883,7 @@ class Engine(private val app: Context) {
     fun strokeReplace(points: List<Pt>) = post {
         val s = live ?: return@post; moves.clear(); predicted = null; clearPrediction()
         s.raw.clear(); s.raw.addAll(points); s.shaped = true
-        fun StrokeSpec.clean() = StrokeSpec(brush.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f), diameter, color, seed, true, syms, 0f, wetMinSpacing)
+        fun StrokeSpec.clean() = StrokeSpec(brush.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f), diameter, color, seed, true, syms, 0f, wetMinSpacing, second)
         val clean = s.spec!!.clean(); val two = s.spec2?.clean()
         rebuild(s, points, 0f, clean, two)
         if (clean.brush[P.TAPER_OUT] > 0f && s.mode != 3) rebuild(s, points, s.builder!!.length, clean, two)
@@ -1023,9 +1025,9 @@ class Engine(private val app: Context) {
         val s = live ?: return; val p = predicted ?: return; val d = doc!!
         if (s.mode == 3 || s.builder == null || s.spec2 != null || s.solid != null) return
         val b = s.spec!!.brush
-        if (b[P.SCATTER] > 0f || b[P.JITTER] > 0f || b[P.SIZE_J] > 0f || b[P.HUE_J] > 0f || b[P.VAL_J] > 0f || b[P.TAPER_IN] > 0f && s.builder!!.length < b[P.TAPER_IN] * s.spec.diameter * 14f) return
+        if (b[P.SCATTER] > 0f || b[P.JITTER] > 0f || b[P.SIZE_J] > 0f || b[P.HUE_J] > 0f || b[P.SAT_J] > 0f || b[P.VAL_J] > 0f || b[P.SEC_J] > 0f || b[P.TAPER_IN] > 0f && s.builder!!.length < b[P.TAPER_IN] * s.spec.diameter * 14f) return
         val tail = s.builder!!.tail(p) ?: return
-        val tb = StrokeBuilder(StrokeSpec(b.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.TAPER_IN, 0f).with(P.PRESS_CURVE, b[P.PRESS_CURVE]), s.spec.diameter, s.spec.color, 1, true, s.spec.syms))
+        val tb = StrokeBuilder(StrokeSpec(b.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.TAPER_IN, 0f).with(P.HUE_S, 0f).with(P.SAT_S, 0f).with(P.VAL_S, 0f).with(P.SEC_S, 0f), s.spec.diameter, s.builder!!.tone, 1, true, s.spec.syms, second = s.spec.second))
         tail.forEach { tb.add(it) }; tb.finish(); if (tb.out.n == 0) return
         var r = IRect.EMPTY; for (i in 0 until tb.out.n) r = r.union(dabRect(tb.out, i)); r = r.clip(d.w, d.h)
         if (r.isEmpty || r.w.toLong() * r.h > 1_500_000) return
@@ -1295,6 +1297,15 @@ class Engine(private val app: Context) {
         val src = fxBase ?: gpu[overId]!!.color; out.copyFrom(src)
         so.cast(if (k == Filter.LIQUIFY) Shaders.CAST_WARP_FS else Shaders.CAST_BLUR_FS, out, false) { p -> p.tex("uShot", 0, fxShot).tex("uLayer", 2, src).tex("uSel", 3, sel).tex("uDisp", 4, disp?.get(0)).i("uHasSel", sel != null); if (k != Filter.LIQUIFY) p.fv("P[0]", floatArrayOf(v[0], v[1], v[2], v[3], mode.toFloat())) } }
 
+    /** Come sono distribuiti i colori del livello attivo, o della sua parte selezionata. */
+    fun histogram(cb: (Histogram?) -> Unit) = post {
+        val d = doc ?: return@post reply(cb, null); val src = gpu[d.activeId]?.color ?: return@post reply(cb, null); val w = min(d.w, 512); val h = min(d.h, 512)
+        val t = Tex(w, h, Fmt.RGBA8); t.bindFbo(); glDisable(GL_BLEND)
+        rect(prog(Shaders.COUNT_FS).tex("uTex", 0, src).tex("uSel", 1, sel).i("uHasSel", sel != null).f("uStep", d.w / w.toFloat(), d.h / h.toFloat()), IRect(0, 0, w, h), w, h); val px = readPixels(t, IRect(0, 0, w, h)); t.release()
+        val n = List(3) { IntArray(256) }; for (i in 0 until w * h) if (px[i * 4 + 3].toInt() and 255 > 127) for (c in 0..2) n[c][px[i * 4 + c].toInt() and 255]++
+        reply(cb, Histogram(n))
+    }
+
     /** L'effetto su tutto il livello, oppure solo dove passa il pennello. */
     fun filterPaint(on: Boolean) = post {
         val f = filter ?: return@post; val d = doc!!; if (live != null || f.paint == on) return@post
@@ -1326,7 +1337,7 @@ class Engine(private val app: Context) {
             // v: intensità, direzione, centro x e y.
             Filter.PERSPECTIVE -> { val p = floatArrayOf(v[0], v[2], v[3], v[1], 1 / 32f, mode.toFloat()); pass(Shaders.PERSPECTIVE, src, src, t, p, false); p[4] = 1f; pass(Shaders.PERSPECTIVE, t, src, out, p, true) }
             Filter.CLONE -> return
-            Filter.NOISE -> pass(Shaders.NOISE, src, src, out, floatArrayOf(v[0], v[1], mode.toFloat(), 0f), true)
+            Filter.NOISE -> pass(Shaders.NOISE, src, src, out, floatArrayOf(v[0], v[1], mode.toFloat(), v.getOrElse(4) { 0f }, v.getOrElse(2) { 5f }, v.getOrElse(3) { 0f }), true)
             Filter.SHARPEN -> pass(Shaders.SHARPEN, src, src, out, v, true)
             Filter.BLOOM -> { pass(Shaders.BRIGHT, src, src, t, v, false); pass(Shaders.GAUSS, t, src, t2(), v, false, 1f, 0f); pass(Shaders.GAUSS, t2(), src, t, v, false, 0f, 1f); pass(Shaders.BLOOM, t, src, out, v, true) }
             Filter.HALFTONE -> pass(Shaders.HALFTONE, src, src, out, floatArrayOf(v[0], v[1], mode.toFloat()), true)
@@ -1436,14 +1447,14 @@ class Engine(private val app: Context) {
     }
 
     /** Disegna un tratto di prova del pennello, con pressione variabile. */
-    fun brushPreview(b: Brush, w: Int, h: Int, color: Int, cb: (Bitmap) -> Unit) = post {
+    fun brushPreview(b: Brush, w: Int, h: Int, color: Int, second: Int = color, cb: (Bitmap) -> Unit) = post {
         val st = Tex(w, h, if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8).apply { clear() }; val empty = Tex(w, h, Fmt.RGBA8).apply { clear() }; val out = Tex(w, h, Fmt.RGBA8).apply { clear() }; val two = b.dual?.let { Tex(w, h, st.fmt).apply { clear() } }
         val dia = (b.diameter(b.size) * .5f).coerceIn(h * .07f, h * .36f)
         // La grana resta proporzionata alla dimensione ridotta del campione.
         fun Brush.small() = with(P.GRAIN_SCALE, (this[P.GRAIN_SCALE] * .5f).coerceAtLeast(.1f)).with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f)
         val k = b.small()
         val pts = (0..60).map { i -> val t = i / 60f; Pt(w * (.08f + .84f * t), h * .5f - sin(t * 6.283f) * h * .2f, sin(t * 3.1416f).coerceIn(.04f, 1f), t = i * 9L) }
-        fun build(total: Float, k: Brush, dia: Float) = StrokeBuilder(StrokeSpec(k, dia, color, 7, true), total).apply { pts.forEach { add(it) }; finish() }
+        fun build(total: Float, k: Brush, dia: Float) = StrokeBuilder(StrokeSpec(k, dia, color, 7, true, second = second), total).apply { pts.forEach { add(it) }; finish() }
         fun paint(k: Brush, dia: Float, t: Tex) = drawDabs(build(build(-1f, k, dia).length, k, dia).out, t, k)
         paint(k, dia, st); if (two != null) paint(b.dual!!.small(), dia * b[P.DUAL_SIZE], two)
         out.bindFbo(); glDisable(GL_BLEND)

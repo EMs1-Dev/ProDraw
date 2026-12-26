@@ -50,6 +50,8 @@ class StrokeSpec(
     /** Stabilizzazione globale scelta nelle preferenze, sommata a quella del pennello. */
     val extraSmooth: Float = 0f,
     val wetMinSpacing: Boolean = false,
+    /** Colore secondario, per i pennelli che ne usano due. */
+    val second: Int = color,
 )
 
 /**
@@ -74,12 +76,29 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     private var dir = 0f
     private var hasDir = false
     private var pressure = -1f
-    private val base = FloatArray(3)
+    /** Il colore di questo tratto, prima di ciò che cambia timbro per timbro. */
+    val tone: Int
+    private val lively = b.lively
+    private val hsv = FloatArray(3)
 
     init {
-        rgbToHsv(s.color, base)
-        base[0] = (base[0] + (rnd.nextFloat() - .5f) * b[P.HUE_S] + 1f) % 1f
-        base[2] = (base[2] + (rnd.nextFloat() - .5f) * b[P.VAL_S]).coerceIn(0f, 1f)
+        val h = rnd.nextFloat() - .5f; val v = rnd.nextFloat() - .5f
+        var c = s.color; if (b[P.SEC_S] > 0f) c = blend(c, s.second, rnd.nextFloat() * b[P.SEC_S])
+        tone = if (b[P.HUE_S] > 0f || b[P.VAL_S] > 0f || b[P.SAT_S] > 0f) shift(c, h * b[P.HUE_S], if (b[P.SAT_S] > 0f) (rnd.nextFloat() - .5f) * b[P.SAT_S] else 0f, v * b[P.VAL_S]) else c
+    }
+
+    private fun shift(c: Int, h: Float, s: Float, v: Float): Int { rgbToHsv(c, hsv); return hsvToRgb((hsv[0] + h + 2f) % 1f, (hsv[1] + s).coerceIn(0f, 1f), (hsv[2] + v).coerceIn(0f, 1f)) }
+
+    /** Il colore di un timbro, con pressione [p] e inclinazione [k] in 0..1. */
+    private fun tint(p: Float, k: Float): Int {
+        // Sotto lo zero il verso si inverte: a mano leggera il secondario, premendo il principale.
+        fun part(a: Float, t: Float) = if (a >= 0f) a * t else -a * (1f - t)
+        val w = 1f - (1f - part(b[P.PRESS_SEC], p)) * (1f - b[P.TILT_SEC] * k) * (1f - if (b[P.SEC_J] > 0f) rnd.nextFloat() * b[P.SEC_J] else 0f)
+        val c = if (w > 0f) blend(tone, s.second, w) else tone
+        val h = (rnd.nextFloat() - .5f) * b[P.HUE_J] + (b[P.PRESS_HUE] * p + b[P.TILT_HUE] * k) * .5f
+        val sa = (rnd.nextFloat() - .5f) * 2f * b[P.SAT_J] + b[P.PRESS_SAT] * p + b[P.TILT_SAT] * k
+        val v = (rnd.nextFloat() - .5f) * 2f * b[P.VAL_J] + b[P.PRESS_VAL] * p + b[P.TILT_VAL] * k
+        return if (h == 0f && sa == 0f && v == 0f) c else shift(c, h, sa, v)
     }
 
     fun add(raw: Pt) {
@@ -168,8 +187,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         var alpha = b[P.FLOW] * mix(1f, p, b[P.PRESS_OPACITY])
         val sp = min(1f, speed)
         size *= speedFactor(b[P.SPEED_SIZE], sp); alpha *= speedFactor(b[P.SPEED_FLOW], sp)
-        if (s.pen && q.tilt > .5f) {
-            val k = ((q.tilt - .5f) / .7f).coerceIn(0f, 1f)
+        val k = if (s.pen) ((q.tilt - .5f) / .7f).coerceIn(0f, 1f) else 0f
+        if (k > 0f) {
             size *= 1f + b[P.TILT_SIZE] * k; alpha *= 1f - b[P.TILT_OPACITY] * k
         }
         var tp = 1f
@@ -196,11 +215,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             val x = q.x - sin(dir) * lat + cos(dir) * lin; val y = q.y + cos(dir) * lat + sin(dir) * lin
             val flip = if (b.on(P.FLIP) && rnd.nextBoolean()) -1f else 1f
             val gx = rnd.nextFloat(); val gy = rnd.nextFloat()
-            var c = s.color
-            if (b[P.HUE_J] > 0 || b[P.SAT_J] > 0 || b[P.VAL_J] > 0 || b[P.HUE_S] > 0 || b[P.VAL_S] > 0) c = hsvToRgb(
-                (base[0] + (rnd.nextFloat() - .5f) * b[P.HUE_J] + 1f) % 1f,
-                (base[1] + (rnd.nextFloat() - .5f) * 2f * b[P.SAT_J]).coerceIn(0f, 1f),
-                (base[2] + (rnd.nextFloat() - .5f) * 2f * b[P.VAL_J]).coerceIn(0f, 1f))
+            val c = if (lively) tint(p, k) else tone
             val cr = (c shr 16 and 255) / 255f; val cg = (c shr 8 and 255) / 255f; val cb = (c and 255) / 255f
             out.add(x, y, r, rot, b[P.ROUNDNESS], al, gx, gy, cr, cg, cb, flip)
             for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), b[P.ROUNDNESS], al, gx, gy, cr, cg, cb, sy.flip(flip))
@@ -215,6 +230,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         const val DEG = (PI / 180).toFloat()
         fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
         fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }
+        /** Da [a] a [b], come mescolando due luci dello stesso peso. */
+        fun blend(a: Int, b: Int, t: Float): Int { val w = t.coerceIn(0f, 1f); return intArrayOf(16, 8, 0).fold(255 shl 24) { o, n -> val x = a shr n and 255; val y = b shr n and 255; o or ((x + (y - x) * w + .5f).toInt() shl n) } }
         fun lerp(a: Pt, b: Pt, t: Float) = Pt(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.p, b.p, t), mix(a.tilt, b.tilt, t), a.az + wrap(b.az - a.az) * t, b.t)
     }
 }

@@ -141,6 +141,6 @@ class ToolsTest {
         val (a, x) = film(false); assertFalse(x); assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, kind(a)); val (b, y) = film(true); assertEquals(if (y) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC, kind(b)); android.util.Log.i("ProDraw", "HEVC ${Mp4.hasLight} $y: ${b.length()} contro ${a.length()}")
         if (y) assertTrue("${b.length()} contro ${a.length()}", b.length() < a.length()); Film(app, android.net.Uri.fromFile(b)).use { assertEquals(640 to 480, it.w to it.h); assertTrue("${it.ms}", it.ms in 1300..1700) }
         // Il codificatore software degli emulatori si ferma a 512 punti: con un video piccolo HEVC deve servire davvero.
-        if (Mp4.hasLight) { val (d, z) = film(true, 480, 320, 400); val (e, _) = film(false, 480, 320, 400); assertTrue(z); assertEquals(MediaFormat.MIMETYPE_VIDEO_HEVC, kind(d)); android.util.Log.i("ProDraw", "HEVC piccolo: ${d.length()} contro ${e.length()}"); assertTrue("${d.length()} contro ${e.length()}", d.length() < e.length())
-            Film(app, android.net.Uri.fromFile(d)).use { assertEquals(480 to 320, it.w to it.h) } } }
+        if (Mp4.hasLight) { val (d, z) = film(true, 320, 240, 200); val (e, _) = film(false, 320, 240, 200); assertTrue(z); assertEquals(MediaFormat.MIMETYPE_VIDEO_HEVC, kind(d)); android.util.Log.i("ProDraw", "HEVC piccolo: ${d.length()} contro ${e.length()}"); assertTrue("${d.length()} contro ${e.length()}", d.length() < e.length())
+            Film(app, android.net.Uri.fromFile(d)).use { assertEquals(320 to 240, it.w to it.h) } } }
 }

@@ -134,11 +134,11 @@ vec3 bump(vec3 n,vec3 p,vec2 u,out float ao){ ao=1.; if(!uHasRelief) return n; v
  vec3 T=(dx*b.y-dy*a.y)*det,B=(dy*a.x-dx*b.x)*det; T-=n*dot(n,T); B-=n*dot(n,B); float l=dot(T,T),m=dot(B,B); if(l==0.||m==0.) return n; return normalize(T*inversesqrt(l)*q.x-B*inversesqrt(m)*q.y+n*sqrt(max(1.-dot(q,q),.01))); }
 """
     const val MODEL_FS = HEAD + """
-in vec2 vUv; in vec3 vN,vP; uniform sampler2D uTex,uMat,uSel; uniform bool uHasMat,uHasSel,uLit,uFade; uniform vec2 uFinish; out vec4 o;
+in vec2 vUv; in vec3 vN,vP; uniform sampler2D uTex,uMat,uSel; uniform bool uHasMat,uHasSel,uLit,uFade; uniform float uVeil; uniform vec2 uFinish; out vec4 o;
 """+LIT+BUMP+"""
 void main(){ vec4 c=texture(uTex,vUv); if(uFade){ o=c; return; } vec3 k=c.rgb+vec3(.74)*(1.-c.a); vec2 mg=uHasMat?texture(uMat,vUv).rg:uFinish;
  if(uLit){ vec3 n=normalize(vN); if(n.z<0.) n=-n; float ao; n=bump(n,vP,vUv,ao); k=lit(k,n,vec3(0.,0.,1.),mg.x,mg.y,ao); }
- if(uHasSel){ float s=texture(uSel,vUv).r; vec2 f=gl_FragCoord.xy; float st=smoothstep(.42,.5,abs(fract((f.x-f.y)/14.)-.5)); k=mix(mix(k*.72,mix(k,vec3(.55,.6,.7),.55),st),k,s); float g=length(vec2(dFdx(s),dFdy(s))); k=mix(k,vec3(1.,.72,.42),clamp(g*2.,0.,.9)); }
+ if(uHasSel){ float s=texture(uSel,vUv).r; vec2 f=gl_FragCoord.xy; float st=smoothstep(.42,.5,abs(fract((f.x-f.y)/14.)-.5)); k=mix(mix(k*(1.-.56*uVeil),mix(k,vec3(.55,.6,.7),min(1.1*uVeil,.96)),st),k,s); vec2 ex=dFdx(vUv),ey=dFdy(vUv); float g=length(vec2(texture(uSel,vUv+ex).r-texture(uSel,vUv-ex).r,texture(uSel,vUv+ey).r-texture(uSel,vUv-ey).r)); k=mix(k,vec3(1.,.72,.42),clamp(g*1.2,0.,.9)); }
  o=vec4(k,1.); }"""
     /** L'ambiente come sfondo, sfocato perché resti dietro. */
     const val BACKDROP_FS = HEAD + "uniform vec2 uScreen; out vec4 o;\n" + LIT + """
@@ -214,7 +214,7 @@ uniform sampler2D uTex; uniform vec2 uOutSize,uOff; uniform bool uP3; out vec4 o
 
     // ---- Schermo ----
     const val PRESENT_FS = HEAD + """
-uniform sampler2D uTex,uSel; uniform mat3 uInv; uniform vec2 uScreen,uCanvas; uniform float uScale; uniform vec3 uBg; uniform bool uHasSel,uNearest;
+uniform sampler2D uTex,uSel; uniform mat3 uInv; uniform vec2 uScreen,uCanvas; uniform float uScale; uniform vec3 uBg; uniform bool uHasSel,uNearest; uniform float uVeil;
 uniform int uGuide,uSym,uVpN; uniform float uGStep,uGAng,uGAlpha,uGThick; uniform vec2 uGC; uniform vec3 uGCol; uniform vec2 uVp[3]; uniform highp sampler3D uLut; uniform bool uProof,uP3,uDeep; out vec4 o;
 """+GAMMA+"""float ln(float d,float s){ d=abs(fract(d/s+.5)-.5)*s; return clamp(uGThick*.5-d*uScale+.5,0.,1.); }
 float one(float d){ return clamp(uGThick*.5-abs(d)*uScale+.5,0.,1.); }
@@ -225,7 +225,7 @@ void main(){ vec2 f=vec2(gl_FragCoord.x,uScreen.y-gl_FragCoord.y); vec2 p=(uInv*
  else { float n=clamp(ceil(.75/uScale),1.,4.); vec2 dx=uInv[0].xy,dy=uInv[1].xy; for(float y=0.;y<n;y++)for(float x=0.;x<n;x++){ vec2 k=(vec2(x,y)+.5)/n-.5; c+=textureLod(uTex,(p+dx*k.x+dy*k.y)/uCanvas,0.);} c/=n*n; }
  vec2 ck=floor(f/10.); vec3 chk=mix(vec3(.78),vec3(.92),mod(ck.x+ck.y,2.)); if(c.a>0.&&(uProof||uP3)){ vec3 k=min(c.rgb/c.a,1.); if(uProof)k=texture(uLut,k*(32./33.)+.5/33.).rgb; else k=enc(vec3(1.2249402*lin(k).r-.2249402*lin(k).g,-.0420569*lin(k).r+1.0420569*lin(k).g,-.0196376*lin(k).r-.0786361*lin(k).g+1.0982735*lin(k).b)); c.rgb=k*c.a; }
  vec3 r=c.rgb+chk*(1.-c.a);
- if(uHasSel){ float s=texture(uSel,p/uCanvas).r; float st=smoothstep(.42,.5,abs(fract((f.x+f.y)/14.)-.5)*1.); vec3 dim=mix(r*.72,mix(r,vec3(.55,.6,.7),.55),st); r=mix(dim,r,s); float g=length(vec2(dFdx(s),dFdy(s))); r=mix(r,vec3(1.,.72,.42),clamp(g*2.,0.,.9)); }
+ if(uHasSel){ float s=texture(uSel,p/uCanvas).r; float st=smoothstep(.42,.5,abs(fract((f.x+f.y)/14.)-.5)*1.); vec3 dim=mix(r*(1.-.56*uVeil),mix(r,vec3(.55,.6,.7),min(1.1*uVeil,.96)),st); r=mix(dim,r,s); vec2 ex=uInv[0].xy/uCanvas,ey=uInv[1].xy/uCanvas,u=p/uCanvas; float g=length(vec2(texture(uSel,u+ex).r-texture(uSel,u-ex).r,texture(uSel,u+ey).r-texture(uSel,u-ey).r)); r=mix(r,vec3(1.,.72,.42),clamp(g*1.2,0.,.9)); }
  float g=0.; vec2 q=p-uGC;
  if(uGuide==1){ vec2 v=rot(q,uGAng); g=max(ln(v.x,uGStep),ln(v.y,uGStep)); }
  else if(uGuide==2){ for(int i=0;i<3;i++) g=max(g,ln(rot(q,uGAng+radians(30.+60.*float(i))).y,uGStep)); }
@@ -249,6 +249,11 @@ void main(){ vec2 z=vec2(textureSize(uTex,0)); if(uInterp==0){ o=texelFetch(uTex
     const val CUT_FS = HEAD + """
 uniform sampler2D uTex,uSel; uniform bool uHasSel; uniform float uKeep; out vec4 o;
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float s=uHasSel?texelFetch(uSel,q,0).r:1.; o=texelFetch(uTex,q,0)*mix(1.-s,s,uKeep); }"""
+
+    /** I colori di un livello così come sono, a campione uno ogni uStep: per contarli. L'opacità dice se il punto conta. */
+    const val COUNT_FS = HEAD + """
+uniform sampler2D uTex,uSel; uniform bool uHasSel; uniform vec2 uStep; out vec4 o;
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy*uStep); vec4 c=texelFetch(uTex,q,0); o=vec4(c.a>0.?min(c.rgb/c.a,1.):vec3(0.),c.a*(uHasSel?texelFetch(uSel,q,0).r:1.)); }"""
 
     // ---- Fluidifica ----
     const val LIQ_FS = HEAD + """
@@ -291,8 +296,9 @@ k+=.35*(vec3(P[0],P[1],P[2])*s+vec3(P[3],P[4],P[5])*m+vec3(P[6],P[7],P[8])*h); r
     /** Sfocatura che si allarga da un punto. Due passaggi: P[4] è la lunghezza del passaggio, il secondo riempie gli spazi del primo. */
     val PERSPECTIVE = fx("""vec2 c=vec2(P[1],P[2]),d=uv-c; float a=P[0]*P[0]*.6*P[4]; if(P[5]>.5) a*=smoothstep(0.,1.,dot(d,vec2(cos(P[3]),sin(P[3])))/(length(sz)*.35)); if(a<=0.)return texelFetch(uSrc,q,0);
 vec4 s=vec4(0.); for(float i=0.;i<32.;i++) s+=at(c+d*(1.-a*((i+.5)/32.-.5))); return s/32.;""")
-    val NOISE = fx("""vec4 c=texelFetch(uSrc,q,0); vec3 k=un(c); vec2 p=uv/max(P[1],1.); vec3 n; if(P[2]<.5){ n=vec3(h21(floor(p)),h21(floor(p)+71.3),h21(floor(p)+133.7)); }
-else { float a=0.,g=.5; vec2 z=p*.12; for(int i=0;i<5;i++){ float v=vn(z); a+=g*(P[2]<1.5?v:abs(v*2.-1.)); z=z*2.03+17.; g*=.5; } n=vec3(a); } if(P[3]<.5)n=vec3(n.r); k+=(n-.5)*P[0]; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
+    val NOISE = fx("""vec4 c=texelFetch(uSrc,q,0); vec3 k=un(c); vec2 p=uv/max(P[1],1.); vec3 n=vec3(0.); if(P[2]<.5){ n=vec3(h21(floor(p)),h21(floor(p)+71.3),h21(floor(p)+133.7)); }
+else { vec2 w=p*.12; if(P[5]>0.) w+=(vec2(vn(w*1.3+5.2)+.5*vn(w*2.9+31.7),vn(w*1.3+91.4)+.5*vn(w*2.9+57.1))-.75)*P[5]*5.;
+for(int j=0;j<(P[3]<.5?1:3);j++){ float a=0.,g=.5,t=0.; vec2 z=w+float(j)*vec2(37.1,81.7); for(int i=0;i<int(P[4]+.5);i++){ float v=vn(z); a+=g*(P[2]<1.5?v:abs(v*2.-1.)); t+=g; z=z*2.03+17.; g*=.5; } n[j]=a/t*.96875; } } if(P[3]<.5)n=vec3(n.r); k+=(n-.5)*P[0]; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
     val SHARPEN = fx("""vec4 c=texelFetch(uSrc,q,0); float r=P[1]; vec4 b=(at(uv+vec2(r,0))+at(uv-vec2(r,0))+at(uv+vec2(0,r))+at(uv-vec2(0,r)))*.15+(at(uv+vec2(r,r)*.7)+at(uv-vec2(r,r)*.7)+at(uv+vec2(r,-r)*.7)+at(uv+vec2(-r,r)*.7))*.1; vec3 k=un(c)+(un(c)-un(b))*P[0]*3.; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
     val BRIGHT = fx("""vec4 c=texelFetch(uSrc,q,0); return c*smoothstep(P[1]-.15,P[1]+.15,lum(un(c)));""")
     val BLOOM = fx("""vec4 c=texelFetch(uOrig,q,0),b=texelFetch(uSrc,q,0)*P[2]*2.; return vec4(1.-(1.-c.rgb)*(1.-min(b.rgb,1.)),max(c.a,min(1.,c.a+b.a*(1.-c.a))));""")

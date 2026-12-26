@@ -2,8 +2,16 @@ package com.enricomika.prodraw.engine
 
 import kotlin.math.max
 
-/** Un cursore di una regolazione. */
-class Knob(val label: String, val min: Float, val max: Float, val def: Float)
+/** Un cursore di una regolazione. [step]: va di uno in uno. [toggle]: è un interruttore, 0 o 1. */
+class Knob(val label: String, val min: Float, val max: Float, val def: Float, val step: Boolean = false, val toggle: Boolean = false)
+
+/** Quanti punti di un livello hanno ogni valore di rosso, verde e blu. */
+class Histogram(val counts: List<IntArray>) {
+    /** Altezze in 0..1 dei canali [show], in [n] colonne con la stessa scala. Nero e bianco pieni non contano nella scala: di solito schiaccerebbero tutto il resto. */
+    fun heights(show: List<Int>, n: Int = 64): List<FloatArray> { val k = 256 / n; val s = show.map { c -> IntArray(n) { i -> (0 until k).sumOf { counts[c][i * k + it] } } }
+        val top = s.maxOf { a -> (1 until n - 1).maxOf { a[it] } }.takeIf { it > 0 } ?: s.maxOf { it.max() }.coerceAtLeast(1)
+        return s.map { a -> FloatArray(n) { (a[it] / top.toFloat()).coerceAtMost(1f) } } }
+}
 
 enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<String> = emptyList()) {
     HSB("Tonalità, saturazione, luminosità", listOf(Knob("Tonalità", -.5f, .5f, 0f), Knob("Saturazione", 0f, 2f, 1f), Knob("Luminosità", -1f, 1f, 0f))),
@@ -13,7 +21,7 @@ enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<Stri
     GAUSS("Sfocatura gaussiana", listOf(Knob("Raggio", 0f, 200f, 12f))),
     MOTION("Sfocatura movimento", listOf(Knob("Distanza", 0f, 400f, 60f), Knob("Angolo", 0f, 3.1416f, 0f))),
     PERSPECTIVE("Sfocatura prospettica", listOf(Knob("Intensità", 0f, 1f, .35f), Knob("Direzione", 0f, 6.2832f, 0f)), listOf("Posizionale", "Direzionale")),
-    NOISE("Rumore", listOf(Knob("Quantità", 0f, 1f, .25f), Knob("Scala", 1f, 40f, 1f)), listOf("Fine", "Nuvole", "Creste")),
+    NOISE("Rumore", listOf(Knob("Quantità", 0f, 1f, .25f), Knob("Scala", 1f, 40f, 1f), Knob("Ottave", 1f, 8f, 5f, step = true), Knob("Turbolenza", 0f, 1f, 0f), Knob("A colori", 0f, 1f, 0f, toggle = true)), listOf("Fine", "Nuvole", "Creste")),
     SHARPEN("Nitidezza", listOf(Knob("Quantità", 0f, 1f, .4f), Knob("Raggio", .5f, 6f, 1.2f))),
     BLOOM("Bagliore", listOf(Knob("Raggio", 2f, 200f, 50f), Knob("Soglia", 0f, 1f, .6f), Knob("Intensità", 0f, 1f, .5f))),
     HALFTONE("Mezzetinte", listOf(Knob("Punto", 3f, 60f, 12f), Knob("Angolo", 0f, 1.5708f, .4f)), listOf("Colore", "Bianco e nero")),

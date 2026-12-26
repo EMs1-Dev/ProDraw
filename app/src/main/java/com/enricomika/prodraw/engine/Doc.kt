@@ -196,6 +196,13 @@ data class Doc(
     val tileCount get() = cols * rows
     val active get() = layers.first { it.id == activeId }
     val activeIndex get() = layers.indexOfFirst { it.id == activeId }
+    /** Il rettangolo che contiene tutto ciò che c'è sul livello. */
+    fun extent(l: Layer): IRect { val on = l.tiles.indices.filter { l.tiles[it] != null }; var b = IRect.EMPTY; val all = on.fold(IRect.EMPTY) { a, i -> a.union(tileRect(i)) }
+        // Prima i riquadri ai margini: quelli interni di solito non serve aprirli.
+        for (i in on.sortedBy { i -> tileRect(i).let { minOf(it.l - all.l, it.t - all.t, all.r - it.r, all.b - it.b) } }) { val r = tileRect(i); if (!b.isEmpty && r.l >= b.l && r.t >= b.t && r.r <= b.r && r.b <= b.b) continue
+            val px = l.tiles[i]!!.raw(); val n = px.size / (r.w * r.h); val k = Masks.bounds(ByteArray(r.w * r.h) { q -> if (n == 8) (px[q * 8 + 6].toInt() or px[q * 8 + 7].toInt()).toByte() else px[q * n + 3] }, r.w, r.h); if (!k.isEmpty) b = b.union(IRect(r.l + k.l, r.t + k.t, r.l + k.r, r.t + k.b)) }
+        return b }
+
     fun tileRect(i: Int): IRect {
         val x = i % cols * TILE; val y = i / cols * TILE
         return IRect(x, y, minOf(x + TILE, w), minOf(y + TILE, h))

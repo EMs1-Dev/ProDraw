@@ -50,8 +50,21 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     HUE_J(Group.COLOR, "Tonalità (per timbro)", 0f, 1f, 0f),
     SAT_J(Group.COLOR, "Saturazione (per timbro)", 0f, 1f, 0f),
     VAL_J(Group.COLOR, "Luminosità (per timbro)", 0f, 1f, 0f),
+    /** Quanto del colore secondario entra a caso nel timbro. */
+    SEC_J(Group.COLOR, "Colore secondario (per timbro)", 0f, 1f, 0f),
     HUE_S(Group.COLOR, "Tonalità (per tratto)", 0f, 1f, 0f),
+    SAT_S(Group.COLOR, "Saturazione (per tratto)", 0f, 1f, 0f),
     VAL_S(Group.COLOR, "Luminosità (per tratto)", 0f, 1f, 0f),
+    SEC_S(Group.COLOR, "Colore secondario (per tratto)", 0f, 1f, 0f),
+    // Premendo o inclinando del tutto la tonalità gira di mezzo cerchio. Verso il secondario, sotto lo zero si parte da lui e si arriva al principale.
+    PRESS_HUE(Group.COLOR, "Pressione → tonalità", -1f, 1f, 0f),
+    PRESS_SAT(Group.COLOR, "Pressione → saturazione", -1f, 1f, 0f),
+    PRESS_VAL(Group.COLOR, "Pressione → luminosità", -1f, 1f, 0f),
+    PRESS_SEC(Group.COLOR, "Pressione → colore secondario", -1f, 1f, 0f),
+    TILT_HUE(Group.COLOR, "Inclinazione → tonalità", -1f, 1f, 0f),
+    TILT_SAT(Group.COLOR, "Inclinazione → saturazione", -1f, 1f, 0f),
+    TILT_VAL(Group.COLOR, "Inclinazione → luminosità", -1f, 1f, 0f),
+    TILT_SEC(Group.COLOR, "Inclinazione → colore secondario", 0f, 1f, 0f),
 
     SPEED_SIZE(Group.DYNAMICS, "Velocità → dimensione", -1f, 1f, 0f),
     SPEED_FLOW(Group.DYNAMICS, "Velocità → flusso", -1f, 1f, 0f),
@@ -92,9 +105,16 @@ data class Brush(
     operator fun get(p: P) = values[p] ?: p.def
     fun on(p: P) = get(p) > .5f
     fun with(p: P, v: Float) = copy(values = values + (p to v))
+    /** Usa anche il colore secondario? */
+    val twoTone get() = SECOND.any { kotlin.math.abs(this[it]) > .004f }
+    /** Il colore cambia lungo il tratto, o da un tratto all'altro? */
+    val lively get() = TINTS.any { this[it] != 0f }
     /** Diametro in pixel per una posizione 0..1 del cursore; progressione quadratica per i tratti sottili. */
     fun diameter(s: Float) = this[P.MIN_SIZE] + (this[P.MAX_SIZE] - this[P.MIN_SIZE]).coerceAtLeast(0f) * s * s
 }
+
+private val SECOND = listOf(P.SEC_J, P.SEC_S, P.PRESS_SEC, P.TILT_SEC)
+private val TINTS = P.entries.filter { it.group == Group.COLOR }
 
 const val MINE = "Personali"
 val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
@@ -108,6 +128,7 @@ object Defaults {
     val brushes: List<Brush> = listOf(
         // Schizzo
         b("matita-hb", "Matita HB", "Schizzo", "", "carta", .3f, .9f, P.SPACING to .12f, P.HARDNESS to .55f, P.GRAIN_DEPTH to .85f, P.GRAIN_CONTRAST to 1.9f, P.GRAIN_BRIGHT to .12f, P.GRAIN_SCALE to .55f, P.FLOW to .55f, P.PRESS_SIZE to .35f, P.PRESS_OPACITY to .85f, P.PRESS_CURVE to 1.2f, P.TILT_SIZE to 4f, P.TILT_OPACITY to .6f, P.MIN_SIZE to 1.5f, P.MAX_SIZE to 36f),
+        b("matita-bicolore", "Matita bicolore", "Schizzo", "", "carta", .35f, .95f, P.SPACING to .12f, P.HARDNESS to .5f, P.GRAIN_DEPTH to .8f, P.GRAIN_CONTRAST to 1.9f, P.GRAIN_BRIGHT to .15f, P.GRAIN_SCALE to .6f, P.FLOW to .6f, P.PRESS_SIZE to .3f, P.PRESS_OPACITY to .7f, P.TILT_SIZE to 4f, P.TILT_SEC to 1f, P.MIN_SIZE to 2f, P.MAX_SIZE to 40f),
         b("matita-6b", "Matita morbida 6B", "Schizzo", "punta-ruvida", "carta", .4f, .95f, P.SPACING to .1f, P.SCATTER to 1f, P.GRAIN_DEPTH to .9f, P.GRAIN_CONTRAST to 2.2f, P.GRAIN_BRIGHT to .1f, P.GRAIN_SCALE to .7f, P.FLOW to .5f, P.PRESS_SIZE to .4f, P.PRESS_OPACITY to .8f, P.TILT_SIZE to 4f, P.TILT_OPACITY to .5f, P.MIN_SIZE to 2f, P.MAX_SIZE to 70f),
         b("portamine", "Portamine", "Schizzo", "", "carta", .25f, .9f, P.SPACING to .15f, P.HARDNESS to .8f, P.GRAIN_DEPTH to .5f, P.GRAIN_SCALE to .4f, P.GRAIN_CONTRAST to 1.5f, P.GRAIN_BRIGHT to .2f, P.FLOW to .7f, P.PRESS_OPACITY to .7f, P.PRESS_SIZE to .1f, P.STREAMLINE to .15f, P.MIN_SIZE to 1.5f, P.MAX_SIZE to 14f),
         b("matita-blu", "Matita da bozza", "Schizzo", "punta-ruvida", "carta", .35f, .6f, P.SPACING to .1f, P.SCATTER to 1f, P.GRAIN_DEPTH to .8f, P.GRAIN_CONTRAST to 1.6f, P.GRAIN_BRIGHT to .15f, P.FLOW to .4f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .6f, P.MAX_SIZE to 60f),
@@ -125,6 +146,7 @@ object Defaults {
         b("penna-orientata", "Penna orientabile", "Calligrafia", size = .35f, v = arrayOf(P.SPACING to .02f, P.STREAMLINE to .4f, P.ROUNDNESS to .2f, P.AZIMUTH to 1f, P.PRESS_SIZE to .2f, P.MAX_SIZE to 120f)),
         // Pittura
         b("tondo", "Tondo", "Pittura", "setole", "", .4f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.PRESS_SIZE to .7f, P.PRESS_OPACITY to .3f, P.FLOW to .8f, P.MAX_SIZE to 220f),
+        b("due-tinte", "Due tinte", "Pittura", "setole", "", .45f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.PRESS_SIZE to .5f, P.FLOW to .85f, P.PRESS_SEC to 1f, P.PRESS_CURVE to 1.3f, P.MAX_SIZE to 220f),
         b("olio", "Olio", "Pittura", "setole", "tela", .4f, 1f, P.SPACING to .08f, P.FOLLOW to 1f, P.PRESS_SIZE to .35f, P.WET to 1f, P.DILUTION to .35f, P.PULL to .75f, P.CHARGE to .85f, P.GRAIN_DEPTH to .25f, P.VAL_J to .03f, P.MAX_SIZE to 220f),
         b("piatto", "Piatto", "Pittura", "piatto", "", .4f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.PRESS_OPACITY to .4f, P.FLOW to .85f, P.VAL_S to .02f, P.MAX_SIZE to 260f),
         b("guazzo", "Guazzo", "Pittura", "macchia", "carta", .4f, .95f, P.SPACING to .06f, P.SCATTER to .3f, P.PRESS_SIZE to .4f, P.GRAIN_DEPTH to .35f, P.GRAIN_CONTRAST to 1.8f, P.GRAIN_BRIGHT to .25f, P.FLOW to .9f, P.WET to 1f, P.DILUTION to .15f, P.PULL to .4f, P.MAX_SIZE to 240f),

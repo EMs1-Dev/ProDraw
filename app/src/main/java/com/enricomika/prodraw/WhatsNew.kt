@@ -2,21 +2,18 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.4"
+    const val VERSION = "0.5"
     val news = listOf(
-        "La risposta della penna si modella con una curva di pressione, con un foglietto per provarla. Sta nelle preferenze.",
-        "Dalla galleria si esportano o condividono più disegni insieme, anche in un solo PDF.",
-        "Mappa sfumatura con i colori che vuoi tu, da salvare e riusare.",
-        "Più menu rapidi, ognuno con il suo nome e le sue voci.",
-        "Il tratto assistito si accende livello per livello.",
-        "Tavolozza dai colori di uno scatto della fotocamera.",
-        "In Fluidifica arrivano Distorsione e Inerzia, in Altera una griglia fino a 7 × 7.",
-        "Texture dei modelli 3D esportate una per una, e video e time-lapse in HEVC, più leggeri.",
+        "Nel pannello Colore c'è anche un colore secondario, da scambiare con il principale con un tocco.",
+        "Il colore del pennello può seguire la pressione e l'inclinazione della penna, o passare al secondario. Prova “Due tinte” e “Matita bicolore”.",
+        "Trasforma si allinea alla tela e agli altri livelli, con righe che lo mostrano e una distanza da regolare. Sta sotto la calamita.",
+        "Nelle Curve si vede l'istogramma del livello.",
+        "Il Rumore può essere a colori, con ottave e turbolenza.",
+        "Il velo fuori dalla selezione si regola, fino a toglierlo.",
     )
     val fixes = listOf(
-        "Le impostazioni della schermata iniziale si aprono e si chiudono con la stessa animazione dei pannelli.",
-        "In Altera i punti della griglia stanno proprio sul disegno, e spostarne uno muove solo le caselle vicine.",
-        "Nelle curve le maniglie agli angoli si vedevano a metà.",
+        "Con i pennelli che cambiano colore a ogni tratto, la punta del tratto poteva mostrare per un attimo un altro colore.",
+        "Il contorno della selezione mancava su alcuni lati.",
     )
 
     enum class Intro { None, Welcome, News }

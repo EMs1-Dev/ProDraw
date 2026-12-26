@@ -48,6 +48,8 @@ import com.enricomika.prodraw.engine.animated
 import com.enricomika.prodraw.engine.frameIndex
 import com.enricomika.prodraw.engine.movingFrame
 import com.enricomika.prodraw.engine.sequence
+import com.enricomika.prodraw.input.Aligner
+import com.enricomika.prodraw.input.SnapLine
 import com.enricomika.prodraw.input.TMode
 import com.enricomika.prodraw.input.TransformBox
 import com.enricomika.prodraw.input.View2D
@@ -148,6 +150,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var library by mutableStateOf<List<Brush>>(emptyList()); private set
     var color by mutableStateOf(settings.color); private set
     var previousColor by mutableStateOf(settings.color); private set
+    /** Colore secondario: entra nei pennelli che ne usano due. */
+    var second by mutableStateOf(settings.second); private set
+    /** Nel pannello Colore si sta scegliendo il secondario. */
+    var onSecond by mutableStateOf(false)
+    /** Il colore che il pannello mostra e cambia. */
+    val tint get() = if (onSecond) second else color
+    fun chooseTint(c: Int) { if (onSecond) { second = c or (255 shl 24); settings.second = toShared(second) } else chooseColor(c) }
+    fun swapTints() { val c = color; chooseColor(second); second = c; settings.second = toShared(c) }
     var history by mutableStateOf(settings.history); private set
     var palettes by mutableStateOf(settings.palettes); private set
     var picking by mutableStateOf(false)
@@ -156,7 +166,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var filling by mutableStateOf(false); private set
     val smudging get() = tool == Tool.SMUDGE
 
-    private fun applyTheme() { engine.background = if (prefs.light) floatArrayOf(.84f, .84f, .86f) else floatArrayOf(.082f, .082f, .094f); engine.requestFrame() }
+    private fun applyTheme() { engine.background = if (prefs.light) floatArrayOf(.84f, .84f, .86f) else floatArrayOf(.082f, .082f, .094f); engine.veil = prefs.veil; engine.requestFrame() }
 
     val cfg get() = tools.getValue(tool)
     val brush get() = brushOf(cfg.brush)
@@ -281,7 +291,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun fromShared(c: Int) = if (space.p3) Gamut.convert(c, true) else c
     fun toShared(c: Int) = if (space.p3) Gamut.convert(c, false) else c
     private fun applySpace(s: Space) {
-        if (s.p3 != space.p3) { val f = { c: Int -> Gamut.convert(c, s.p3) }; color = f(color); previousColor = f(previousColor); history = history.map(f); usedColor = 0 }
+        if (s.p3 != space.p3) { val f = { c: Int -> Gamut.convert(c, s.p3) }; color = f(color); second = f(second); previousColor = f(previousColor); history = history.map(f); usedColor = 0 }
         val reload = s.cmyk && (!space.cmyk || s.icc != space.icc || press == null); space = s
         if (!s.cmyk) { press = null; engine.setPress(null) }
         else if (reload) viewModelScope.launch {
@@ -682,7 +692,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         fillEnd(true); if (panel != null && panel != Panel.STUDIO) panel = null; drawn = null; quickAt = null; worked(false)
         if (cloning) { val c = tools.getValue(Tool.BRUSH); cloneHome = cloneAt; cloneShift = cloneAt - V(p.x, p.y); engine.strokeBegin(Tool.CLONE, brushOf(c.brush), diameter(Tool.BRUSH), c.opacity, color, pen, prefs.smooth, p, cloneAt); return }
         val t = if (eraser) Tool.ERASER else tool; val c = tools.getValue(t); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); useBrush(c.brush)
-        engine.strokeBegin(t, brushOf(c.brush), diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p)
+        engine.strokeBegin(t, brushOf(c.brush), diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second)
     }
     fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM || mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
     fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM || mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
@@ -732,16 +742,21 @@ class Editor(app: Application) : AndroidViewModel(app) {
     // trasformazione
     var box by mutableStateOf<TransformBox?>(null); private set
     var tMode by mutableStateOf(TMode.UNIFORM); private set
-    var tSnap by mutableStateOf(false)
+    /** Le righe degli allineamenti raggiunti, finché si trascina. */
+    var snapLines by mutableStateOf<List<SnapLine>>(emptyList()); private set
+    /** Dove sono i contenuti degli altri livelli visibili, a cui agganciarsi. */
+    private var others = emptyList<IRect>()
+    private fun lookAround(moved: Collection<Int>) { others = emptyList(); val d = engine.state.value.doc ?: return; if (solid) return
+        viewModelScope.launch { val r = withContext(Dispatchers.Default) { d.layers.filter { it.id !in moved && !it.material && d.shown(it) }.map { d.extent(it) } }; if (mode == Mode.TRANSFORM) others = r } }
     var interp by mutableStateOf(1); private set
     private var grab: ((V) -> Unit)? = null
 
     fun startTransform(ids: Collection<Int> = picked) {
         if (mode == Mode.TRANSFORM) { endTransform(true); return }
         leaveMode(); panel = null; if (blocked(ids)) return
-        engine.transformStart(ids) { i -> if (i == null) message = "Non c'è niente da trasformare su questo livello" else desk().let { (w, h) -> begin(TransformBox.of(i.bounds, w, h)) } }
+        engine.transformStart(ids) { i -> if (i == null) message = "Non c'è niente da trasformare su questo livello" else desk().let { (w, h) -> begin(TransformBox.of(i.bounds, w, h), ids) } }
     }
-    private fun begin(b: TransformBox) { box = b; mode = Mode.TRANSFORM; if (tMode == TMode.WARP) tMode = TMode.UNIFORM; push() }
+    private fun begin(b: TransformBox, ids: Collection<Int> = emptyList()) { box = b; mode = Mode.TRANSFORM; engine.state.value.doc?.let { d -> lookAround(d.roots(ids).flatMap { it.leaves() }.map { it.id }.ifEmpty { listOf(d.activeId) }) }; if (tMode == TMode.WARP) tMode = TMode.UNIFORM; push() }
     fun insert(b: Bitmap, name: String) { leaveMode(); panel = null
         engine.insertBitmap(b, name) { i -> val (w, h) = desk(); val room = if (solid) .4f else .9f; if (i != null) { val t = TransformBox.of(i.bounds, b.width, b.height); val k = min(1f, min(w * room / b.width, h * room / b.height)); begin(t.scale(k).let { it.move(V(w / 2f, h / 2f) - it.center) }) } } }
 
@@ -763,21 +778,21 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun edit(f: (TransformBox) -> TransformBox) { box = box?.let(f); push() }
     fun chooseTMode(m: TMode) { tMode = m; if (m == TMode.WARP) edit { it.startWarp() } }
     fun chooseInterp(i: Int) { interp = i; push() }
-    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val t = box?.affine(); mode = Mode.DRAW; box = null; grab = null; engine.transformEnd(ok, t) }
+    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val t = box?.affine(); mode = Mode.DRAW; box = null; grab = null; snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok, t) }
 
     private fun grabBox(c: V, s: V): (V) -> Unit {
         val b = box!!; val r = 30 * a.resources.displayMetrics.density
         fun near(p: V, rr: Float = r) = (view.toScreen(p) - s).len < rr
         val top = view.toScreen(b.mid(0)); val out = top - view.toScreen(b.center); val rh = top + out * (HANDLE * a.resources.displayMetrics.density / max(1f, out.len))
+        val (w, h) = desk(); fun aligner() = if (prefs.snap) Aligner(w.toFloat(), h.toFloat(), others, prefs.snapReach / view.scale) else null
+        fun put(n: TransformBox, al: Aligner?) { edit { n }; snapLines = al?.lines(n).orEmpty() }
         if (tMode == TMode.WARP && b.warp != null) { val i = b.warp.indices.minBy { (view.toScreen(b.warp[it]) - s).len }; if (near(b.warp[i])) return { p -> edit { b.dragWarp(i, p) } } }
         else {
-            if ((rh - s).len < r) { val a0 = (c - b.center).let { kotlin.math.atan2(it.y, it.x) }; return { p -> var d = (p - b.center).let { kotlin.math.atan2(it.y, it.x) } - a0; if (tSnap) d = TransformBox.snapAngle(b.angle + d) - b.angle; edit { b.rotate(d) } } }
-            val i = b.quad.indices.minBy { (view.toScreen(b.quad[it]) - s).len }; if (near(b.quad[i])) return { p -> edit { b.dragCorner(i, p, tMode) } }
-            for (k in 0..3) if (near(b.mid(k), r * .8f)) return { p -> edit { b.dragSide(k, p, tMode) } }
+            if ((rh - s).len < r) { val a0 = (c - b.center).let { kotlin.math.atan2(it.y, it.x) }; return { p -> var d = (p - b.center).let { kotlin.math.atan2(it.y, it.x) } - a0; if (prefs.snapTurn) d = TransformBox.snapAngle(b.angle + d) - b.angle; edit { b.rotate(d) } } }
+            val i = b.quad.indices.minBy { (view.toScreen(b.quad[it]) - s).len }; if (near(b.quad[i])) return { p -> val al = aligner(); put(al?.corner(b, i, p, tMode) ?: b.dragCorner(i, p, tMode), al) }
+            for (k in 0..3) if (near(b.mid(k), r * .8f)) return { p -> val al = aligner(); put(al?.side(b, k, p, tMode) ?: b.dragSide(k, p, tMode), al) }
         }
-        return { p -> var d = p - c
-            if (tSnap) { val (w, h) = desk(); val ce = b.center + d; val t = 14 / view.scale; if (abs(ce.x - w / 2f) < t) d = V(w / 2f - b.center.x, d.y); if (abs(ce.y - h / 2f) < t) d = V(d.x, h / 2f - b.center.y) }
-            edit { b.move(d) } }
+        return { p -> val al = aligner(); val n = b.move(p - c); put(al?.moved(n) ?: n, al) }
     }
 
     // regolazioni
@@ -793,10 +808,13 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun dropGradient(g: Gradient) { myGradients = myGradients - g; settings.gradients = myGradients }
     private fun identity() = List(4) { listOf(0f to 0f, 1f to 1f) }
 
+    /** Le ombre e le luci del livello prima delle curve. */
+    var histogram by mutableStateOf<com.enricomika.prodraw.engine.Histogram?>(null); private set
+
     fun startFilter(f: Filter) { if (f == Filter.LIQUIFY && !engine.liquifySupported) { message = "Fluidifica richiede una GPU con texture a virgola mobile"; return }
         leaveMode(); panel = null; val d = engine.state.value.doc ?: return; focus = desk().let { (w, h) -> V(w / 2f, h / 2f) }; if (blocked()) return
         if (f == Filter.CLONE) { if (!d.shown(d.active)) { message = "Il livello attivo è nascosto"; return }; engine.edit { it.copy(editMask = false).takeIf { _ -> it.editMask } }; filter = f; knobs = FloatArray(0); filterMode = 0; tool = Tool.BRUSH; cloneAt = focus; cloneLock = false; mode = Mode.FILTER; return }
-        engine.filterStart(f) { ok -> if (ok) { filter = f; fxPaint = false; knobs = f.defaults(); filterMode = 0; curves = identity(); mode = Mode.FILTER; runFilter() } } }
+        engine.filterStart(f) { ok -> if (ok) { filter = f; fxPaint = false; knobs = f.defaults(); filterMode = 0; curves = identity(); mode = Mode.FILTER; histogram = null; if (f == Filter.CURVES) engine.histogram { histogram = it }; runFilter() } } }
     fun knob(i: Int, v: Float) { knobs = knobs.copyOf().also { it[i] = v }; runFilter() }
     fun chooseFilterMode(m: Int) { filterMode = m; runFilter() }
     fun updateCurves(c: List<List<Pair<Float, Float>>>) { curves = c; runFilter() }
@@ -896,13 +914,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Mode.SHAPE -> if (tap && !shapeHit) endShape(true)
             Mode.RECOLOR -> recolorEnd(true)
             Mode.FILTER -> if (cloning && tap) { cloneLock = !cloneLock; haptic() } else if (filter == Filter.LIQUIFY && !tap && grab == null) coast(c)
+            Mode.TRANSFORM -> snapLines = emptyList()
             Mode.GUIDE -> if (tap && guide.type == GuideType.PERSPECTIVE && guideHit == null && guide.vps.size < 3) updateGuide(guide.copy(vps = guide.vps + (c.x to c.y)))
             else -> {}
         }
         grab = null
     }
 
-    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); else -> {} }; grab = null }
+    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); else -> {} }; grab = null; snapLines = emptyList() }
 
     private var shapeHit = false
     private var guideHit: Int? = null

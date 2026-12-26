@@ -2,7 +2,7 @@
 
 App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
 
-La versione 0.4 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+La versione 0.5 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
 
 ## Installare
 Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
@@ -11,7 +11,8 @@ Gli aggiornamenti si installano sopra la versione precedente senza perdere i dis
 
 ## Cosa fa
 - Pennelli modificabili, pressione (con una curva da modellare) e inclinazione della penna, esclusione del palmo, forme automatiche
-- Livelli con gruppi, maschere, ritaglio e fusioni; selezioni, trasformazioni, testo, regolazioni
+- Due colori, principale e secondario, che il pennello può mescolare con la pressione e l'inclinazione
+- Livelli con gruppi, maschere, ritaglio e fusioni; selezioni, trasformazioni con allineamento agli altri livelli, testo, regolazioni
 - sRGB, Display P3 e CMYK, 8 o 16 bit per canale
 - Animazione (anche da un video), pagine per fumetti e quaderni, time-lapse, guide e simmetria
 - Pittura su modelli 3D parte per parte (colore, metallo, ruvidità), con luci, ambienti, animazioni e realtà aumentata
@@ -41,7 +42,7 @@ L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`. I test sul compute
 In `app/src/main/java/com/enricomika/prodraw`:
 - `engine/` – motore: livelli, tratti, regolazioni, cronologia (`Engine.kt`), shader (`Shaders.kt`), documento immutabile (`Doc.kt`), modelli 3D (`Mesh.kt`, `Solid.kt`, `Rig.kt` per le animazioni, `Scene.kt` per luci e ambienti), colore e profili (`Color.kt`)
 - `brush/` – parametri dei pennelli e pennelli di serie
-- `input/` – penna, dita, gesti, forme e trasformazioni
+- `input/` – penna, dita, gesti, forme, trasformazioni e allineamenti
 - `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` per video e PDF, `Export.kt`, `WebM.kt`, `Lapse.kt`), firma e autore (`Signature.kt`), profili ICC (`Profiles.kt`)
 - `ui/` – interfaccia
 - `WhatsNew.kt` – le novità mostrate dopo un aggiornamento
