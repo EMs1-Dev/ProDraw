@@ -1,0 +1,167 @@
+package com.enricomika.prodraw.brush
+
+/** Gruppi dell'editor pennelli. */
+enum class Group(val label: String) {
+    STROKE("Tracciato"), STABLE("Stabilizzazione"), TAPER("Estremità"), SHAPE("Forma"), GRAIN("Grana"),
+    RENDER("Resa"), WET("Colore bagnato"), COLOR("Variazione colore"), DYNAMICS("Dinamica"), PEN("Penna"), DUAL("Doppio"), PROPS("Proprietà")
+}
+
+/** Ogni parametro si descrive da solo: l'editor e il salvataggio si generano da questa tabella. */
+enum class P(val group: Group, val label: String, val min: Float, val max: Float, val def: Float, val toggle: Boolean = false) {
+    SPACING(Group.STROKE, "Spaziatura", .01f, 2f, .08f),
+    JITTER(Group.STROKE, "Dispersione laterale", 0f, 15f, 0f),
+    JITTER_LINEAR(Group.STROKE, "Dispersione lineare", 0f, 3f, 0f),
+    FADE(Group.STROKE, "Esaurimento", 0f, 1f, 0f),
+
+    STREAMLINE(Group.STABLE, "Tratto fluido", 0f, 1f, .2f),
+    STABILIZE(Group.STABLE, "Media dei punti", 0f, 1f, 0f),
+
+    TAPER_IN(Group.TAPER, "Inizio", 0f, 1f, 0f),
+    TAPER_OUT(Group.TAPER, "Fine", 0f, 1f, 0f),
+    TAPER_SIZE(Group.TAPER, "Dimensione in punta", 0f, 1f, 0f),
+    TAPER_OPACITY(Group.TAPER, "Dissolvenza in punta", 0f, 1f, 0f),
+
+    HARDNESS(Group.SHAPE, "Durezza (punta tonda)", 0f, 1f, 1f),
+    ROUNDNESS(Group.SHAPE, "Rotondità", .05f, 1f, 1f),
+    ANGLE(Group.SHAPE, "Angolo", -180f, 180f, 0f),
+    FOLLOW(Group.SHAPE, "Segui il tratto", 0f, 1f, 0f, true),
+    AZIMUTH(Group.SHAPE, "Segui l'orientamento della penna", 0f, 1f, 0f, true),
+    SCATTER(Group.SHAPE, "Rotazione casuale", 0f, 1f, 0f),
+    COUNT(Group.SHAPE, "Timbri per punto", 1f, 16f, 1f),
+    FLIP(Group.SHAPE, "Specchia a caso", 0f, 1f, 0f, true),
+
+    GRAIN_DEPTH(Group.GRAIN, "Profondità", 0f, 1f, 0f),
+    GRAIN_SCALE(Group.GRAIN, "Scala", .1f, 4f, 1f),
+    GRAIN_CONTRAST(Group.GRAIN, "Contrasto", .2f, 5f, 1f),
+    GRAIN_BRIGHT(Group.GRAIN, "Luminosità", -1f, 1f, 0f),
+    GRAIN_MOVING(Group.GRAIN, "La grana segue la punta", 0f, 1f, 0f, true),
+
+    FLOW(Group.RENDER, "Flusso", .01f, 1f, 1f),
+    GLAZE(Group.RENDER, "Velatura uniforme", 0f, 1f, 0f, true),
+    WET_EDGE(Group.RENDER, "Bordi bagnati", 0f, 1f, 0f),
+    /** Numero di una fusione dei livelli: come il tratto si unisce a ciò che c'è già sul livello. */
+    BLEND(Group.RENDER, "Fusione del tratto", 0f, 25f, 0f),
+
+    WET(Group.WET, "Mescola con la tela", 0f, 1f, 0f, true),
+    DILUTION(Group.WET, "Diluizione", 0f, 1f, .5f),
+    PULL(Group.WET, "Trascinamento", 0f, 1f, .7f),
+    CHARGE(Group.WET, "Carica di colore", 0f, 1f, 1f),
+
+    HUE_J(Group.COLOR, "Tonalità (per timbro)", 0f, 1f, 0f),
+    SAT_J(Group.COLOR, "Saturazione (per timbro)", 0f, 1f, 0f),
+    VAL_J(Group.COLOR, "Luminosità (per timbro)", 0f, 1f, 0f),
+    HUE_S(Group.COLOR, "Tonalità (per tratto)", 0f, 1f, 0f),
+    VAL_S(Group.COLOR, "Luminosità (per tratto)", 0f, 1f, 0f),
+
+    SPEED_SIZE(Group.DYNAMICS, "Velocità → dimensione", -1f, 1f, 0f),
+    SPEED_FLOW(Group.DYNAMICS, "Velocità → flusso", -1f, 1f, 0f),
+    SIZE_J(Group.DYNAMICS, "Dimensione casuale", 0f, 1f, 0f),
+    FLOW_J(Group.DYNAMICS, "Flusso casuale", 0f, 1f, 0f),
+
+    PRESS_SIZE(Group.PEN, "Pressione → dimensione", 0f, 1f, 0f),
+    PRESS_OPACITY(Group.PEN, "Pressione → opacità", 0f, 1f, 0f),
+    PRESS_CURVE(Group.PEN, "Curva di pressione", .3f, 3f, 1f),
+    TILT_SIZE(Group.PEN, "Inclinazione → dimensione", 0f, 5f, 0f),
+    TILT_OPACITY(Group.PEN, "Inclinazione → trasparenza", 0f, 1f, 0f),
+
+    /** Come si combina la seconda punta: vedi [Brush.dual]. */
+    DUAL_MODE(Group.DUAL, "Combinazione", 1f, 5f, 1f),
+    DUAL_SIZE(Group.DUAL, "Dimensione della seconda punta", .1f, 3f, 1f),
+
+    MIN_SIZE(Group.PROPS, "Dimensione minima (px)", .5f, 500f, 1f),
+    MAX_SIZE(Group.PROPS, "Dimensione massima (px)", 4f, 2000f, 100f),
+}
+
+data class Brush(
+    val id: String,
+    val name: String,
+    val set: String,
+    /** Nome della punta e della grana, "" per nessuna, "file:..." per un'immagine dell'utente. */
+    val shape: String = "",
+    val grain: String = "",
+    val values: Map<P, Float> = emptyMap(),
+    val custom: Boolean = false,
+    /** Posizione iniziale dei cursori. */
+    val size: Float = .2f,
+    val opacity: Float = 1f,
+    /** Seconda punta di un pennello doppio: corre insieme alla prima e ne cambia la copertura. */
+    val dual: Brush? = null,
+) {
+    /** Dove compare nell'elenco: i pennelli di serie ritoccati e copiati stanno tra i personali. */
+    val category get() = if (custom && set in Defaults.sets) MINE else set
+    operator fun get(p: P) = values[p] ?: p.def
+    fun on(p: P) = get(p) > .5f
+    fun with(p: P, v: Float) = copy(values = values + (p to v))
+    /** Diametro in pixel per una posizione 0..1 del cursore; progressione quadratica per i tratti sottili. */
+    fun diameter(s: Float) = this[P.MIN_SIZE] + (this[P.MAX_SIZE] - this[P.MIN_SIZE]).coerceAtLeast(0f) * s * s
+}
+
+const val MINE = "Personali"
+val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
+
+object Defaults {
+    private fun b(id: String, name: String, set: String, shape: String = "", grain: String = "", size: Float = .3f, opacity: Float = 1f, vararg v: Pair<P, Float>) =
+        Brush(id, name, set, shape, grain, mapOf(*v), size = size, opacity = opacity)
+
+    val sets = listOf("Schizzo", "Inchiostro", "Calligrafia", "Pittura", "Acquerello", "Aerografo", "Carboncini", "Pennarelli", "Texture", "Effetti")
+
+    val brushes: List<Brush> = listOf(
+        // Schizzo
+        b("matita-hb", "Matita HB", "Schizzo", "", "carta", .3f, .9f, P.SPACING to .12f, P.HARDNESS to .55f, P.GRAIN_DEPTH to .85f, P.GRAIN_CONTRAST to 1.9f, P.GRAIN_BRIGHT to .12f, P.GRAIN_SCALE to .55f, P.FLOW to .55f, P.PRESS_SIZE to .35f, P.PRESS_OPACITY to .85f, P.PRESS_CURVE to 1.2f, P.TILT_SIZE to 4f, P.TILT_OPACITY to .6f, P.MIN_SIZE to 1.5f, P.MAX_SIZE to 36f),
+        b("matita-6b", "Matita morbida 6B", "Schizzo", "punta-ruvida", "carta", .4f, .95f, P.SPACING to .1f, P.SCATTER to 1f, P.GRAIN_DEPTH to .9f, P.GRAIN_CONTRAST to 2.2f, P.GRAIN_BRIGHT to .1f, P.GRAIN_SCALE to .7f, P.FLOW to .5f, P.PRESS_SIZE to .4f, P.PRESS_OPACITY to .8f, P.TILT_SIZE to 4f, P.TILT_OPACITY to .5f, P.MIN_SIZE to 2f, P.MAX_SIZE to 70f),
+        b("portamine", "Portamine", "Schizzo", "", "carta", .25f, .9f, P.SPACING to .15f, P.HARDNESS to .8f, P.GRAIN_DEPTH to .5f, P.GRAIN_SCALE to .4f, P.GRAIN_CONTRAST to 1.5f, P.GRAIN_BRIGHT to .2f, P.FLOW to .7f, P.PRESS_OPACITY to .7f, P.PRESS_SIZE to .1f, P.STREAMLINE to .15f, P.MIN_SIZE to 1.5f, P.MAX_SIZE to 14f),
+        b("matita-blu", "Matita da bozza", "Schizzo", "punta-ruvida", "carta", .35f, .6f, P.SPACING to .1f, P.SCATTER to 1f, P.GRAIN_DEPTH to .8f, P.GRAIN_CONTRAST to 1.6f, P.GRAIN_BRIGHT to .15f, P.FLOW to .4f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .6f, P.MAX_SIZE to 60f),
+        b("pastello", "Pastello a cera", "Schizzo", "punta-ruvida", "tela", .45f, 1f, P.SPACING to .08f, P.SCATTER to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 3f, P.GRAIN_BRIGHT to .15f, P.GRAIN_SCALE to .8f, P.FLOW to .7f, P.PRESS_SIZE to .25f, P.PRESS_OPACITY to .5f, P.VAL_J to .04f, P.MIN_SIZE to 4f, P.MAX_SIZE to 110f),
+        // Inchiostro
+        b("penna-tecnica", "Penna tecnica", "Inchiostro", size = .3f, v = arrayOf(P.SPACING to .05f, P.STREAMLINE to .45f, P.MIN_SIZE to 1f, P.MAX_SIZE to 60f)),
+        b("china", "China", "Inchiostro", size = .35f, v = arrayOf(P.SPACING to .04f, P.STREAMLINE to .5f, P.PRESS_SIZE to 1f, P.PRESS_CURVE to 1.1f, P.TAPER_IN to .25f, P.TAPER_OUT to .3f, P.MAX_SIZE to 90f)),
+        b("pennino", "Pennino", "Inchiostro", size = .3f, v = arrayOf(P.SPACING to .04f, P.STREAMLINE to .35f, P.PRESS_SIZE to .92f, P.PRESS_CURVE to 1.7f, P.TAPER_IN to .1f, P.TAPER_OUT to .15f, P.MAX_SIZE to 60f)),
+        b("gel", "Penna gel", "Inchiostro", size = .3f, v = arrayOf(P.SPACING to .06f, P.STREAMLINE to .3f, P.PRESS_SIZE to .25f, P.SPEED_SIZE to -.25f, P.MAX_SIZE to 40f)),
+        b("inchiostro-secco", "Inchiostro secco", "Inchiostro", "setole", "carta", .4f, 1f, P.SPACING to .03f, P.STREAMLINE to .35f, P.FOLLOW to 1f, P.PRESS_SIZE to .85f, P.GRAIN_DEPTH to .6f, P.GRAIN_CONTRAST to 3f, P.GRAIN_BRIGHT to .3f, P.TAPER_OUT to .2f, P.MAX_SIZE to 140f),
+        // Calligrafia
+        b("punta-tronca", "Punta tronca", "Calligrafia", size = .35f, v = arrayOf(P.SPACING to .02f, P.STREAMLINE to .5f, P.ROUNDNESS to .18f, P.ANGLE to -45f, P.MAX_SIZE to 120f)),
+        b("pennello-scrittura", "Pennello da scrittura", "Calligrafia", size = .4f, v = arrayOf(P.SPACING to .03f, P.STREAMLINE to .65f, P.PRESS_SIZE to .95f, P.TAPER_IN to .3f, P.TAPER_OUT to .4f, P.ROUNDNESS to .7f, P.ANGLE to -35f, P.MAX_SIZE to 140f)),
+        b("monolinea", "Monolinea", "Calligrafia", size = .3f, v = arrayOf(P.SPACING to .04f, P.STREAMLINE to .8f, P.STABILIZE to .3f, P.MAX_SIZE to 80f)),
+        b("penna-orientata", "Penna orientabile", "Calligrafia", size = .35f, v = arrayOf(P.SPACING to .02f, P.STREAMLINE to .4f, P.ROUNDNESS to .2f, P.AZIMUTH to 1f, P.PRESS_SIZE to .2f, P.MAX_SIZE to 120f)),
+        // Pittura
+        b("tondo", "Tondo", "Pittura", "setole", "", .4f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.PRESS_SIZE to .7f, P.PRESS_OPACITY to .3f, P.FLOW to .8f, P.MAX_SIZE to 220f),
+        b("olio", "Olio", "Pittura", "setole", "tela", .4f, 1f, P.SPACING to .08f, P.FOLLOW to 1f, P.PRESS_SIZE to .35f, P.WET to 1f, P.DILUTION to .35f, P.PULL to .75f, P.CHARGE to .85f, P.GRAIN_DEPTH to .25f, P.VAL_J to .03f, P.MAX_SIZE to 220f),
+        b("piatto", "Piatto", "Pittura", "piatto", "", .4f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.PRESS_OPACITY to .4f, P.FLOW to .85f, P.VAL_S to .02f, P.MAX_SIZE to 260f),
+        b("guazzo", "Guazzo", "Pittura", "macchia", "carta", .4f, .95f, P.SPACING to .06f, P.SCATTER to .3f, P.PRESS_SIZE to .4f, P.GRAIN_DEPTH to .35f, P.GRAIN_CONTRAST to 1.8f, P.GRAIN_BRIGHT to .25f, P.FLOW to .9f, P.WET to 1f, P.DILUTION to .15f, P.PULL to .4f, P.MAX_SIZE to 240f),
+        b("spatola", "Spatola", "Pittura", "piatto", "tela", .45f, 1f, P.SPACING to .06f, P.FOLLOW to 1f, P.ROUNDNESS to .35f, P.WET to 1f, P.DILUTION to .55f, P.PULL to .9f, P.CHARGE to .5f, P.GRAIN_DEPTH to .3f, P.GRAIN_CONTRAST to 2f, P.GRAIN_BRIGHT to .2f, P.MAX_SIZE to 300f),
+        // Acquerello
+        b("acquerello", "Lavatura", "Acquerello", "macchia", "carta", .5f, .55f, P.SPACING to .06f, P.SCATTER to 1f, P.FLOW to .35f, P.WET_EDGE to .85f, P.GRAIN_DEPTH to .3f, P.GRAIN_SCALE to 1.4f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .4f, P.VAL_J to .03f, P.MAX_SIZE to 320f),
+        b("acquerello-tondo", "Acquerello tondo", "Acquerello", "", "nuvole", .4f, .6f, P.SPACING to .05f, P.HARDNESS to .7f, P.FLOW to .4f, P.WET_EDGE to 1f, P.GRAIN_DEPTH to .45f, P.GRAIN_SCALE to 1.5f, P.PRESS_SIZE to .8f, P.TAPER_OUT to .1f, P.MAX_SIZE to 200f),
+        b("sbavatura", "Sbavatura d'acqua", "Acquerello", "macchia", "nuvole", .55f, .4f, P.SPACING to .25f, P.JITTER to .4f, P.SCATTER to 1f, P.SIZE_J to .5f, P.FLOW to .3f, P.WET_EDGE to .7f, P.GRAIN_DEPTH to .6f, P.MAX_SIZE to 420f),
+        // Aerografo
+        b("aero-morbido", "Morbido", "Aerografo", size = .5f, opacity = .6f, v = arrayOf(P.SPACING to .06f, P.HARDNESS to 0f, P.FLOW to .18f, P.PRESS_OPACITY to .8f, P.STREAMLINE to 0f, P.MAX_SIZE to 800f)),
+        b("aero-medio", "Medio", "Aerografo", size = .45f, opacity = .8f, v = arrayOf(P.SPACING to .05f, P.HARDNESS to .5f, P.FLOW to .3f, P.PRESS_OPACITY to .6f, P.STREAMLINE to 0f, P.MAX_SIZE to 600f)),
+        b("aero-duro", "Duro", "Aerografo", size = .4f, v = arrayOf(P.SPACING to .04f, P.HARDNESS to 1f, P.PRESS_OPACITY to .5f, P.STREAMLINE to .1f, P.MAX_SIZE to 600f)),
+        b("spray", "Bomboletta", "Aerografo", "spruzzo", "", .45f, 1f, P.SPACING to .12f, P.SCATTER to 1f, P.FLIP to 1f, P.FLOW to .6f, P.PRESS_OPACITY to .5f, P.SIZE_J to .15f, P.MAX_SIZE to 600f),
+        // Carboncini
+        b("carboncino", "Carboncino", "Carboncini", "punta-ruvida", "tela", .45f, 1f, P.SPACING to .07f, P.SCATTER to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2.6f, P.GRAIN_BRIGHT to -.02f, P.FLOW to .45f, P.PRESS_OPACITY to .7f, P.PRESS_SIZE to .2f, P.TILT_SIZE to 3f, P.MAX_SIZE to 180f),
+        b("fusaggine", "Fusaggine", "Carboncini", "piatto", "carta", .5f, .85f, P.SPACING to .05f, P.AZIMUTH to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2.4f, P.FLOW to .35f, P.PRESS_OPACITY to .8f, P.MAX_SIZE to 260f),
+        b("gessetto", "Gessetto", "Carboncini", "macchia", "tela", .4f, 1f, P.SPACING to .06f, P.SCATTER to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 3.4f, P.GRAIN_BRIGHT to .05f, P.GRAIN_SCALE to 1.2f, P.FLOW to .7f, P.PRESS_OPACITY to .5f, P.MAX_SIZE to 160f),
+        // Pennarelli
+        b("evidenziatore", "Evidenziatore", "Pennarelli", size = .4f, opacity = .4f, v = arrayOf(P.SPACING to .03f, P.ROUNDNESS to .3f, P.ANGLE to -60f, P.GLAZE to 1f, P.STREAMLINE to .3f, P.MAX_SIZE to 140f)),
+        b("pennarello", "Pennarello", "Pennarelli", "", "carta", .4f, .8f, P.SPACING to .04f, P.HARDNESS to .92f, P.GLAZE to 1f, P.GRAIN_DEPTH to .12f, P.PRESS_SIZE to .15f, P.STREAMLINE to .3f, P.MAX_SIZE to 120f),
+        b("pennarello-pennello", "Pennarello a pennello", "Pennarelli", size = .4f, opacity = .85f, v = arrayOf(P.SPACING to .03f, P.HARDNESS to .95f, P.GLAZE to 1f, P.PRESS_SIZE to .85f, P.TAPER_OUT to .15f, P.STREAMLINE to .35f, P.MAX_SIZE to 130f)),
+        // Texture
+        b("spugna", "Spugna", "Texture", "spugna", "", .5f, 1f, P.SPACING to .35f, P.SCATTER to 1f, P.FLIP to 1f, P.FLOW to .7f, P.PRESS_OPACITY to .6f, P.SIZE_J to .2f, P.MAX_SIZE to 500f),
+        b("schizzi", "Schizzi", "Texture", "spruzzo", "", .5f, 1f, P.SPACING to .6f, P.JITTER to .8f, P.SCATTER to 1f, P.FLIP to 1f, P.SIZE_J to .7f, P.MAX_SIZE to 600f),
+        b("tratteggio", "Trama intrecciata", "Texture", "", "trama", .5f, .8f, P.SPACING to .05f, P.HARDNESS to .4f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2f, P.FLOW to .5f, P.PRESS_OPACITY to .6f, P.MAX_SIZE to 400f),
+        b("foglie", "Foglie", "Texture", "foglia", "", .4f, 1f, P.SPACING to .45f, P.JITTER to 1.2f, P.SCATTER to 1f, P.SIZE_J to .5f, P.VAL_J to .12f, P.HUE_J to .04f, P.MAX_SIZE to 200f),
+        b("carbone-tela", "Carboncino su tela", "Texture", "macchia", "", .45f, 1f, P.SPACING to .06f, P.SCATTER to 1f, P.FLOW to .7f, P.PRESS_OPACITY to .5f, P.PRESS_SIZE to .3f, P.MAX_SIZE to 220f, P.DUAL_MODE to 1f, P.DUAL_SIZE to 1.3f)
+            .copy(dual = b("d1", "Trama", "", "punta-ruvida", "tela", .5f, 1f, P.SPACING to .22f, P.SCATTER to 1f, P.JITTER to .5f, P.SIZE_J to .4f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2.6f)),
+        b("muro", "Muro scrostato", "Texture", "piatto", "", .5f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.FLOW to .9f, P.PRESS_OPACITY to .3f, P.MAX_SIZE to 340f, P.DUAL_MODE to 2f, P.DUAL_SIZE to .9f)
+            .copy(dual = b("d2", "Scaglie", "", "spugna", "nuvole", .5f, 1f, P.SPACING to .6f, P.SCATTER to 1f, P.JITTER to 1f, P.SIZE_J to .7f, P.FLIP to 1f, P.FLOW to .8f)),
+        // Effetti
+        b("coriandoli", "Coriandoli", "Effetti", size = .3f, v = arrayOf(P.SPACING to .7f, P.JITTER to 2.4f, P.SCATTER to 1f, P.ROUNDNESS to .5f, P.SIZE_J to .5f, P.HUE_J to 1f, P.MAX_SIZE to 120f)),
+        b("stelle", "Stelle", "Effetti", "stella", "", .35f, 1f, P.SPACING to .8f, P.JITTER to 2.5f, P.SCATTER to 1f, P.SIZE_J to .9f, P.FLOW_J to .5f, P.MAX_SIZE to 140f),
+        b("neon", "Luce al neon", "Effetti", size = .4f, opacity = .9f, v = arrayOf(P.SPACING to .05f, P.HARDNESS to .15f, P.FLOW to .35f, P.STREAMLINE to .6f, P.MAX_SIZE to 200f)),
+    )
+
+    val brush = brushes.first { it.id == "china" }
+    val smudge = brushes.first { it.id == "aero-medio" }
+    val eraser = brushes.first { it.id == "aero-duro" }
+}

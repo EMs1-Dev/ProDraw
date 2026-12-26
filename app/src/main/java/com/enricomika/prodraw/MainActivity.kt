@@ -1,0 +1,135 @@
+package com.enricomika.prodraw
+
+import android.content.ContentValues
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.enricomika.prodraw.engine.V
+import com.enricomika.prodraw.input.TouchController
+import com.enricomika.prodraw.io.Format
+import com.enricomika.prodraw.ui.EditorScreen
+import com.enricomika.prodraw.ui.GalleryScreen
+import com.enricomika.prodraw.ui.ProTheme
+import com.enricomika.prodraw.ui.eatTouches
+import com.enricomika.prodraw.ui.pillSurface
+import java.io.File
+
+/**
+ * La tela è una SurfaceView sotto l'interfaccia Compose: i tocchi che non colpiscono una pillola
+ * arrivano alla tela come MotionEvent originali, con storico, pressione e inclinazione intatti.
+ */
+class MainActivity : ComponentActivity() {
+    private val ed: Editor by viewModels()
+    private lateinit var touch: TouchController
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) }
+        val canvas = SurfaceView(this); touch = TouchController(canvas, ed)
+        canvas.isFocusable = true; canvas.isFocusableInTouchMode = true; canvas.defaultFocusHighlightEnabled = false
+        canvas.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) canvas.requestFocus(); touch.onTouch(e) }
+        canvas.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(h: SurfaceHolder) {}
+            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) {
+                val d = resources.displayMetrics.density; val wide = w / d >= 620
+                ed.resized(w, hh, if (wide) 78 * d else 14 * d, if (wide) 76 * d else 84 * d); ed.engine.attachSurface(h.surface, w, hh) }
+            override fun surfaceDestroyed(h: SurfaceHolder) = ed.engine.detachSurface()
+        })
+        ed.openAr = { startActivity(Intent(this, ArActivity::class.java)) }
+        ed.haptic = { canvas.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+        val ui = ComposeView(this).apply { setContent {
+            ProTheme(ed.prefs.light) {
+                LaunchedEffect(ed.openId) { canvas.visibility = if (ed.openId == null) View.INVISIBLE else View.VISIBLE }
+                LaunchedEffect(ed.space.p3) { window.colorMode = if (ed.space.p3) android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT }
+                if (ed.openId == null) GalleryScreen(ed) else EditorScreen(ed, ::export, ::share) { ed.exportLapse(it.first, deliver(it.second)) }
+                ed.busy?.let { Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { Text(it) } } }
+            }
+        } }
+        setContentView(FrameLayout(this).apply { addView(canvas, FrameLayout.LayoutParams(-1, -1)); addView(ui, FrameLayout.LayoutParams(-1, -1)) })
+    }
+
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        if (ed.openId != null) when (e.actionMasked) { MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT -> touch.onHover(e) }
+        return super.dispatchGenericMotionEvent(e)
+    }
+
+    /** I tasti arrivano qui solo se nessun campo di testo li ha usati. */
+    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (ed.openId != null && ed.busy == null) {
+            if (code == KeyEvent.KEYCODE_SPACE) { ed.panning = true; return true }
+            val v = when (code) { KeyEvent.KEYCODE_VOLUME_UP -> Gesture.VOL_UP; KeyEvent.KEYCODE_VOLUME_DOWN -> Gesture.VOL_DOWN; else -> null }?.let { ed.gestures[it] }
+            if (v != null && v != Act.NONE) { if (e.repeatCount == 0 || v == Act.UNDO || v == Act.REDO) ed.run(v); return true }
+            if (Key.press(ed, e)) return true
+        }
+        return super.onKeyDown(code, e)
+    }
+
+    override fun onKeyUp(code: Int, e: KeyEvent): Boolean {
+        if (code == KeyEvent.KEYCODE_SPACE && ed.panning) { ed.panning = false; return true }
+        val v = if (code == KeyEvent.KEYCODE_VOLUME_UP) Gesture.VOL_UP else if (code == KeyEvent.KEYCODE_VOLUME_DOWN) Gesture.VOL_DOWN else null
+        return ed.openId != null && v != null && ed.gestures[v] != Act.NONE || super.onKeyUp(code, e)
+    }
+
+    override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        if (ed.openId != null && e.actionMasked == MotionEvent.ACTION_SCROLL) { val s = e.getAxisValue(MotionEvent.AXIS_VSCROLL); if (s != 0f) { ed.zoom(Math.pow(1.15, s.toDouble()).toFloat(), V(e.x, e.y)); return true } }
+        return super.onGenericMotionEvent(e)
+    }
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        for ((g, l) in Key.all.groupBy { it.group }) data += KeyboardShortcutGroup(g, l.map { KeyboardShortcutInfo(it.label, it.code, (if (it.ctrl) KeyEvent.META_CTRL_ON else 0) or (if (it.shift) KeyEvent.META_SHIFT_ON else 0)) })
+    }
+
+    override fun onStop() { super.onStop(); ed.save() }
+
+    private fun export(f: Format, share: Boolean) = ed.export(f, deliver(share))
+
+    private fun deliver(share: Boolean) = { file: File, fmt: Format ->
+        if (share) share(file, fmt.mime) else ed.message = runCatching { saveToDevice(file, fmt) }.getOrElse { "Salvataggio non riuscito: ${it.message}" }
+    }
+
+    private fun share(file: File, mime: String) {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    }
+
+    private fun saveToDevice(file: File, f: Format): String {
+        val image = f.mime == "image/png" || f == Format.JPEG || f == Format.GIF; val film = f == Format.MP4; val dir = if (image) "Pictures/ProDraw" else if (film) "Movies/ProDraw" else "Download/ProDraw"
+        val v = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, file.name); put(MediaStore.MediaColumns.MIME_TYPE, f.mime); put(MediaStore.MediaColumns.RELATIVE_PATH, dir); put(MediaStore.MediaColumns.IS_PENDING, 1) }
+        val uri = contentResolver.insert(if (image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("memoria non disponibile")
+        contentResolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
+        contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        return "Salvato in $dir"
+    }
+}

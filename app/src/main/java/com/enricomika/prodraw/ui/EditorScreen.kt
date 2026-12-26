@@ -1,0 +1,308 @@
+package com.enricomika.prodraw.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.Editor
+import com.enricomika.prodraw.Mode
+import com.enricomika.prodraw.Panel
+import com.enricomika.prodraw.SelTool
+import com.enricomika.prodraw.engine.Filter
+import com.enricomika.prodraw.engine.GuideType
+import com.enricomika.prodraw.engine.Masks
+import com.enricomika.prodraw.engine.SymType
+import com.enricomika.prodraw.engine.Tool
+import com.enricomika.prodraw.engine.V
+import com.enricomika.prodraw.engine.animated
+import com.enricomika.prodraw.input.TMode
+import com.enricomika.prodraw.io.Format
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+@Composable
+fun EditorScreen(ed: Editor, onExport: (Format, Boolean) -> Unit, share: (java.io.File, String) -> Unit, onLapse: (Pair<Int, Boolean>) -> Unit) {
+    val paint = remember(ed.space, ed.press, ed.proof) { ed.paint() }; Hints.on = ed.prefs.hints
+    androidx.compose.runtime.CompositionLocalProvider(LocalPaint provides paint) { EditorContent(ed, onExport, share); if (ed.lapseOpen) LapsePlayer(ed, onLapse) }
+}
+
+@Composable
+private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share: (java.io.File, String) -> Unit) {
+    val paint = LocalPaint.current
+    val st by ed.engine.state.collectAsState()
+    var sizing by remember { mutableStateOf(false) }
+    var drop by remember { mutableStateOf<Offset?>(null) }
+
+    BackHandler { ed.back(true) }
+    LaunchedEffect(ed.drawn) { if (ed.drawn != null) { kotlinx.coroutines.delay(7000); ed.drawn = null } }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) { val area = constraints
+        Overlay(ed, sizing)
+        // Dai pixel e non da maxWidth: così segue anche un cambio di densità a finestra invariata.
+        val dens = androidx.compose.ui.platform.LocalDensity.current; val wide = with(dens) { constraints.maxWidth.toDp() } >= 620.dp; val h = with(dens) { constraints.maxHeight.toDp() }
+        if (ed.fullscreen) { Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) { PillRow { PillButton(Icons.Fit, "Mostra l'interfaccia", size = 36.dp) { ed.fullscreen = false } } }; return@BoxWithConstraints }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
+            // Pillola delle azioni sull'immagine
+            PillRow(Modifier.align(if (wide) Alignment.TopStart else Alignment.TopCenter)) {
+                PillButton(Icons.Gallery, "Galleria") { ed.close() }
+                PillButton(Icons.Actions, "Azioni", ed.panel == Panel.ACTIONS) { ed.panel = if (ed.panel == Panel.ACTIONS) null else Panel.ACTIONS }
+                PillButton(Icons.Adjust, "Regolazioni", ed.panel == Panel.ADJUST || ed.mode == Mode.FILTER) { ed.panel = if (ed.panel == Panel.ADJUST) null else Panel.ADJUST }
+                PillButton(Icons.Select, "Selezione", ed.mode == Mode.SELECT, tint = if (st.doc?.selection != null) skin.accent else null) { ed.startSelect() }
+                PillButton(Icons.Transform, "Trasforma", ed.mode == Mode.TRANSFORM) { ed.startTransform() }
+            }
+            // Pillola degli strumenti
+            PillRow(Modifier.align(if (wide) Alignment.TopEnd else Alignment.BottomCenter)) {
+                val drawing = ed.mode == Mode.DRAW || ed.painting
+                PillButton(Icons.Brush, "Pennello", drawing && ed.tool == Tool.BRUSH) { ed.pickTool(Tool.BRUSH) }
+                PillButton(Icons.Smudge, "Sfumino", drawing && ed.tool == Tool.SMUDGE) { ed.pickTool(Tool.SMUDGE) }
+                PillButton(Icons.Eraser, "Gomma", drawing && ed.tool == Tool.ERASER) { ed.pickTool(Tool.ERASER) }
+                PillButton(Icons.Layers, "Livelli", ed.panel == Panel.LAYERS) { ed.panel = if (ed.panel == Panel.LAYERS) null else Panel.LAYERS }
+                ColorButton(ed) { drop = it }
+            }
+            // Pillola laterale: dimensione, contagocce, opacità, annulla e ripeti
+            val more = h > 400.dp; val sl = ((h - (if (wide) 330.dp else 420.dp) - (if (more) 46.dp else 0.dp)) / 2).coerceIn(64.dp, if (wide) 170.dp else 120.dp)
+            // Con la tastiera aperta non c'è posto: finirebbe sopra le altre pillole.
+            val typing = WindowInsets.ime.getBottom(dens) > 0
+            if (h > 330.dp && !typing) PillColumn(Modifier.align(if (ed.prefs.sideRight) Alignment.CenterEnd else Alignment.CenterStart).systemGestureExclusion()) {
+                val c = ed.cfg
+                SideSlider("Dimensione", c.size, sl, { sizing = it }) { ed.setCfg(ed.tool, ed.cfg.copy(size = it)) }
+                PillButton(Icons.Dropper, "Contagocce", ed.picking) { ed.picking = !ed.picking }
+                SideSlider(if (ed.tool == Tool.SMUDGE) "Forza" else "Opacità", c.opacity, sl, { sizing = it }) { ed.setCfg(ed.tool, ed.cfg.copy(opacity = it.coerceAtLeast(.01f))) }
+                PillButton(Icons.Undo, "Annulla", enabled = st.canUndo) { ed.undo() }
+                PillButton(Icons.Redo, "Ripeti", enabled = st.canRedo) { ed.redo() }
+                if (more) PillButton(Icons.Quick, "Menu rapido", ed.quickAt != null) { ed.run(com.enricomika.prodraw.Act.QUICK) }
+            }
+            // Barra della modalità in corso, e sotto i fotogrammi
+            val animated = st.doc?.animated == true
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 66.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                when { ed.filling -> FillBar(ed); ed.mode == Mode.SELECT -> SelectBar(ed, st.doc?.selection != null); ed.mode == Mode.TRANSFORM -> TransformBar(ed); ed.mode == Mode.FILTER -> FilterBar(ed); ed.mode == Mode.GUIDE -> GuideBar(ed); ed.mode == Mode.CROP -> CropBar(ed); ed.mode == Mode.SHAPE -> ShapeBar(ed)
+                    ed.shapeLabel != null -> PillRow { Text(ed.shapeLabel ?: "", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 14.sp) }
+                    ed.drawn != null && ed.panel == null && ed.mode == Mode.DRAW -> PillRow { Text(ed.drawn?.shape?.label ?: "", Modifier.padding(start = 14.dp, end = 6.dp), fontSize = 14.sp); Chip("Modifica", true, Icons.Pencil) { ed.startShape() } }
+                    ed.carried != null && ed.panel == null && ed.mode == Mode.DRAW -> CarriedPill(ed, false) { ed.dropCarried(true) } }
+                if (ed.hasModel && ed.mode == Mode.DRAW && !ed.filling) ModelBar(ed)
+                if (animated && ed.mode == Mode.DRAW && !ed.filling) Timeline(ed, st.doc!!)
+            }
+            ReferenceWindow(ed, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() })
+            // Pannelli
+            // Posto e misure dipendono dal pannello, non da quello aperto: chi si sta chiudendo resta dov'è mentre svanisce.
+            for (p in Panel.entries) { val left = p == Panel.ACTIONS || p == Panel.ADJUST; val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else h * .62f
+                val m = if (wide) Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = 64.dp).width(if (p == Panel.BRUSHES || p == Panel.STUDIO) 400.dp else 340.dp).heightIn(max = h - 110.dp)
+                    else Modifier.align(if (left) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (left) 64.dp else 0.dp, bottom = if (left) 0.dp else 64.dp).fillMaxWidth().heightIn(max = tall)
+                AnimatedVisibility(ed.panel == p, m, enter = fadeIn() + scaleIn(initialScale = .95f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
+                val f = Modifier.fillMaxWidth()
+                when (p) { Panel.BRUSHES -> BrushPanel(ed, f, share); Panel.STUDIO -> StudioPanel(ed, f); Panel.LAYERS -> LayersPanel(ed, f); Panel.COLOR -> ColorPanel(ed, f, share); Panel.ACTIONS -> ActionsPanel(ed, f, onExport); Panel.ADJUST -> AdjustPanel(ed, f); Panel.TEXT -> TextPanel(ed, f); Panel.SAVED -> SavedPanel(ed, f); Panel.MATERIAL -> MaterialPanel(ed, f)
+                    Panel.CLIPBOARD -> PanelCard(f, "Copia e incolla") { val e = ed.engine; fun go(x: () -> Unit) { ed.panel = null; x() }
+                        MenuRow(Icons.Cut, "Taglia") { go { e.copy(true) } }; MenuRow(Icons.Copy, "Copia") { go { e.copy(false) } }; MenuRow(Icons.Layers, "Copia tutto") { go { e.copy(false, true) } }; MenuRow(Icons.Clip, "Taglia e incolla") { go { e.copy(true); e.paste() } }; MenuRow(Icons.Paste, "Incolla") { go { e.paste() } } } }
+            } }
+            LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
+            Toast(ed.message, (if (wide) 72.dp else 130.dp) + if (animated) 34.dp else if (ed.hasModel) 10.dp else 0.dp)
+        }
+        drop?.let { p -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(ed.color)).border(3.dp, Color.White, CircleShape)) }
+        QuickMenu(ed)
+        HintLayer()
+    }
+}
+
+/** Il cerchio del colore: tocco apre il pannello, pressione lunga torna al precedente, trascinamento riempie. */
+@Composable
+private fun ColorButton(ed: Editor, onDrop: (Offset?) -> Unit) {
+    val paint = LocalPaint.current; var at by remember { mutableStateOf(Offset.Zero) }
+    fun toggle() { ed.panel = if (ed.panel == Panel.COLOR) null else Panel.COLOR }
+    Box(Modifier.size(44.dp).hoverName("Colore").onGloballyPositioned { at = it.positionInRoot() }.semantics { contentDescription = "Colore"; onClick { toggle(); true } }.pointerInput(Unit) {
+        awaitEachGesture {
+            val d = awaitFirstDown(); d.consume(); var drag = false; var long = false; val t0 = d.uptimeMillis
+            while (true) {
+                val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break
+                if (!c.pressed) { if (drag) { val p = at + c.position; onDrop(null); if (c.position.y > size.height * 1.3f || c.position.y < -size.height * .3f || c.position.x < -size.width * 6) ed.fillDrop(V(p.x, p.y)) } else { long = c.uptimeMillis - t0 > 420; if (long) ed.swapColor() else toggle() }; break }
+                if (!drag && (c.position - d.position).getDistance() > viewConfiguration.touchSlop * 1.5f) drag = true
+                if (drag) onDrop(at + c.position); c.consume()
+            }
+            onDrop(null)
+        }
+    }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.panel == Panel.COLOR) skin.accent else skin.text.copy(alpha = .55f), CircleShape)) }
+}
+
+private fun V.o() = Offset(x, y)
+
+/** Tutto ciò che si disegna sopra la tela: tratteggi, maniglie, contagocce, contorno del pennello. */
+@Composable
+private fun Overlay(ed: Editor, sizing: Boolean) {
+    val acc = skin.accent; val paint = LocalPaint.current
+    Canvas(Modifier.fillMaxSize()) {
+        val view = ed.view; val white = Color.White; val dark = Color(0xB0000000)
+        fun outline(p: Path, w: Float = 1.6f) { drawPath(p, dark, style = Stroke((w + 1.6f).dp.toPx())); drawPath(p, white, style = Stroke(w.dp.toPx())) }
+        fun handle(v: V, c: Color = acc, r: Dp = 8.dp) { val o = v.o(); drawCircle(dark, (r + 2.dp).toPx(), o); drawCircle(white, (r + .8.dp).toPx(), o); drawCircle(c, (r - 1.5.dp).toPx(), o) }
+        if (ed.draft.size > 1 && ed.mode == Mode.SELECT) {
+            val p = Path(); ed.draft.forEachIndexed { i, v -> val s = view.toScreen(v); if (i == 0) p.moveTo(s.x, s.y) else p.lineTo(s.x, s.y) }; if (ed.selTool != SelTool.FREE) p.close()
+            drawPath(p, dark, style = Stroke(3.dp.toPx())); drawPath(p, white, style = Stroke(1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))) }
+        if (ed.mode == Mode.SELECT && ed.selTool == SelTool.FREE) ed.draft.firstOrNull()?.let { handle(view.toScreen(it)) }
+        ed.box?.takeIf { ed.mode == Mode.TRANSFORM }?.let { b ->
+            val q = b.quad.map(view::toScreen); val p = Path()
+            if (ed.tMode == TMode.WARP && b.warp != null) { val w = b.warp.map(view::toScreen)
+                for (r in 0..3) for (c in 0..3) { if (c < 3) drawLine(white.copy(alpha = .7f), w[r * 4 + c].o(), w[r * 4 + c + 1].o(), 1.4.dp.toPx()); if (r < 3) drawLine(white.copy(alpha = .7f), w[r * 4 + c].o(), w[r * 4 + c + 4].o(), 1.4.dp.toPx()) }; w.forEach { handle(it, r = 7.dp) } }
+            else { q.forEachIndexed { i, v -> if (i == 0) p.moveTo(v.x, v.y) else p.lineTo(v.x, v.y) }; p.close(); outline(p)
+                val top = view.toScreen(b.mid(0)); val out = top - view.toScreen(b.center); val rh = top + out * (Editor.HANDLE.dp.toPx() / max(1f, out.len)); drawLine(white, top.o(), rh.o(), 1.6.dp.toPx())
+                handle(rh, Color(0xFF7FD1C7)); q.forEach { handle(it) }; for (i in 0..3) handle(view.toScreen(b.mid(i)), r = 6.dp) } }
+        ed.shape?.takeIf { ed.mode == Mode.SHAPE }?.nodes()?.forEach { handle(view.toScreen(it), r = 9.dp) }
+        if (ed.mode == Mode.CROP) { val c = ed.crop; val q = listOf(V(c.left, c.top), V(c.right, c.top), V(c.right, c.bottom), V(c.left, c.bottom)).map(view::toScreen); val p = Path().apply { q.forEachIndexed { i, v -> if (i == 0) moveTo(v.x, v.y) else lineTo(v.x, v.y) }; close() }
+            val o = Path().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd; addRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size)); addPath(p) }; drawPath(o, Color(0x99000000)); outline(p); q.forEach { handle(it) }; for (i in 0..3) handle((q[i] + q[(i + 1) % 4]) * .5f, r = 6.dp) }
+        if (ed.mode == Mode.GUIDE) { val g = ed.guide; if (g.type == GuideType.PERSPECTIVE) g.vps.forEach { handle(view.toScreen(V(it.first, it.second)), r = 11.dp) } else if (g.type != GuideType.NONE) handle(view.toScreen(V(g.cx, g.cy)), r = 11.dp) }
+        if (ed.mode == Mode.FILTER && ed.filter == Filter.LIQUIFY || sizing) { val r = if (sizing) ed.diameter() / 2 * view.scale else ed.knobs[0] / 2 * view.scale
+            if (sizing) { drawCircle(paint(ed.color).copy(alpha = if (ed.tool == Tool.BRUSH) ed.cfg.opacity else .15f), r, center) }; drawCircle(dark, r + 1.dp.toPx(), center, style = Stroke(3.dp.toPx())); drawCircle(white, r, center, style = Stroke(1.5.dp.toPx())) }
+        ed.hover?.takeIf { (ed.mode == Mode.DRAW || ed.painting && !ed.onHandle(it)) && !Hints.overUi }?.let { h -> val r = max(2f, ed.diameter() / 2 * view.scale); drawCircle(dark.copy(alpha = .4f), r + 1f, h.o(), style = Stroke(1.dp.toPx())); drawCircle(white, r, h.o(), style = Stroke(1.dp.toPx())) }
+        if (ed.cloning) { val o = view.toScreen(ed.cloneAt).o(); val r = max(12.dp.toPx(), ed.diameter(Tool.BRUSH) / 2 * view.scale); val c = if (ed.cloneLock) acc else white
+            drawCircle(dark, r, o, style = Stroke(4.dp.toPx())); drawCircle(c, r, o, style = Stroke(2.dp.toPx())); val k = 7.dp.toPx(); for ((w, cc) in listOf(4.dp to dark, 2.dp to c)) { drawLine(cc, o - Offset(k, 0f), o + Offset(k, 0f), w.toPx()); drawLine(cc, o - Offset(0f, k), o + Offset(0f, k), w.toPx()) } }
+        if (ed.mode == Mode.FILTER && ed.filter == Filter.PERSPECTIVE) { val o = view.toScreen(ed.focus); if (ed.filterMode == 1) { val a = ed.focusArrow(); drawLine(dark, o.o(), a.o(), 4.dp.toPx()); drawLine(white, o.o(), a.o(), 2.dp.toPx()); handle(a, Color(0xFF7FD1C7)) }
+            drawCircle(dark, 24.dp.toPx(), o.o(), style = Stroke(4.dp.toPx())); drawCircle(white, 24.dp.toPx(), o.o(), style = Stroke(2.dp.toPx())); handle(o, r = 7.dp) }
+        ed.loupe?.let { l -> val c = l.at.o() - Offset(0f, 78.dp.toPx()); val r = 40.dp.toPx(); drawCircle(dark, r + 9.dp.toPx(), c, style = Stroke(18.dp.toPx() + 4f)); drawArc(paint(l.color), 180f, 180f, false, c - Offset(r + 8.dp.toPx(), r + 8.dp.toPx()), Size(2 * r + 16.dp.toPx(), 2 * r + 16.dp.toPx()), style = Stroke(16.dp.toPx())); drawArc(paint(ed.color), 0f, 180f, false, c - Offset(r + 8.dp.toPx(), r + 8.dp.toPx()), Size(2 * r + 16.dp.toPx(), 2 * r + 16.dp.toPx()), style = Stroke(16.dp.toPx()))
+            drawCircle(dark, 6.dp.toPx(), l.at.o(), style = Stroke(3.dp.toPx())); drawCircle(white, 6.dp.toPx(), l.at.o(), style = Stroke(1.5.dp.toPx())) }
+    }
+}
+
+// ==== barre delle modalità ====
+
+@Composable
+private fun Bar(title: String?, onCancel: (() -> Unit)?, onOk: () -> Unit, content: @Composable () -> Unit) = Column(Modifier.pillSurface(RoundedCornerShape(30.dp)).padding(8.dp), Arrangement.spacedBy(8.dp)) {
+    if (title != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (onCancel != null) PillButton(Icons.Close, "Annulla le modifiche", size = 40.dp, onClick = onCancel); Text(title, Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 15.sp, maxLines = 1); PillButton(Icons.Check, "Conferma", true, size = 40.dp, onClick = onOk) }
+    content()
+}
+
+@Composable
+private fun FillBar(ed: Editor) = Bar("Riempimento", { ed.fillEnd(false) }, { ed.fillEnd(true) }) { PillSlider("Soglia", ed.prefs.fillTolerance, 0f, 1f) { ed.fillTolerance(it) } }
+
+/** Bassa e stretta, per non coprire i nodi. */
+@Composable
+private fun ShapeBar(ed: Editor) = Row(Modifier.pillSurface().padding(5.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { val s = ed.shape
+    PillButton(Icons.Close, "Annulla le modifiche", size = 38.dp) { ed.endShape(false) }; Text(s?.label ?: "Forma", fontSize = 14.sp, maxLines = 1)
+    Row(Modifier.weight(1f, false).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { s?.variants()?.forEach { (n, v) -> Chip(n) { ed.reshape(v) } } }
+    PillButton(Icons.Check, "Conferma", true, size = 38.dp) { ed.endShape(true) }
+}
+
+@Composable
+private fun SelectBar(ed: Editor, has: Boolean) = Bar(null, null, {}) { val e = ed.engine; var feather by remember(ed.selTool) { mutableStateOf<Float?>(null) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (t in SelTool.entries) Chip(t.label, ed.selTool == t) { ed.chooseSelTool(t) } ; PillButton(Icons.Check, "Fine", true, size = 38.dp) { ed.leaveMode() } }
+    if (ed.selTool == SelTool.AUTO) PillSlider("Soglia (o trascina di lato sulla tela)", ed.selTolerance, 0f, 1f) { ed.selTolerance = it }
+    feather?.let { f -> PillSlider("Sfuma i bordi", f, 0f, 200f, text = "${f.toInt()} px") { feather = it; e.selectFeather(it.toInt()) } }
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Chip("Aggiungi", ed.selOp == Masks.Op.ADD, Icons.Plus) { ed.selOp = Masks.Op.ADD }; Chip("Togli", ed.selOp == Masks.Op.SUBTRACT, Icons.Minus) { ed.selOp = Masks.Op.SUBTRACT }
+        Chip("Inverti", icon = Icons.Invert, enabled = has) { e.selectInvert() }; Chip("Sfuma", feather != null, enabled = has) { feather = if (feather == null) 0f else null }
+        Chip("Salva", icon = Icons.Save, enabled = has) { ed.saveSelection() }; Chip("Salvate", ed.panel == Panel.SAVED, Icons.Folder) { ed.panel = if (ed.panel == Panel.SAVED) null else Panel.SAVED }
+        Chip("Copia su livello", icon = Icons.Copy, enabled = has) { e.copy(false); e.paste() }; Chip("Riempi", icon = Icons.Bucket, enabled = has) { e.fillLayer(ed.ink) }; Chip("Cancella", icon = Icons.Clear, enabled = has) { e.clearLayer() }; Chip("Tutto") { e.selectAll() }; Chip("Deseleziona", icon = Icons.Close, enabled = has) { feather = null; e.selectNone() } }
+}
+
+@Composable
+private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${(it.angle * 180 / PI).roundToInt()}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) {
+    Chips(TMode.entries, ed.tMode, { it.label }) { ed.chooseTMode(it) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        PillButton(Icons.FlipH, "Capovolgi in orizzontale", size = 40.dp) { ed.edit { it.flip(true) } }; PillButton(Icons.FlipV, "Capovolgi in verticale", size = 40.dp) { ed.edit { it.flip(false) } }
+        PillButton(Icons.Rotate, "Ruota di 45°", size = 40.dp) { ed.edit { it.rotate((PI / 4).toFloat()) } }; PillButton(Icons.Fit, "Adatta alla tela", size = 40.dp) { val (w, h) = ed.desk(); ed.edit { it.fitTo(w, h) } }
+        PillButton(Icons.Magnet, "Aggancio", ed.tSnap, size = 40.dp) { ed.tSnap = !ed.tSnap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { it.reset() }; if (ed.tMode == TMode.WARP) ed.chooseTMode(TMode.WARP) }
+        listOf("Netto", "Lineare", "Bicubico").forEachIndexed { i, n -> Chip(n, ed.interp == i) { ed.chooseInterp(i) } } }
+}
+
+@Composable
+private fun FilterBar(ed: Editor) { val f = ed.filter ?: return
+    if (f == Filter.CLONE) { Bar("Clona", null, { ed.endFilter(true) }) { Text(if (ed.cloneLock) "Sorgente bloccata: ogni tratto riparte dallo stesso punto." else "Trascina il disco sul punto da copiare, poi dipingi altrove.", Modifier.padding(horizontal = 10.dp), fontSize = 13.sp, color = skin.dim)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Blocca la sorgente", ed.cloneLock, Icons.Lock) { ed.cloneLock = !ed.cloneLock }; Chip("Pennello: ${ed.brushOf(ed.tools.getValue(Tool.BRUSH).brush).name}", icon = Icons.Brush) { ed.pickTool(Tool.BRUSH) } } }; return }
+    Bar(f.label, { ed.endFilter(false) }, { ed.endFilter(true) }) {
+        if (f != Filter.LIQUIFY) Chips(listOf(false, true), ed.fxPaint, { if (it) "A pennello" else "Tutto il livello" }) { ed.chooseFxPaint(it) }
+        if (ed.fxPaint) Text("Dipingi dove vuoi l'effetto; la gomma lo toglie. Il pennello si sceglie come sempre.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
+        if (f.modes.isNotEmpty()) Chips(f.modes.indices.toList(), ed.filterMode, { f.modes[it] }) { ed.chooseFilterMode(it) }
+        if (f == Filter.CURVES) CurveEditor(ed)
+        if (f == Filter.GRADIENT) Chips(Editor.gradients, Editor.gradients.firstOrNull { it.second == ed.gradient } ?: Editor.gradients[0], { it.first }) { ed.chooseGradient(it.second) }
+        Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> if (k.label != "Direzione" || ed.filterMode == 1) PillSlider(k.label, ed.knobs.getOrElse(i) { k.def }, k.min, k.max, text = ed.knobs.getOrElse(i) { k.def }.let { v -> if (k.label.startsWith("Angolo") || k.label == "Direzione") "${(v * 180 / PI).roundToInt()}°" else if (k.label == "Tonalità") "${(v * 360).roundToInt()}°" else pretty(v, k.min, k.max) }) { ed.knob(i, it) } } }
+        if (f == Filter.PERSPECTIVE) Text(if (ed.filterMode == 1) "Sposta il cerchio e gira la maniglia per scegliere da che parte sfocare." else "Sposta il cerchio sul punto che resta nitido.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
+        if (f == Filter.LIQUIFY) Text("Trascina sulla tela per deformare.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
+    } }
+
+@Composable
+private fun GuideBar(ed: Editor) { val g = ed.guide; val d = ed.engine.state.value.doc
+    Bar("Guide e simmetria", null, { ed.endMode() }) {
+        Chips(GuideType.entries, g.type, { it.label }) { ed.updateGuide(g.copy(type = it, cx = if (g.cx == 0f) (d?.w ?: 0) / 2f else g.cx, cy = if (g.cy == 0f) (d?.h ?: 0) / 2f else g.cy)) }
+        if (g.type == GuideType.SYMMETRY) Chips(SymType.entries, g.sym, { it.label }) { ed.updateGuide(g.copy(sym = it)) }
+        if (g.type == GuideType.PERSPECTIVE) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(if (g.vps.size < 3) "Tocca per aggiungere un punto di fuga (${g.vps.size}/3)" else "Tre punti di fuga", Modifier.padding(horizontal = 8.dp), fontSize = 13.sp, color = skin.dim); if (g.vps.isNotEmpty()) Chip("Togli l'ultimo", icon = Icons.Minus) { ed.updateGuide(g.copy(vps = g.vps.dropLast(1))) } }
+        if (g.type != GuideType.NONE) {
+            if (g.type == GuideType.GRID || g.type == GuideType.ISO) PillSlider("Passo", g.step, 16f, 600f, text = "${g.step.toInt()} px") { ed.updateGuide(g.copy(step = it)) }
+            if (g.type != GuideType.PERSPECTIVE) PillSlider("Angolo", g.angle, (-PI / 2).toFloat(), (PI / 2).toFloat(), text = "${(g.angle * 180 / PI).roundToInt()}°") { ed.updateGuide(g.copy(angle = if (kotlin.math.abs(it) < .02f) 0f else it)) }
+            PillSlider("Visibilità", g.alpha, 0f, 1f) { ed.updateGuide(g.copy(alpha = it)) }
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (g.type == GuideType.SYMMETRY) "Ripeti il tratto" else "Tratto assistito", g.assist, Icons.Magnet) { ed.updateGuide(g.copy(assist = !g.assist)) }; if (g.type == GuideType.SYMMETRY) Chip("Per rotazione", g.rotational, Icons.Rotate) { ed.updateGuide(g.copy(rotational = !g.rotational)) }; Chip("Usa il colore attuale") { ed.updateGuide(g.copy(color = ed.color)) } }
+        }
+    } }
+
+@Composable
+private fun CropBar(ed: Editor) { val c = ed.crop; val d = ed.engine.state.value.doc ?: return; var scale by remember { mutableStateOf(false) }
+    Bar("Ritaglia e ridimensiona", { ed.endCrop(false) }, { if (scale) { val w = c.width().roundToInt(); val h = c.height().roundToInt(); ed.endCrop(false); ed.changeSize(w, h) { ed.engine.resizeCanvas(w, h) } } else ed.endCrop(true) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NumField("Larghezza", c.width().roundToInt(), Modifier.weight(1f)) { v -> ed.setCropSize(v.toFloat(), if (scale) v.toFloat() * d.h / d.w else c.height()) }
+            NumField("Altezza", c.height().roundToInt(), Modifier.weight(1f)) { v -> ed.setCropSize(if (scale) v.toFloat() * d.w / d.h else c.width(), v.toFloat()) } }
+        SwitchRow("Ridimensiona anche il disegno", scale, "Tiene le proporzioni e ricalcola i pixel") { scale = it; if (it) ed.setCropSize(d.w.toFloat(), d.h.toFloat()) }
+    } }
+
+@Composable
+fun NumField(label: String, value: Int, modifier: Modifier, on: (Int) -> Unit) {
+    var t by remember { mutableStateOf("$value") }; val cb by rememberUpdatedState(on); if ((t.toIntOrNull() ?: 0) != value && t.isNotEmpty()) t = "$value"
+    OutlinedTextField(t, { s -> t = s.filter(Char::isDigit).take(5); t.toIntOrNull()?.takeIf { it > 0 }?.let(cb) }, modifier, label = { Text(label) }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+}

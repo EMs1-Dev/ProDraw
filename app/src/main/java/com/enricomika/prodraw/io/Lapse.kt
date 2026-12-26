@@ -1,0 +1,102 @@
+package com.enricomika.prodraw.io
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import com.enricomika.prodraw.engine.IRect
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Registrazione del disegno. Invece di un video si tiene, per ogni modifica, solo il rettangolo cambiato (JPEG):
+ * pesa poco, non impegna l'encoder mentre si disegna e i passi annullati si tolgono accorciando il file.
+ * Ogni voce: tipo (1 = immagine intera, 2 = c'è anche il punto di vista sul modello 3D), larghezza, altezza, rettangolo, lunghezza, dati.
+ */
+class Lapse(private val file: File) {
+    private var f: RandomAccessFile? = null
+    private val at = ArrayList<Long>()
+    private var stopped = false
+
+    init { io.execute { runCatching { file.parentFile?.mkdirs(); f = RandomAccessFile(file, "rw").also { it.setLength(index(it).second) } } } }
+
+    fun add(rgba: ByteArray, w: Int, h: Int, r: IRect, full: Boolean, view: FloatArray? = null) = io.execute { runCatching {
+        val o = f ?: return@execute; val pos = o.length(); if (pos > LIMIT) stopped = true
+        at += pos; if (stopped) return@execute
+        val b = Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba)); val j = ByteArrayOutputStream(rgba.size / 16 + 1024); b.compress(Bitmap.CompressFormat.JPEG, 90, j); b.recycle()
+        val head = ByteBuffer.allocate(HEAD).put(((if (full) 1 else 0) or (if (view != null) 2 else 0)).toByte()).putShort(w.toShort()).putShort(h.toShort()).putShort(r.l.toShort()).putShort(r.t.toShort()).putShort(r.w.toShort()).putShort(r.h.toShort()).putInt(j.size() + if (view != null) VIEW else 0)
+        val v = if (view != null) ByteBuffer.allocate(VIEW).also { b2 -> for (x in view) b2.putFloat(x) }.array() else ByteArray(0); o.seek(pos); o.write(head.array() + v + j.toByteArray()) } }
+
+    /** Toglie gli ultimi [n] scatti di questa sessione. */
+    fun drop(n: Int) = io.execute { runCatching { val o = f ?: return@execute; repeat(n) { if (at.isNotEmpty()) o.setLength(min(o.length(), at.removeAt(at.lastIndex))) } } }
+    fun close() = io.execute { runCatching { f?.close() }; f = null }
+
+    /** [view]: da dove si guardava il modello, con i valori di [com.enricomika.prodraw.engine.Cam]. */
+    class Rec(val at: Long, val size: Int, val full: Boolean, val w: Int, val h: Int, val l: Int, val t: Int, val view: FloatArray? = null)
+
+    companion object {
+        private val io = Executors.newSingleThreadExecutor { Thread(it, "time-lapse").apply { priority = Thread.MIN_PRIORITY + 1 } }
+        private const val HEAD = 17; private const val VIEW = 24
+        private const val LIMIT = 600L shl 20
+        /** Ogni quanti scatti se ne fa uno intero, per potersi spostare avanti e indietro. */
+        const val KEY = 150
+
+        /** Misure del video per una tela: al massimo 1920 pixel di lato e l'area di un Full HD, sempre pari. */
+        fun size(w: Int, h: Int): Pair<Int, Int> { val k = min(1f, min(1920f / max(w, h), sqrt(1920f * 1080f / (w.toFloat() * h)))); return max(2, (w * k).toInt() / 2 * 2) to max(2, (h * k).toInt() / 2 * 2) }
+
+        /** Esegue [g] quando tutti gli scatti già presi sono sul disco. */
+        fun whenWritten(g: () -> Unit) = io.execute(g)
+
+        /** Le voci intere e la posizione a cui finiscono: se l'app è stata chiusa a metà di una scrittura la coda si scarta. */
+        internal fun index(r: RandomAccessFile): Pair<List<Rec>, Long> { val o = ArrayList<Rec>(); var p = 0L; val end = r.length(); val b = ByteArray(HEAD)
+            while (p + HEAD <= end) { r.seek(p); r.readFully(b); val q = ByteBuffer.wrap(b); val type = q.get().toInt(); val full = type and 1 != 0; val w = q.short.toInt(); val h = q.short.toInt(); val l = q.short.toInt(); val t = q.short.toInt(); q.short; q.short; val n = q.int
+                if (n <= 0 || w <= 0 || h <= 0 || p + HEAD + n > end) break
+                val view = if (type and 2 != 0 && n > VIEW) ByteArray(VIEW).let { v -> r.readFully(v); val x = ByteBuffer.wrap(v); FloatArray(VIEW / 4) { x.float } } else null; val skip = if (view != null) VIEW else 0; o += Rec(p + HEAD + skip, n - skip, full, w, h, l, t, view); p += HEAD + n }
+            return o to p }
+    }
+}
+
+/** Rilegge una registrazione, scatto per scatto. */
+class LapseReader(file: File) : AutoCloseable {
+    private val f = RandomAccessFile(file, "r")
+    private val list = Lapse.index(f).first.let { l -> l.dropWhile { !it.full } }
+    val count get() = list.size
+    val size get() = list.lastOrNull()?.let { it.w to it.h } ?: (2 to 2)
+    /** Da dove si guardava il modello allo scatto [k]; se in quel momento si vedeva la texture, vale l'ultima vista prima (o la prima dopo). */
+    fun view(k: Int): FloatArray? = (k downTo 0).firstNotNullOfOrNull { list[it].view } ?: list.firstNotNullOfOrNull { it.view }
+    private var cur: Bitmap? = null
+    private var pos = -1
+
+    /** L'immagine dopo lo scatto [k]. È sempre la stessa bitmap, aggiornata: va usata prima della chiamata dopo. */
+    @Synchronized fun frame(k: Int): Bitmap {
+        val key = (k downTo 0).first { list[it].full }; if (pos > k || pos < key) pos = key - 1
+        while (pos < k) { val r = list[++pos]; val b = ByteArray(r.size); f.seek(r.at); f.readFully(b); val p = BitmapFactory.decodeByteArray(b, 0, b.size) ?: continue
+            val c = cur?.takeIf { it.width == r.w && it.height == r.h } ?: Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888).also { cur = it }
+            Canvas(c).drawBitmap(p, r.l.toFloat(), r.t.toFloat(), null); p.recycle() }
+        return cur!!
+    }
+
+    /** Disegna lo scatto [k] su [out] senza deformarlo, anche se allora la tela aveva altre misure. */
+    fun draw(k: Int, out: Bitmap) { val b = frame(k); val c = Canvas(out); if (b.width == out.width && b.height == out.height) { c.drawBitmap(b, 0f, 0f, null); return }
+        val s = min(out.width.toFloat() / b.width, out.height.toFloat() / b.height); val w = b.width * s; val h = b.height * s; val x = (out.width - w) / 2; val y = (out.height - h) / 2
+        c.drawColor(0xFF1A1A1E.toInt()); c.drawBitmap(b, Rect(0, 0, b.width, b.height), RectF(x, y, x + w, y + h), Paint(Paint.FILTER_BITMAP_FLAG)) }
+
+    @Synchronized override fun close() { runCatching { f.close() }; cur = null }
+
+    companion object {
+        /** Di quanti giri è avanzato il modello all'immagine [i] di [n]: uno ogni dodici secondi, sempre interi. */
+        fun turn(i: Int, n: Int) = if (n < 2) 0f else i.toFloat() / (n - 1) * max(1, (n / 360f + .5f).toInt())
+
+        /** Gli scatti da mostrare perché il video duri al massimo [seconds] (0 = tutti), con una pausa sull'opera finita; dura almeno [least] secondi. */
+        fun plan(count: Int, fps: Int, seconds: Int, least: Int = 0): List<Int> { if (count == 0) return emptyList(); val rest = List(max(fps * 3 / 2, least * fps - count)) { count - 1 }; val room = if (seconds <= 0) count else seconds * fps - rest.size
+            return (if (count <= room) (0 until count).toList() else List(room) { (it.toLong() * (count - 1) / (room - 1)).toInt() }) + rest }
+    }
+}

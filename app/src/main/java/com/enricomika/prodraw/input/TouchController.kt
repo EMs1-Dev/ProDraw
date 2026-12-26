@@ -1,0 +1,328 @@
+package com.enricomika.prodraw.input
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import androidx.input.motionprediction.MotionEventPredictor
+import com.enricomika.prodraw.Act
+import com.enricomika.prodraw.Drawn
+import com.enricomika.prodraw.Editor
+import com.enricomika.prodraw.Gesture
+import com.enricomika.prodraw.Mode
+import com.enricomika.prodraw.Panel
+import com.enricomika.prodraw.engine.Pt
+import com.enricomika.prodraw.engine.Shape
+import com.enricomika.prodraw.engine.Snapper
+import com.enricomika.prodraw.engine.V
+import com.enricomika.prodraw.io.FingerMode
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * Interpreta i tocchi sulla tela: penna, dito, gesti a più dita e palmo.
+ *
+ * Il palmo si scarta su più livelli: il sistema annulla i tocchi che riconosce come palmo; mentre la penna è
+ * vicina o appoggiata (e subito dopo) i tocchi delle dita non contano; i contatti troppo larghi si ignorano;
+ * se il palmo arriva prima della penna, il segno che stava lasciando viene cancellato.
+ */
+class TouchController(private val view: View, private val ed: Editor) {
+    private val dp = view.resources.displayMetrics.density
+    private val mm = view.resources.displayMetrics.xdpi / 25.4f
+    private val slop = 9 * dp
+    private val ui = Handler(Looper.getMainLooper())
+    private val predictor = runCatching { MotionEventPredictor.newInstance(view) }.getOrNull()
+
+    private class Finger(val x0: Float, val y0: Float, var x: Float, var y: Float, val t0: Long)
+
+    private enum class S { IDLE, STROKE, PICK, TOOL, GESTURE, PAN, DEAD }
+
+    private var state = S.IDLE
+    private var drawId = -1
+    private var drawPen = false
+    private val fingers = LinkedHashMap<Int, Finger>()
+    private var lastPen = -10_000L
+
+    // ---- tratto ----
+    private val raw = ArrayList<V>()
+    private var moved = false
+    private var strokeStart = 0L
+    private var pressureSum = 0f; private var pressureN = 0
+    private var snapper: Snapper? = null
+    private var shape: Shape? = null
+    private var shapeAt = V(0f, 0f)
+    /** La figura com'è adesso sulla tela, dopo essere stata stirata. */
+    private var shown: Shape? = null
+    private var perfect = false
+    private var clone = false
+    private var anchor = V(0f, 0f)
+    private var lastScreen = V(0f, 0f)
+
+    /** Vista del modello prima che un dito la girasse: se era il palmo si torna lì. */
+    private var camWas: com.enricomika.prodraw.engine.Cam? = null
+
+    /** Tocco del dito fuori da un pannello aperto: lo chiude e non disegna. */
+    private var outside = false
+
+    // ---- gesto ----
+    private var gestureStart = 0L
+    private var maxFingers = 0
+    private var gestureMoved = false
+    private var gestureDone = false
+    private var gCenter = V(0f, 0f); private var gDist = 1f; private var gAngle = 0f
+    private var gZoomTotal = 1f; private var gTurn = 0f; private var turning = false
+    private var scrubX = 0f; private var scrubDir = 0; private var scrubs = 0
+
+    private fun fingerDraws() = when (ed.prefs.finger) { FingerMode.ALWAYS -> true; FingerMode.NEVER -> false; FingerMode.AUTO -> !ed.prefs.penSeen }
+    private fun isPen(e: MotionEvent, i: Int) = e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS || e.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER || e.getToolType(i) == MotionEvent.TOOL_TYPE_MOUSE
+
+    fun onTouch(e: MotionEvent): Boolean {
+        if (outside && e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) outside = false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) { fingers.clear(); if (state != S.IDLE) abort(); state = S.IDLE; outside = false; view.requestUnbufferedDispatch(e) }
+                down(e, e.actionIndex)
+            }
+            MotionEvent.ACTION_MOVE -> move(e)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val canceled = e.flags and FLAG_CANCELED != 0
+                up(e, e.actionIndex, canceled)
+                if (e.actionMasked == MotionEvent.ACTION_UP) { fingers.clear(); stopTimers(); state = S.IDLE; drawId = -1 }
+            }
+            MotionEvent.ACTION_CANCEL -> { abort(); fingers.clear(); state = S.IDLE; drawId = -1 }
+        }
+        return true
+    }
+
+    /** Penna sospesa sopra lo schermo: serve per il cursore e per ignorare il palmo prima del contatto. */
+    fun onHover(e: MotionEvent) {
+        if (e.pointerCount == 0 || !isPen(e, 0) || e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return
+        lastPen = SystemClock.uptimeMillis()
+        ed.hover = if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || !ed.prefs.hover) null else V(e.x, e.y)
+    }
+
+    private fun down(e: MotionEvent, i: Int) {
+        val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i); val now = e.eventTime
+        if (isPen(e, i)) {
+            val mouse = e.getToolType(i) == MotionEvent.TOOL_TYPE_MOUSE
+            if (!mouse) { lastPen = now; ed.penSeen() }
+            ed.hover = null
+            // Quello che le dita stavano facendo era il palmo che si appoggiava.
+            if (state != S.IDLE) abort(); fingers.clear(); outside = false; stopTimers()
+            begin(e, i, id, !mouse)
+            return
+        }
+        if (drawPen && drawId >= 0) { if (e.getTouchMajor(i) <= PALM_MM * mm) shapeModifier(true); return }
+        if (now - lastPen < PALM_MS || e.getTouchMajor(i) > PALM_MM * mm) return
+        fingers[id] = Finger(x, y, x, y, now)
+        if (fingers.size == 1 && state == S.IDLE && ed.panel != null && ed.panel != Panel.STUDIO && ed.prefs.tapOutside && !ed.picking) { outside = true; gestureStart = now; maxFingers = 1; gestureMoved = false; return }
+        when {
+            fingers.size == 1 && state == S.IDLE -> {
+                if (ed.picking || (ed.mode != Mode.DRAW && (!ed.painting || ed.onHandle(V(x, y)))) || fingerDraws()) begin(e, i, id, false)
+                else if (ed.solid) { state = S.PAN; drawId = id; drawPen = false; camWas = ed.cam; lastScreen = V(x, y) }
+                else { gestureStart = now; maxFingers = 1; gestureMoved = false }
+            }
+            fingers.size >= 2 -> {
+                // Un secondo dito trasforma il tocco in gesto, ma non interrompe un tratto già avviato.
+                if (state == S.STROKE && shape != null) { shapeModifier(true); return }
+                if ((state == S.STROKE || state == S.TOOL) && moved && now - strokeStart > 220) return
+                if (state == S.STROKE || state == S.PICK || state == S.TOOL) { val t = strokeStart; abort(); gestureStart = t }
+                startGesture(now)
+            }
+        }
+    }
+
+    private fun begin(e: MotionEvent, i: Int, id: Int, pen: Boolean) {
+        drawId = id; drawPen = pen; moved = false; strokeStart = e.eventTime; shape = null; shown = null; perfect = false
+        val s = V(e.getX(i), e.getY(i)); anchor = s; lastScreen = s
+        val button = pen && e.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0
+        val c = ed.view.toCanvas(s.x, s.y); camWas = null
+        if (ed.solid && !pen && ed.mode == Mode.DRAW && !ed.picking && !ed.onModel(s)) { state = S.PAN; return } // fuori dal modello il dito lo gira
+        if (ed.panning || e.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { state = S.PAN; return }
+        if (button && ed.prefs.penButton == 3) { state = S.DEAD; ed.run(Act.QUICK, s); return }
+        if (ed.picking || (button && ed.prefs.penButton == 0)) { state = S.PICK; ed.pickAt(s, c); return }
+        val paint = ed.painting && !ed.onHandle(s); clone = paint && ed.cloning
+        if (ed.mode != Mode.DRAW && !paint) { state = S.TOOL; ed.toolDown(c, s, pen); return }
+        state = S.STROKE
+        raw.clear(); raw += c; pressureSum = 0f; pressureN = 0
+        snapper = if (clone) null else ed.snapper(6 * dp / ed.view.scale)
+        val p = point(e, i, -1); snapper?.snap(p)
+        ed.strokeBegin(p, pen, e.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER || (button && ed.prefs.penButton == 1))
+        if (!paint && ed.gestures[Gesture.HOLD1] != Act.NONE) ui.postDelayed(pickTimer, 520)
+    }
+
+    private fun point(e: MotionEvent, i: Int, h: Int): Pt {
+        fun ax(a: Int) = if (h < 0) e.getAxisValue(a, i) else e.getHistoricalAxisValue(a, i, h)
+        val x = if (h < 0) e.getX(i) else e.getHistoricalX(i, h); val y = if (h < 0) e.getY(i) else e.getHistoricalY(i, h)
+        val c = ed.view.toCanvas(x, y); val stylus = drawPen
+        val pr = if (stylus) ax(MotionEvent.AXIS_PRESSURE).coerceIn(0f, 1f).pow(ed.prefs.pressure) else .6f
+        return Pt(c.x, c.y, pr, if (stylus) ax(MotionEvent.AXIS_TILT) else 0f, if (stylus) ax(MotionEvent.AXIS_ORIENTATION) - (PI / 2).toFloat() - ed.view.rot else 0f, if (h < 0) e.eventTime else e.getHistoricalEventTime(h))
+    }
+
+    private fun move(e: MotionEvent) {
+        for (i in 0 until e.pointerCount) fingers[e.getPointerId(i)]?.let { it.x = e.getX(i); it.y = e.getY(i) }
+        val i = if (drawId >= 0) e.findPointerIndex(drawId) else -1
+        if (drawPen && i >= 0) lastPen = e.eventTime
+        when (state) {
+            S.STROKE -> if (i >= 0) strokeMove(e, i)
+            S.PICK -> if (i >= 0) { val s = V(e.getX(i), e.getY(i)); ed.pickAt(s, ed.view.toCanvas(s.x, s.y)) }
+            S.TOOL -> if (i >= 0) { val s = V(e.getX(i), e.getY(i)); if ((s - anchor).len > slop) moved = true; ed.toolMove(ed.view.toCanvas(s.x, s.y), s) }
+            S.GESTURE -> gestureMove()
+            S.PAN -> if (i >= 0) { val s = V(e.getX(i), e.getY(i)); ed.pan(s - lastScreen); lastScreen = s }
+            else -> {}
+        }
+    }
+
+    private fun strokeMove(e: MotionEvent, i: Int) {
+        val s = V(e.getX(i), e.getY(i))
+        if (!moved && (s - anchor).len > slop * .6f) { moved = true; ui.removeCallbacks(pickTimer) }
+        shape?.let { sh ->
+            if ((s - lastScreen).len < 1f) return
+            lastScreen = s; val base = if (perfect) sh.perfect() else sh; val d = base.drag(shapeAt, ed.view.toCanvas(s.x, s.y)); sendShape(if (perfect) d.perfectKeep(base) else d); return
+        }
+        val pts = ArrayList<Pt>(e.historySize + 1)
+        fun take(p: Pt) { raw += V(p.x, p.y); pressureSum += p.p; pressureN++; val q = snapper?.let { it.snap(p) ?: return } ?: p; pts += q }
+        for (h in 0 until e.historySize) take(point(e, i, h))
+        take(point(e, i, -1))
+        var pred: Pt? = null
+        if (e.pointerCount == 1 && predictor != null && snapper == null) {
+            predictor.record(e); predictor.predict()?.let { p -> val k = p.findPointerIndex(drawId); if (k >= 0) pred = point(p, k, -1); p.recycle() }
+        }
+        if (pts.isNotEmpty()) ed.engine.strokeMove(pts, pred)
+        if (clone) { ed.cloneFollow(raw.last()); return }
+        if ((s - lastScreen).len > 3.5f * dp) { lastScreen = s; ui.removeCallbacks(shapeTimer); if (ed.prefs.holdShape && moved) ui.postDelayed(shapeTimer, 480) }
+    }
+
+    /** Penna ferma a fine tratto: prova a riconoscere una figura. */
+    private val shapeTimer = Runnable {
+        if (state != S.STROKE || shape != null || ed.smudging) return@Runnable
+        val sh = Shape.recognize(raw) ?: return@Runnable
+        shape = sh; shapeAt = raw.last(); lastScreen = ed.view.toScreen(shapeAt)
+        ed.haptic(); sendShape(sh)
+    }
+
+    /** Premuto senza muoversi: contagocce. */
+    private val pickTimer = Runnable {
+        if (state != S.STROKE || moved) return@Runnable
+        ed.engine.strokeCancel(); ed.haptic(); val a = ed.gestures[Gesture.HOLD1] ?: Act.PICK
+        if (a != Act.PICK) { state = S.DEAD; ed.run(a, anchor); return@Runnable }
+        state = S.PICK; ed.pickAt(anchor, ed.view.toCanvas(anchor.x, anchor.y))
+    }
+
+    private fun Shape.perfectKeep(base: Shape): Shape = if (this is Shape.Line && base is Shape.Line) perfect() else this
+
+    private fun shapeModifier(on: Boolean) { val sh = shape ?: return; if (on && !perfect) { perfect = true; ed.haptic(); sendShape(sh.perfect()) } }
+
+    private fun sendShape(sh: Shape) {
+        shown = sh; ed.shapeLabel = sh.label
+        ed.engine.strokeReplace(ed.shapePoints(sh, pressure()))
+    }
+
+    private fun pressure() = if (!drawPen || pressureN == 0) .6f else pressureSum / pressureN
+
+    private fun up(e: MotionEvent, i: Int, canceled: Boolean) {
+        val id = e.getPointerId(i)
+        if (id == drawId) {
+            if (drawPen) lastPen = e.eventTime
+            stopTimers()
+            if (canceled) abort() else when (state) {
+                S.STROKE -> if (shape != null) { ed.engine.strokeCommit(); ed.worked(true); if (!ed.painting) shown?.let { ed.drawn = Drawn(it, pressure()) } } else { ed.worked(true)
+                     snapper?.let { sn -> sn.snap(point(e, i, -1))?.let { ed.engine.strokeMove(listOf(it), null) } }; ed.engine.strokeEnd(); if (clone) ed.cloneDone(true) }
+                S.PICK -> ed.pickEnd()
+                S.TOOL -> { val s = V(e.getX(i), e.getY(i)); ed.toolUp(ed.view.toCanvas(s.x, s.y), s, !moved && e.eventTime - strokeStart < 400) }
+                else -> {}
+            }
+            shape = null; ed.shapeLabel = null; drawId = -1; state = if (fingers.size > 1 || drawPen) S.DEAD else S.IDLE; drawPen = false
+            fingers.remove(id)
+            return
+        }
+        val f = fingers.remove(id) ?: return
+        if (outside) { outside = false; val still = hypot(f.x - f.x0, f.y - f.y0) < slop && e.eventTime - f.t0 < 600; if (!canceled && (still || fingerDraws())) ed.panel = null; maxFingers = 0; return }
+        if (canceled) { gestureDone = true }
+        if (state == S.GESTURE) {
+            if (fingers.isEmpty()) endGesture(e.eventTime) else if (gestureMoved && maxFingers == 2) { if (!gestureDone) quickPinch(e.eventTime); gestureDone = true } else if (gestureMoved) gestureDone = true
+        } else if (state == S.IDLE && f.t0 == gestureStart) { maxFingers = 0
+            if (!canceled && ed.mode == Mode.DRAW && hypot(f.x - f.x0, f.y - f.y0) < slop && e.eventTime - f.t0 < 300 && now(e)) ed.run(ed.gestures[Gesture.TAP1] ?: Act.NONE, V(f.x, f.y)) }
+    }
+
+    /** Vero se la penna non era vicina: altrimenti il tocco è del palmo. */
+    private fun now(e: MotionEvent) = e.eventTime - lastPen > PALM_MS
+
+    /** Annulla quello che è in corso senza lasciare segni. */
+    private fun abort() {
+        stopTimers()
+        when (state) { S.STROKE -> { ed.engine.strokeCancel(); if (clone) ed.cloneDone(false) }; S.PICK -> ed.pickCancel(); S.TOOL -> ed.toolCancel(); S.PAN -> if (ed.solid) camWas?.let(ed::look); else -> {} }; camWas = null
+        shape = null; ed.shapeLabel = null; drawId = -1; drawPen = false; state = S.DEAD
+    }
+
+    private fun stopTimers() { ui.removeCallbacks(shapeTimer); ui.removeCallbacks(pickTimer); ui.removeCallbacks(repeatTimer) }
+
+    // ==== gesti ====
+
+    private fun startGesture(now: Long) {
+        if (state != S.GESTURE) { if (state == S.IDLE || maxFingers == 0) gestureStart = min(gestureStart.takeIf { now - it < 250 } ?: now, now); maxFingers = 0; gestureMoved = false; gestureDone = false; gZoomTotal = 1f; gTurn = 0f; turning = false; scrubs = 0; scrubDir = 0 }
+        state = S.GESTURE; drawId = -1
+        maxFingers = maxOf(maxFingers, fingers.size)
+        measure(); scrubX = gCenter.x
+        ui.removeCallbacks(repeatTimer); if (repeats() != null) ui.postDelayed(repeatTimer, 620)
+    }
+
+    private fun measure() {
+        val f = fingers.values.toList(); gCenter = V(f.map { it.x }.average().toFloat(), f.map { it.y }.average().toFloat())
+        if (f.size >= 2) { gDist = hypot(f[1].x - f[0].x, f[1].y - f[0].y).coerceAtLeast(1f); gAngle = atan2(f[1].y - f[0].y, f[1].x - f[0].x) }
+    }
+
+    private fun gestureMove() {
+        if (gestureDone || fingers.size < 2) return
+        if (!gestureMoved) {
+            if (fingers.values.all { hypot(it.x - it.x0, it.y - it.y0) < slop }) return
+            gestureMoved = true; ui.removeCallbacks(repeatTimer); measure(); return
+        }
+        val c0 = gCenter; val d0 = gDist; val a0 = gAngle; measure()
+        if (maxFingers >= 3) {
+            val f = fingers.values; val dy = f.map { it.y - it.y0 }.average(); val dx = f.map { it.x - it.x0 }.average()
+            if (maxFingers == 3 && abs(dy) > 70 * dp && abs(dx) < abs(dy) * .6 && scrubs == 0) { gestureDone = true; ed.run(ed.gestures[if (dy > 0) Gesture.DOWN3 else Gesture.UP3] ?: Act.NONE, gCenter); return }
+            val step = gCenter.x - scrubX
+            if (abs(step) > 26 * dp) { val dir = if (step > 0) 1 else -1; if (dir != scrubDir) { scrubs++; scrubDir = dir }; scrubX = gCenter.x }
+            if (maxFingers == 3 && scrubs >= 4) { gestureDone = true; ed.haptic(); ed.run(ed.gestures[Gesture.SCRUB3] ?: Act.NONE, gCenter) }
+            return
+        }
+        val z = gDist / d0; var a = (gAngle - a0).let { if (it > PI) it - (2 * PI).toFloat() else if (it < -PI) it + (2 * PI).toFloat() else it }
+        gZoomTotal *= z; gTurn += a
+        if (!ed.prefs.rotate) a = 0f else if (!turning) { if (abs(gTurn) > .14f) { turning = true } ; a = 0f }
+        if (ed.solid) ed.turn(c0, gCenter, z) else ed.moveView(ed.view.gesture(c0, gCenter, z, a))
+    }
+
+    private fun quickPinch(now: Long) { if (now - gestureStart < 280 && gZoomTotal < .8f) ed.run(ed.gestures[Gesture.PINCH] ?: Act.NONE, gCenter) else ed.snapRotation() }
+
+    private fun endGesture(now: Long) {
+        ui.removeCallbacks(repeatTimer)
+        if (!gestureDone && !gestureMoved && now - gestureStart < 380 && now - lastPen > PALM_MS) tap(maxFingers)?.let { ed.run(ed.gestures[it] ?: Act.NONE, gCenter) }
+        state = S.IDLE; maxFingers = 0
+    }
+
+    private fun tap(n: Int) = when (n) { 2 -> Gesture.TAP2; 3 -> Gesture.TAP3; 4 -> Gesture.TAP4; else -> null }
+    /** Annulla o ripeti, se è quello che fanno le dita appoggiate. */
+    private fun repeats() = tap(maxFingers)?.let { ed.gestures[it] }?.takeIf { it == Act.UNDO || it == Act.REDO }
+
+    /** Dita tenute ferme: annulla o ripeti in rapida successione. */
+    private val repeatTimer = object : Runnable {
+        override fun run() {
+            if (state != S.GESTURE || gestureMoved) return
+            val a = repeats() ?: return; gestureDone = true; ed.run(a); ui.postDelayed(this, 110)
+        }
+    }
+
+    companion object {
+        /** Per questo tempo dopo l'ultimo segnale della penna i tocchi delle dita sono considerati palmo. */
+        private const val PALM_MS = 350L
+        /** Un polpastrello lascia un'impronta di 7-14 mm; oltre questa misura è il palmo. */
+        private const val PALM_MM = 24f
+        private const val FLAG_CANCELED = 0x20
+    }
+}

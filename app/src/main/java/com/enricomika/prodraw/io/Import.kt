@@ -1,0 +1,224 @@
+package com.enricomika.prodraw.io
+
+import com.enricomika.prodraw.brush.Brush
+import com.enricomika.prodraw.brush.P
+import com.enricomika.prodraw.engine.Blend
+import com.enricomika.prodraw.engine.Gamut
+import com.enricomika.prodraw.engine.hsvToRgb
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.nio.ByteBuffer
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Immagine in scala di grigi: 255 = colore pieno. */
+class Gray(val w: Int, val h: Int, val px: ByteArray)
+
+/** Punta di un pennello importato: già in grigi, da leggere al momento con [read], oppure un PNG. [inverted]: nel PNG il chiaro non dipinge. */
+class Tip(private val now: Gray? = null, val png: ByteArray? = null, val inverted: Boolean = false, private val read: (() -> Gray)? = null) {
+    val gray get() = now ?: read?.invoke()
+    /** La stessa immagine con chiari e scuri scambiati. */
+    val negative: Tip by lazy { Tip(read = { val g = gray!!; Gray(g.w, g.h, ByteArray(g.px.size) { (255 - (g.px[it].toInt() and 255)).toByte() }) }) }
+}
+/** [second]: seconda punta di un pennello doppio. */
+class BrushFile(val brush: Brush, val shape: Tip? = null, val grain: Tip? = null, val second: BrushFile? = null) { fun copy(set: String) = BrushFile(brush.copy(set = set), shape, grain, second) }
+
+/** Lettura di pennelli e tavolozze da file di altri programmi. Niente dipendenze da Android, tranne org.json. */
+object Import {
+    private const val MAX = 256L shl 20
+
+    fun unzip(b: ByteArray): Map<String, ByteArray> {
+        val m = LinkedHashMap<String, ByteArray>(); var total = 0L
+        ZipInputStream(ByteArrayInputStream(b)).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.isDirectory) continue; val o = ByteArrayOutputStream(); val buf = ByteArray(1 shl 16)
+            while (true) { val n = z.read(buf); if (n < 0) break; total += n; check(total < MAX) { "File troppo grande" }; o.write(buf, 0, n) }; m[e.name] = o.toByteArray() } }
+        return m
+    }
+    private fun isZip(b: ByteArray) = b.size > 4 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte()
+    private fun ByteArray.str(o: Int, n: Int) = String(this, o, n, Charsets.ISO_8859_1)
+    private fun utf16(b: ByteBuffer, chars: Int): String { check(chars in 0..4096); val a = ByteArray(chars * 2); b.get(a); return String(a, Charsets.UTF_16BE).trimEnd('\u0000') }
+
+    // ==== pennelli ====
+
+    /** Vero per i file che [brushes] sa leggere. */
+    fun isBrush(b: ByteArray): Boolean = isZip(b) || b.size > 8 && b[0] == 0.toByte() && b[1] in listOf<Byte>(1, 2, 6, 7, 8, 9, 10)
+
+    /** Un .abr si legge anche direttamente dal file, senza portarlo in memoria. */
+    fun abr(b: ByteBuffer, file: String): List<BrushFile> = Abr.read(b, file)
+
+    fun brushes(b: ByteArray, file: String): List<BrushFile> {
+        if (!isZip(b)) return abr(ByteBuffer.wrap(b), file)
+        val z = unzip(b); z["brushes.json"]?.let { return own(z, it) }
+        // I pennelli doppi tengono la seconda punta in una sottocartella.
+        val dirs = z.keys.filter { it.endsWith("Brush.archive") && "__MACOSX" !in it && !it.endsWith("Sub01/Brush.archive") }.map { it.removeSuffix("Brush.archive") }
+        check(dirs.isNotEmpty()) { "Nel file non ci sono pennelli" }
+        // Una raccolta dice il suo nome e l'ordine dei pennelli.
+        val info = z.entries.firstOrNull { it.key.endsWith("brushset.plist") && "__MACOSX" !in it.key }?.let { runCatching { Plist.plain(it.value) }.getOrNull() }
+        val order = (info?.get("brushes") as? List<*>)?.map { "$it" } ?: emptyList(); val set = (info?.get("name") as? String)?.trim()?.take(40)?.ifBlank { null } ?: if (dirs.size > 1) file.trim().take(40) else null
+        return dirs.sortedBy { d -> order.indexOf(d.trimEnd('/').substringAfterLast('/')).let { if (it < 0) Int.MAX_VALUE else it } }.mapIndexed { i, d -> archive(z, d, if (dirs.size > 1) "$file ${i + 1}" else file).let { if (set != null) it.copy(set) else it } }
+    }
+
+    // ---- formato di ProDraw: uno zip con brushes.json e le immagini usate ----
+
+    fun export(list: List<Brush>, image: (String) -> ByteArray?): ByteArray {
+        val o = ByteArrayOutputStream(); val z = ZipOutputStream(o); fun put(n: String, b: ByteArray) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() }
+        for (n in list.flatMap { listOfNotNull(it, it.dual) }.flatMap { listOf(it.shape, it.grain) }.filter { it.startsWith("file:") }.distinct()) image(n)?.let { put(n.removePrefix("file:"), it) }
+        put("brushes.json", JSONArray().apply { list.forEach { put(Settings.json(it)) } }.toString().toByteArray()); z.finish(); return o.toByteArray()
+    }
+
+    private fun own(z: Map<String, ByteArray>, j: ByteArray): List<BrushFile> { val a = JSONArray(String(j)); fun tip(n: String) = if (n.startsWith("file:")) z[n.removePrefix("file:")]?.let { Tip(png = it, inverted = true) } else null
+        fun file(b: Brush): BrushFile = BrushFile(b.copy(shape = if (b.shape.startsWith("file:")) "" else b.shape, grain = if (b.grain.startsWith("file:")) "" else b.grain, dual = null), tip(b.shape), tip(b.grain), b.dual?.let { file(it) })
+        return List(a.length()) { file(Settings.brush(a.getJSONObject(it))) } }
+
+    // ---- .brush e .brushset: cartelle con immagini e un archivio di proprietà ----
+
+    /** Fusione del pennello, nella numerazione di quel formato. */
+    private val modes = mapOf(1 to Blend.MULTIPLY, 2 to Blend.SCREEN, 3 to Blend.ADD, 4 to Blend.LIGHTEN, 5 to Blend.EXCLUSION, 6 to Blend.DIFFERENCE, 7 to Blend.SUBTRACT, 8 to Blend.LINEAR_BURN, 9 to Blend.COLOR_DODGE, 10 to Blend.COLOR_BURN, 11 to Blend.OVERLAY, 12 to Blend.HARD_LIGHT,
+        13 to Blend.COLOR, 14 to Blend.LUMINOSITY, 15 to Blend.HUE, 16 to Blend.SATURATION, 17 to Blend.SOFT_LIGHT, 19 to Blend.DARKEN)
+    /** Il 100% di quei pennelli, in pixel. */
+    private const val FULL = 220f
+
+    /** I parametri di quel motore non sono i nostri: ognuno passa al nostro più vicino, nella sua unità di misura. */
+    private fun archive(z: Map<String, ByteArray>, dir: String, fallback: String): BrushFile {
+        val v = runCatching { Plist.keyed(z.getValue(dir + "Brush.archive")) }.getOrDefault(emptyMap())
+        fun f(k: String): Float? = (v[k] as? Number)?.toFloat()?.takeIf { it.isFinite() }
+        fun on(k: String) = v[k] == true || (v[k] as? Number)?.toInt() == 1
+        fun bundled(k: String) = (v[k] as? String)?.takeIf { it != "\$null" && it.isNotBlank() }?.lowercase()
+        val p = HashMap<P, Float>(); fun set(k: P, x: Float?) { if (x != null) p[k] = x.coerceIn(k.min, k.max) }
+        set(P.SPACING, f("plotSpacing")?.coerceAtLeast(.03f)); set(P.JITTER, f("plotJitter")); set(P.FADE, f("dynamicsFalloff")?.let { it * .8f })
+        set(P.STREAMLINE, f("plotSmoothing")); set(P.STABILIZE, f("plotMovingAverageStabilization"))
+        set(P.TAPER_IN, f("pencilTaperStartLength")); set(P.TAPER_OUT, f("pencilTaperEndLength"))
+        if ((p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { set(P.TAPER_SIZE, f("pencilTaperSize")); set(P.TAPER_OPACITY, f("pencilTaperOpacity")?.let { (1 - it) * .5f }) }
+        // Gli angoli sono in radianti.
+        val deg = (180 / Math.PI).toFloat(); val turn = Math.PI.toFloat()
+        set(P.SCATTER, if (on("shapeRandomise")) 1f else f("shapeScatter")?.let { Math.abs(it) / turn }); set(P.COUNT, f("shapeCount")?.let { if (it <= 1f) Math.round(it * 16).toFloat() else it }); set(P.ROUNDNESS, f("shapeRoundness"))
+        set(P.ANGLE, f("shapeAngle")?.let { a -> (a * deg + 540f).mod(360f) - 180f }); p[P.FOLLOW] = if ((f("shapeRotation") ?: 0f) >= .5f) 1f else 0f; p[P.AZIMUTH] = if (on("shapeAzimuth")) 1f else 0f; if (on("shapeFlipXJitter") || on("shapeFlipYJitter")) p[P.FLIP] = 1f
+        set(P.FLOW, f("dynamicsGlazedFlow")?.coerceAtLeast(.05f)); set(P.WET_EDGE, f("wetEdgesAmount")?.let { it * .6f }); modes[f("extendedBlend")?.toInt()?.takeIf { it != 0 } ?: f("blendMode")?.toInt()]?.let { p[P.BLEND] = it.id.toFloat() }
+        f("dynamicsMix")?.takeIf { it > .02f }?.let { p[P.WET] = 1f; set(P.PULL, it); set(P.DILUTION, f("dynamicsWetness") ?: .2f); set(P.CHARGE, f("dynamicsLoad")?.coerceAtLeast(.3f)) }
+        set(P.HUE_J, f("dynamicsJitterHue")); set(P.SAT_J, f("dynamicsJitterSaturation")); set(P.VAL_J, maxOf(f("dynamicsJitterLightness") ?: 0f, f("dynamicsJitterDarkness") ?: 0f)); set(P.HUE_S, f("dynamicsJitterStrokeHue")); set(P.VAL_S, maxOf(f("dynamicsJitterStrokeLightness") ?: 0f, f("dynamicsJitterStrokeDarkness") ?: 0f))
+        set(P.SPEED_SIZE, f("dynamicsSpeedSize")?.let { it * .5f }); set(P.SPEED_FLOW, f("dynamicsSpeedOpacity")?.let { it * .5f }); set(P.SIZE_J, f("dynamicsJitterSize")); set(P.FLOW_J, f("dynamicsJitterOpacity"))
+        set(P.PRESS_SIZE, f("dynamicsPressureSize")?.let(Math::abs)); set(P.PRESS_OPACITY, f("dynamicsPressureOpacity")?.let(Math::abs)); set(P.PRESS_CURVE, gamma(v[if ((p[P.PRESS_SIZE] ?: 0f) > 0f) "dynamicsPressureSizeCurve" else "dynamicsPressureOpacityCurve"]))
+        set(P.TILT_SIZE, f("dynamicsTiltSize")?.let { Math.abs(it) * 3f }); set(P.TILT_OPACITY, f("dynamicsTiltOpacity")?.let(Math::abs))
+        // Il cursore va dalla misura minima alla massima, dove l'autore lo ha lasciato.
+        var at = .35f; val top = f("maxSize")
+        if (top != null && top > 0f) { val lo = (f("minSize") ?: 0f).coerceIn(0f, top) * FULL; val hi = top * FULL; set(P.MIN_SIZE, lo.coerceAtLeast(1f)); set(P.MAX_SIZE, maxOf(hi, p.getValue(P.MIN_SIZE)))
+            val px = lo + (hi - lo) * (f("paintSize") ?: .3f).coerceIn(0f, 1f); val a = p.getValue(P.MIN_SIZE); val b = p.getValue(P.MAX_SIZE); at = if (b - a < 1f) 1f else Math.sqrt(((px - a) / (b - a)).toDouble().coerceIn(.0025, 1.0)).toFloat() }
+        val shape = z[dir + "Shape.png"]; val grain = z[dir + "Grain.png"]; val tip = bundled("bundledShapePath"); val paper = bundled("bundledGrainPath")
+        if (shape == null) p[P.HARDNESS] = if (tip == null || "hard" in tip) 1f else if ("soft" in tip) 0f else .5f
+        val built = if (grain == null && paper != null && "blank" !in paper) "carta" else ""
+        if (grain != null || built.isNotEmpty()) { set(P.GRAIN_DEPTH, f("grainDepth") ?: .8f); if (p[P.GRAIN_DEPTH] == 0f) p[P.GRAIN_DEPTH] = .8f; p[P.GRAIN_MOVING] = if ((f("textureMovement") ?: 1f) < .5f) 1f else 0f
+            set(P.GRAIN_SCALE, f("textureScale")?.let { it * 2 }); set(P.GRAIN_CONTRAST, f("textureContrast")?.let { 1f + it * 2 }); set(P.GRAIN_BRIGHT, f("textureBrightness")?.let { it * .5f }) }
+        return BrushFile(Brush("", (v["name"] as? String)?.takeIf { it.isNotBlank() && it != "\$null" } ?: fallback, "Personali", grain = built, custom = true, size = at, opacity = (f("paintOpacity") ?: 1f).coerceIn(.05f, 1f), values = p.filter { (k, x) -> x != k.def }),
+            shape?.let { Tip(png = it, inverted = on("shapeInverted")) }, grain?.let { Tip(png = it, inverted = on("textureInverted")) },
+            (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, "Seconda punta") })
+    }
+
+    /** Esponente che passa per il punto di mezzo di una curva disegnata a mano. */
+    private fun gamma(curve: Any?): Float? {
+        val l = ((curve as? Map<*, *>)?.get("points") as? Map<*, *>)?.get("NS.objects") as? List<*> ?: return null
+        val q = l.mapNotNull { s -> Regex("[-0-9.eE]+").findAll("$s").mapNotNull { it.value.toFloatOrNull() }.toList().takeIf { it.size == 2 } }.sortedBy { it[0] }; if (q.size < 2) return null
+        val i = q.indexOfFirst { it[0] >= .5f }.coerceAtLeast(1); val a = q[i - 1]; val b = q[i]; val y = if (b[0] - a[0] < 1e-4f) b[1] else a[1] + (b[1] - a[1]) * (.5f - a[0]) / (b[0] - a[0])
+        return (Math.log(y.coerceIn(.05f, .95f).toDouble()) / Math.log(.5)).toFloat()
+    }
+
+    // ==== tavolozze ====
+
+    private fun rgb(r: Float, g: Float, b: Float): Int { val c = { v: Float -> (v.coerceIn(0f, 1f) * 255 + .5f).toInt() }; return (255 shl 24) or (c(r) shl 16) or (c(g) shl 8) or c(b) }
+    private fun lab(l: Float, a: Float, b: Float) = Gamut.rgb(Gamut.fromLab(doubleArrayOf(l.toDouble(), a.toDouble(), b.toDouble()))).let { rgb(it[0], it[1], it[2]) }
+
+    /** [cmyk] converte gli inchiostri (0..1) in colore. Nullo se il formato non è riconosciuto (forse è un'immagine). */
+    fun palettes(b: ByteArray, file: String, cmyk: (FloatArray) -> Int): List<Palette>? {
+        val r = when {
+            isZip(b) -> unzip(b).entries.firstOrNull { it.key.endsWith("Swatches.json") }?.let { swatches(String(it.value), file) } ?: error("Nel file non ci sono tavolozze")
+            b.size > 12 && b.str(0, 4) == "ASEF" -> ase(b, file, cmyk)
+            b.size > 12 && b.str(0, 12) == "GIMP Palette" -> gpl(String(b), file)
+            file.endsWith(".act", true) && b.size >= 768 -> { val n = if (b.size >= 772) (ByteBuffer.wrap(b).getShort(768).toInt() and 0xFFFF).takeIf { it in 1..256 } ?: 256 else 256; listOf(Palette(file.substringBeforeLast('.'), (0 until n).map { rgb((b[it * 3].toInt() and 255) / 255f, (b[it * 3 + 1].toInt() and 255) / 255f, (b[it * 3 + 2].toInt() and 255) / 255f) })) }
+            file.endsWith(".aco", true) || b.size > 4 && b[0] == 0.toByte() && b[1] in 1..2 && (b.size - 4) >= (ByteBuffer.wrap(b).getShort(2).toInt() and 0xFFFF) * 10 -> aco(b, file, cmyk)
+            b.size < 100_000 && b.none { it in 0..8 || it < 0 } -> Regex("(?m)^\\s*(?:#|0x)?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\\s*$").findAll(String(b)).map { (0xFF000000 or it.groupValues[1].takeLast(6).toLong(16)).toInt() }.toList().let { if (it.isEmpty()) null else listOf(Palette(file.substringBeforeLast('.'), it)) }
+            else -> null
+        } ?: return null
+        val clean = r.map { it.copy(name = it.name.ifBlank { file.substringBeforeLast('.') }.take(60), colors = it.colors.distinct().take(512)) }.filter { it.colors.isNotEmpty() }
+        check(clean.isNotEmpty()) { "La tavolozza è vuota" }; return clean
+    }
+
+    private fun aco(b: ByteArray, file: String, cmyk: (FloatArray) -> Int): List<Palette> {
+        val d = ByteBuffer.wrap(b); val v = d.short.toInt(); val n = d.short.toInt() and 0xFFFF; val o = ArrayList<Int>()
+        for (i in 0 until n) { if (d.remaining() < 10) break
+            val m = d.short.toInt(); val raw = IntArray(4) { d.short.toInt() }; val u = FloatArray(4) { (raw[it] and 0xFFFF) / 65535f }
+            when (m) { 0 -> o += rgb(u[0], u[1], u[2]); 1 -> o += hsvToRgb(u[0], u[1], u[2]); 2 -> o += cmyk(FloatArray(4) { 1 - u[it] }); 7 -> o += lab(raw[0] / 100f, raw[1] / 100f, raw[2] / 100f); 8 -> o += (1 - (raw[0] and 0xFFFF) / 10000f).let { rgb(it, it, it) } }
+            if (v == 2) { d.position(d.position() + 2); val c = d.short.toInt() and 0xFFFF; d.position(d.position() + c * 2) } }
+        return listOf(Palette(file.substringBeforeLast('.'), o))
+    }
+
+    private fun ase(b: ByteArray, file: String, cmyk: (FloatArray) -> Int): List<Palette> {
+        val d = ByteBuffer.wrap(b); d.position(8); val n = d.int; val o = ArrayList<Pair<String, ArrayList<Int>>>(); var cur: ArrayList<Int>? = null; val loose = ArrayList<Int>()
+        for (i in 0 until n) { if (d.remaining() < 6) break
+            val t = d.short.toInt() and 0xFFFF; val len = d.int; val end = d.position() + len; if (len < 0 || end > b.size) break
+            if (t == 0xC001) { cur = ArrayList(); o += utf16(d, d.short.toInt()) to cur } else if (t == 0xC002) cur = null
+            else if (t == 1) { utf16(d, d.short.toInt()); val m = ByteArray(4).also { d.get(it) }.str(0, 4); fun f() = d.float
+                val c = when (m) { "RGB " -> rgb(f(), f(), f()); "CMYK" -> cmyk(FloatArray(4) { f() }); "LAB " -> lab(f() * 100, f(), f()); "Gray" -> f().let { rgb(it, it, it) }; else -> null }
+                if (c != null) (cur ?: loose) += c }
+            d.position(end) }
+        return listOf(Palette(file.substringBeforeLast('.'), loose)) + o.map { Palette(it.first, it.second) }
+    }
+
+    fun toAse(p: Palette): ByteArray { val o = ByteArrayOutputStream(); val d = DataOutputStream(o); d.writeBytes("ASEF"); d.writeInt(0x00010000); d.writeInt(p.colors.size + 2)
+        fun name(s: String) { d.writeShort(s.length + 1); d.writeChars(s); d.writeShort(0) }
+        d.writeShort(0xC001); d.writeInt(2 + (p.name.length + 1) * 2); name(p.name)
+        for (c in p.colors) { val n = "%06X".format(c and 0xFFFFFF); d.writeShort(1); d.writeInt(2 + (n.length + 1) * 2 + 4 + 12 + 2); name(n); d.writeBytes("RGB "); for (s in intArrayOf(16, 8, 0)) d.writeFloat((c shr s and 255) / 255f); d.writeShort(2) }
+        d.writeShort(0xC002); d.writeInt(0); return o.toByteArray() }
+
+    private fun gpl(t: String, file: String) = listOf(Palette(Regex("(?m)^Name:\\s*(.+)$").find(t)?.groupValues?.get(1)?.trim() ?: file.substringBeforeLast('.'),
+        Regex("(?m)^\\s*(\\d{1,3})\\s+(\\d{1,3})\\s+(\\d{1,3})").findAll(t).map { m -> rgb(m.groupValues[1].toInt() / 255f, m.groupValues[2].toInt() / 255f, m.groupValues[3].toInt() / 255f) }.toList()))
+
+    private fun swatches(t: String, file: String): List<Palette> { val a = if (t.trimStart().startsWith("[")) JSONArray(t) else JSONArray().put(JSONObject(t))
+        return List(a.length()) { i -> val p = a.getJSONObject(i); val s = p.getJSONArray("swatches"); Palette(p.optString("name", file), (0 until s.length()).mapNotNull { k -> s.optJSONObject(k)?.let { hsvToRgb(it.getDouble("hue").toFloat(), it.getDouble("saturation").toFloat(), it.getDouble("brightness").toFloat()) } }) } }
+
+    /** I colori principali di un'immagine (ARGB): taglio della mediana, poi ordinati per tono e luce. */
+    fun dominant(px: IntArray, n: Int = 24): List<Int> {
+        val p = px.filter { it ushr 24 > 128 }; if (p.isEmpty()) return emptyList()
+        fun ch(c: Int, k: Int) = c shr (16 - 8 * k) and 255
+        fun spread(b: List<Int>) = (0..2).map { k -> val v = b.map { ch(it, k) }; k to v.max() - v.min() }.maxBy { it.second }
+        val boxes = arrayListOf(p)
+        while (boxes.size < n) { val i = boxes.indices.maxBy { val b = boxes[it]; spread(b).second * Math.cbrt(b.size.toDouble()) }; val (k, w) = spread(boxes[i]); if (w < 6) break
+            val s = boxes.removeAt(i).sortedBy { ch(it, k) }; val mid = (ch(s.first(), k) + ch(s.last(), k)) / 2; val cut = ((s.indexOfFirst { ch(it, k) > mid } + s.size / 2) / 2).coerceIn(1, s.size - 1); boxes += s.subList(0, cut); boxes += s.subList(cut, s.size) }
+        val c = boxes.map { b -> (255 shl 24) or (0..2).fold(0) { a, k -> a or (b.sumOf { ch(it, k).toLong() } / b.size).toInt().shl(16 - 8 * k) } }.distinct()
+        fun lum(c: Int) = ch(c, 0) * .3f + ch(c, 1) * .59f + ch(c, 2) * .11f
+        fun hue(c: Int): Int { val mx = (0..2).maxOf { ch(c, it) }; val mn = (0..2).minOf { ch(c, it) }; if (mx - mn < 24) return -1; val r = ch(c, 0); val g = ch(c, 1); val b = ch(c, 2); val d = (mx - mn).toFloat(); return ((if (mx == r) (g - b) / d + 6 else if (mx == g) (b - r) / d + 2 else (r - g) / d + 4) % 6).toInt() }
+        return c.sortedWith(compareBy({ hue(it) }, { lum(it) }))
+    }
+}
+
+/** Il minimo per leggere una lista binaria di proprietà: numeri, testi, elenchi e gruppi. */
+private object Plist {
+    private class Uid(val i: Int)
+    private class Reader(val b: ByteArray) {
+        val bb: ByteBuffer = ByteBuffer.wrap(b); fun n(o: Int, l: Int): Long { var v = 0L; for (i in 0 until l) v = (v shl 8) or (b[o + i].toLong() and 255); return v }
+        val t = b.size - 32; val os = b[t + 6].toInt(); val rs = b[t + 7].toInt(); val count = n(t + 8, 8).toInt(); val top = n(t + 16, 8).toInt(); val table = n(t + 24, 8).toInt(); init { check(count in 1..1_000_000) }
+        /** Elenchi e gruppi restano numeri di oggetto, da aprire solo se servono. */
+        fun obj(i: Int, depth: Int = 0): Any? {
+            check(i in 0 until count && depth < 12); var o = n(table + i * os, os).toInt(); val m = b[o].toInt() and 255; val kind = m shr 4; var len = m and 15; o++
+            if (kind >= 4 && kind != 8 && len == 15) { val k = 1 shl (b[o].toInt() and 15); len = n(o + 1, k).toInt(); o += 1 + k }
+            return when (kind) { 0 -> if (m == 9) true else if (m == 8) false else null; 1 -> n(o, 1 shl len); 2 -> if (len == 2) bb.getFloat(o) else if (len == 3) bb.getDouble(o) else null
+                5 -> String(b, o, len, Charsets.US_ASCII); 6 -> String(b, o, len * 2, Charsets.UTF_16BE); 8 -> Uid(n(o, len + 1).toInt())
+                10 -> List(len) { n(o + it * rs, rs).toInt() }; 13 -> (0 until len).associate { "${obj(n(o + it * rs, rs).toInt(), depth + 1)}" to n(o + (len + it) * rs, rs).toInt() }; else -> null }
+        }
+        /** Tutto aperto. [list]: gli oggetti a cui puntano i riferimenti di un archivio. */
+        fun open(i: Int, list: List<*>?, depth: Int = 0): Any? { if (depth > 6) return null
+            return when (val v = obj(i)) { is Uid -> (list?.getOrNull(v.i) as? Int)?.let { open(it, list, depth + 1) }; is Map<*, *> -> v.filterKeys { it != "\$class" }.mapValues { (_, x) -> open(x as Int, list, depth + 1) }; is List<*> -> v.map { open(it as Int, list, depth + 1) }; else -> v } }
+    }
+    private fun reader(b: ByteArray): Reader { check(b.size > 40 && String(b, 0, 6, Charsets.ISO_8859_1) == "bplist") { "Formato sconosciuto" }; return Reader(b) }
+
+    @Suppress("UNCHECKED_CAST")
+    fun plain(b: ByteArray): Map<String, Any?> = if (String(b, 0, 6, Charsets.ISO_8859_1) != "bplist") xml(String(b)) else reader(b).let { it.open(it.top, null) as Map<String, Any?> }
+    private fun xml(s: String): Map<String, Any?> { fun t(x: String) = x.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        return mapOf("name" to Regex("<key>name</key>\\s*<string>([^<]*)").find(s)?.groupValues?.get(1)?.let(::t), "brushes" to Regex("<key>brushes</key>\\s*<array>(.*?)</array>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let { a -> Regex("<string>([^<]*)").findAll(a).map { t(it.groupValues[1]) }.toList() }) }
+
+    /** L'oggetto principale di un archivio. */
+    @Suppress("UNCHECKED_CAST")
+    fun keyed(b: ByteArray): Map<String, Any?> { val r = reader(b); val root = r.obj(r.top) as Map<String, Int>; val list = r.obj(root.getValue("\$objects")) as List<*>
+        return r.open((r.obj(root.getValue("\$top")) as Map<String, Int>).getValue("root"), list) as Map<String, Any?> }
+}

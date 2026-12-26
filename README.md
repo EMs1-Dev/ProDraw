@@ -1,0 +1,65 @@
+# ProDraw
+
+App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
+
+La versione 0.1 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+
+## Installare
+Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
+
+Gli aggiornamenti si installano sopra la versione precedente senza perdere i disegni.
+
+## Cosa fa
+- Pennelli modificabili, pressione e inclinazione della penna, esclusione del palmo, forme automatiche
+- Livelli con gruppi, maschere, ritaglio e fusioni; selezioni, trasformazioni, testo, regolazioni
+- sRGB, Display P3 e CMYK, 8 o 16 bit per canale
+- Animazione, time-lapse, guide e simmetria
+- Pittura su modelli 3D (colore, metallo, ruvidità) e realtà aumentata
+
+| | Importa | Esporta |
+|---|---|---|
+| Immagini | PNG, JPEG, WebP e gli altri formati di Android, PSD, OpenRaster | PNG, JPEG, TIFF, PDF, PSD, OpenRaster |
+| Movimento | | MP4, GIF, PNG animato, sequenza di PNG |
+| Modelli 3D | OBJ, STL, glTF, GLB, USDZ, USD | GLB, USDZ, OBJ |
+| Pennelli | `.brush`, `.brushset`, `.abr`, `.probrush`, immagini | `.probrush` |
+| Tavolozze | `.swatches`, `.ase`, `.aco`, `.gpl`, immagini | `.ase` |
+
+## Ricompilare
+Servono un JDK 17 o successivo e l'SDK di Android.
+
+    ./gradlew assembleDebug
+
+L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`. I test sul computer si lanciano con `./gradlew testDebugUnitTest`, quelli su un dispositivo collegato con `./gradlew connectedDebugAndroidTest`.
+
+`build.sh` è una scorciatoia che usa gli strumenti di un'altra cartella del mio computer, se ci sono.
+
+## Struttura
+In `app/src/main/java/com/enricomika/prodraw`:
+- `engine/` – motore: livelli, tratti, regolazioni, cronologia (`Engine.kt`), shader (`Shaders.kt`), documento immutabile (`Doc.kt`), modelli 3D (`Mesh.kt`, `Solid.kt`), colore e profili (`Color.kt`)
+- `brush/` – parametri dei pennelli e pennelli di serie
+- `input/` – penna, dita, gesti, forme e trasformazioni
+- `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Export.kt`, `Lapse.kt`), profili ICC (`Profiles.kt`)
+- `ui/` – interfaccia
+- `Editor.kt` – stato dell'editor e azioni
+- `ArActivity.kt` – realtà aumentata
+
+## Pubblicare una versione
+1. Aggiorna `versionCode` e `versionName` in `app/build.gradle.kts`.
+2. Aggiungi la sezione `## <versione> - <data>` in `CHANGELOG.md`: diventa il testo della release su GitHub.
+3. Fai il push del tag `v<versione>`: GitHub Actions esegue i test, compila l'APK firmato e pubblica la release.
+
+Servono i secret `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD`.
+
+## Licenza
+Copyright © 2026 EMs1-Dev
+
+ProDraw è software libero: puoi usarlo, modificarlo e ridistribuirlo secondo i termini della [GNU General Public License, versione 3](LICENSE). Chi ne distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Il programma è fornito senza alcuna garanzia.
+
+Permesso aggiuntivo ai sensi della sezione 7 della GPL 3: puoi combinare ProDraw con l'SDK di ARCore di Google e distribuire il risultato, anche se quell'SDK non è coperto dalla GPL.
+
+Componenti di terzi:
+- AndroidX, Jetpack Compose e le librerie di Kotlin: licenza Apache 2.0;
+- profilo di stampa CMYK incluso (`app/src/main/assets/icc`): [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), pubblico dominio (CC0);
+- SDK di ARCore, © Google LLC, con i [suoi termini](https://developers.google.com/ar/develop/terms). La realtà aumentata usa [Google Play Services per AR](https://play.google.com/store/apps/details?id=com.google.ar.core), forniti da Google e regolati dalle [norme sulla privacy di Google](https://policies.google.com/privacy).
+
+ProDraw è un progetto indipendente, non collegato ai produttori dei programmi di cui legge i file.

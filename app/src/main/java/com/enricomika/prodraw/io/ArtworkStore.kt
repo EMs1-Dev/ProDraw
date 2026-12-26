@@ -1,0 +1,159 @@
+package com.enricomika.prodraw.io
+
+import android.content.Context
+import android.graphics.Bitmap
+import com.enricomika.prodraw.engine.Anim
+import com.enricomika.prodraw.engine.Blend
+import com.enricomika.prodraw.engine.Doc
+import com.enricomika.prodraw.engine.Group
+import com.enricomika.prodraw.engine.Guide
+import com.enricomika.prodraw.engine.GuideType
+import com.enricomika.prodraw.engine.IRect
+import com.enricomika.prodraw.engine.Layer
+import com.enricomika.prodraw.engine.Loop
+import com.enricomika.prodraw.engine.SavedSel
+import com.enricomika.prodraw.engine.Space
+import com.enricomika.prodraw.engine.Swap
+import com.enricomika.prodraw.engine.SymType
+import com.enricomika.prodraw.engine.TextSpec
+import com.enricomika.prodraw.engine.Tile
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.IdentityHashMap
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Artwork(val id: String, val name: String, val w: Int, val h: Int, val modified: Long, val thumb: File, val stack: String = "")
+
+/** Quanto si è lavorato a un disegno. [created] è 0 per quelli nati prima che si contasse. */
+data class Stats(val strokes: Int = 0, val ms: Long = 0, val created: Long = 0)
+data class Opened(val doc: Doc, val guide: Guide, val name: String, val stats: Stats)
+
+/**
+ * Un disegno è una cartella: meta.json più un file per livello. Si riscrivono solo i livelli cambiati,
+ * con un nome nuovo; meta.json viene sostituito per ultimo in modo atomico. Se l'app viene chiusa a metà
+ * di un salvataggio resta valida la versione precedente.
+ */
+class ArtworkStore(ctx: Context) {
+    private val root = File(ctx.filesDir, "artworks").apply { mkdirs() }
+    private val names = IdentityHashMap<Array<Tile?>, String>()
+    private var namesFor = ""
+
+    private fun dir(id: String) = File(root, id)
+
+    fun list(): List<Artwork> = root.listFiles().orEmpty().mapNotNull { d ->
+        runCatching { val j = JSONObject(File(d, "meta.json").readText()); Artwork(d.name, j.getString("name"), j.getInt("w"), j.getInt("h"), j.getLong("modified"), File(d, j.optString("thumb", "thumb.png")), j.optString("stack")) }.getOrNull()
+    }.sortedByDescending { it.modified }
+
+    /** Un disegno nuovo può nascere già dentro una pila. */
+    fun newId(stack: String = "") = UUID.randomUUID().toString().also { if (stack.isNotEmpty()) born[it] = stack }
+    private val born = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    // ---- pile: ogni disegno dice in quale sta, qui ci sono solo i nomi ----
+    private val stackFile = File(root, "stacks.json")
+    @Synchronized fun stacks(): Map<String, String> = runCatching { JSONObject(stackFile.readText()).let { j -> j.keys().asSequence().associateWith { j.getString(it) } } }.getOrDefault(emptyMap())
+    @Synchronized fun nameStack(id: String, name: String) { val used = list().map { it.stack }.toSet() + id; val m = stacks().filterKeys { it in used } + (id to name)
+        val t = File(root, "stacks.tmp"); t.writeText(JSONObject(m).toString()); t.renameTo(stackFile) }
+    @Synchronized fun setStack(ids: Collection<String>, stack: String) { for (id in ids) meta(id) { it.put("stack", stack) } }
+    private fun meta(id: String, f: (JSONObject) -> Unit) { val m = File(dir(id), "meta.json"); val j = JSONObject(m.readText()); f(j); val t = File(dir(id), "meta.tmp"); t.writeText(j.toString()); check(t.renameTo(m)) { "Salvataggio non riuscito" } }
+
+    @Synchronized
+    fun save(id: String, name: String, doc: Doc, guide: Guide, thumb: Bitmap?, stats: Stats = Stats()) {
+        val d = dir(id).apply { mkdirs() }
+        if (namesFor != id) { names.clear(); namesFor = id }
+        val old = runCatching { JSONObject(File(d, "meta.json").readText()) }.getOrNull()
+        val stamp = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        val used = HashSet<String>(); var k = 0
+        fun file(t: Array<Tile?>): String = names.getOrPut(t) { "l$stamp-${k++}.bin".also { write(File(d, it), t) } }.also { used += it }
+        val layers = JSONArray()
+        for (l in doc.layers) layers.put(JSONObject().put("id", l.id).put("name", l.name).put("visible", l.visible).put("opacity", l.opacity.toDouble()).put("blend", l.blend.name)
+            .put("alphaLock", l.alphaLock).put("clip", l.clip).put("reference", l.reference).put("maskOn", l.maskOn).put("group", l.group).put("locked", l.locked).put("private", l.secret).put("material", l.material).put("file", file(l.tiles)).apply { l.mask?.let { put("mask", file(it)) }; l.text?.let { put("text", json(it)) } })
+        val saved = JSONArray(); for (s in doc.saved) saved.put(JSONObject().put("id", s.id).put("name", s.name).put("file", file(s.tiles)))
+        val groups = JSONArray(); for (g in doc.groups) groups.put(JSONObject().put("id", g.id).put("name", g.name).put("parent", g.parent).put("visible", g.visible).put("opacity", g.opacity.toDouble()).put("open", g.open).apply { g.blend?.let { put("blend", it.name) } })
+        var th = old?.optString("thumb") ?: ""
+        if (thumb != null) { th = "t$stamp.png"; FileOutputStream(File(d, th)).use { thumb.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        val meta = JSONObject().put("version", 2).put("name", name).put("w", doc.w).put("h", doc.h).put("dpi", doc.dpi).put("bg", doc.background).put("bgVisible", doc.backgroundVisible)
+            .put("active", doc.activeId).put("modified", System.currentTimeMillis()).put("layers", layers).put("guide", guide.json()).put("thumb", th).put("groups", groups).put("space", doc.space.code()).put("depth", doc.depth).put("saved", saved).put("metal", doc.metal.toDouble()).put("rough", doc.rough.toDouble()).apply { doc.anim?.let { put("anim", json(it)) } }
+            .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
+        val tmp = File(d, "meta.tmp"); FileOutputStream(tmp).use { it.write(meta.toString().toByteArray()); it.fd.sync() }
+        check(tmp.renameTo(File(d, "meta.json"))) { "Salvataggio non riuscito" }
+        // Solo ora si possono togliere i file della versione precedente.
+        d.listFiles().orEmpty().forEach { f -> if (f.name != "meta.json" && f.name !in used && f.name != th && f.name != REFERENCE && f.name != LAPSE && f.name != MODEL) f.delete() }
+        names.entries.removeIf { it.value !in used }
+    }
+
+    /** Immagine di riferimento del disegno: può non esserci. */
+    fun reference(id: String) = File(dir(id), REFERENCE)
+    /** Registrazione del time-lapse e modello 3D, se ci sono. */
+    fun lapse(id: String) = File(dir(id), LAPSE)
+    fun model(id: String) = File(dir(id), MODEL)
+    /** Spazio occupato su disco. */
+    fun size(id: String) = dir(id).listFiles().orEmpty().sumOf { it.length() }
+
+    @Synchronized
+    fun load(id: String): Opened {
+        val d = dir(id); val j = JSONObject(File(d, "meta.json").readText()); names.clear(); namesFor = id
+        val w = j.getInt("w"); val h = j.getInt("h"); val depth = j.optInt("depth", 8); val shell = Doc(w, h, emptyList(), 0, depth = depth)
+        fun tiles(f: String, bpp: Int) = read(File(d, f), shell, bpp).also { names[it] = f }
+        val a = j.getJSONArray("layers")
+        val layers = (0 until a.length()).map { i -> val l = a.getJSONObject(i)
+            Layer(l.getInt("id"), l.getString("name"), tiles(l.getString("file"), shell.bpp), l.getBoolean("visible"), l.getDouble("opacity").toFloat(),
+                runCatching { Blend.valueOf(l.getString("blend")) }.getOrDefault(Blend.NORMAL), l.getBoolean("alphaLock"), l.getBoolean("clip"), l.getBoolean("reference"),
+                if (l.has("mask")) tiles(l.getString("mask"), 1) else null, l.getBoolean("maskOn"), l.optInt("group"), l.optBoolean("locked"), l.optBoolean("private"), l.optJSONObject("text")?.let { t -> runCatching { text(t) }.getOrNull() }, l.optBoolean("material")) }
+        val sa = j.optJSONArray("saved") ?: JSONArray(); val saved = (0 until sa.length()).map { i -> val s = sa.getJSONObject(i); val f = s.getString("file"); SavedSel(s.getInt("id"), s.getString("name"), read(File(d, f), shell, 1, true).also { names[it] = f }) }
+        val ga = j.optJSONArray("groups") ?: JSONArray()
+        val groups = (0 until ga.length()).map { i -> val g = ga.getJSONObject(i); Group(g.getInt("id"), g.getString("name"), g.optInt("parent"), g.optBoolean("visible", true), g.optDouble("opacity", 1.0).toFloat(), runCatching { Blend.valueOf(g.getString("blend")) }.getOrNull(), g.optBoolean("open", true)) }
+        val active = j.getInt("active")
+        return Opened(Doc(w, h, layers, if (layers.any { it.id == active }) active else layers.last().id, background = j.getInt("bg"), backgroundVisible = j.getBoolean("bgVisible"), dpi = j.optInt("dpi", 300), groups = groups, space = Space.parse(j.optString("space")), depth = depth, saved = saved, anim = j.optJSONObject("anim")?.let { runCatching { anim(it) }.getOrNull() }, metal = j.optDouble("metal", 0.0).toFloat(), rough = j.optDouble("rough", .6).toFloat()).normalized(),
+            guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created")))
+    }
+
+    @Synchronized
+    fun rename(id: String, name: String) = meta(id) { it.put("name", name) }
+
+    @Synchronized
+    fun duplicate(id: String) {
+        val n = newId(); val tmp = File(root, ".$n"); dir(id).copyRecursively(tmp)
+        val f = File(tmp, "meta.json"); val j = JSONObject(f.readText()); f.writeText(j.put("name", j.getString("name") + " copia").put("modified", System.currentTimeMillis()).toString()); tmp.renameTo(dir(n))
+    }
+
+    @Synchronized
+    fun delete(id: String) { dir(id).deleteRecursively() }
+
+    private fun write(f: File, t: Array<Tile?>) = FileOutputStream(f).use { fo ->
+        val o = DataOutputStream(BufferedOutputStream(fo, 1 shl 16)); o.writeInt(t.size)
+        for (x in t) if (x == null) o.writeInt(0) else { val b = x.packed(); o.writeInt(b.size); o.write(b) }
+        o.flush(); fo.fd.sync()
+    }
+
+    /** Un livello pesante non si carica: i suoi riquadri restano nel file, che sopravvive finché servono anche se intanto viene sostituito. */
+    private fun lazy(f: File, d: Doc, bpp: Int): Array<Tile?> { val r = java.io.RandomAccessFile(f, "r"); val s = Swap.Segment(r); check(r.readInt() == d.tileCount) { "Livello danneggiato" }; var at = 4L; val end = r.length()
+        return Array(d.tileCount) { k -> r.seek(at); val n = r.readInt(); at += 4; if (n == 0) null else { check(n > 0 && at + n <= end) { "Livello danneggiato" }; val q = d.tileRect(k); Tile.ofSegment(s, at, n, q.w * q.h * bpp).also { at += n } } } }
+
+    /** Con [whole] il file contiene un solo riquadro grande come la tela. */
+    private fun read(f: File, d: Doc, bpp: Int, whole: Boolean = false): Array<Tile?> = if (!whole && f.length() > 4 shl 20) lazy(f, d, bpp) else DataInputStream(BufferedInputStream(f.inputStream(), 1 shl 16)).use { i ->
+        val count = if (whole) 1 else d.tileCount; check(i.readInt() == count) { "Livello danneggiato" }
+        Array(count) { k -> val n = i.readInt(); if (n == 0) null else { val b = ByteArray(n); i.readFully(b); val r = if (whole) IRect(0, 0, d.w, d.h) else d.tileRect(k); Tile.ofPacked(b, r.w * r.h * bpp) } }
+    }
+
+    private fun json(a: Anim) = JSONObject().put("on", a.on).put("fps", a.fps).put("loop", a.loop.name).put("onion", a.onion).put("alpha", a.onionAlpha.toDouble()).put("tint", a.tint).put("back", a.back).put("front", a.front).put("hold", JSONObject(a.hold.mapKeys { "${it.key}" }))
+    private fun anim(j: JSONObject) = Anim(j.getBoolean("on"), j.getInt("fps").coerceIn(1, 60), Loop.valueOf(j.getString("loop")), j.getInt("onion"), j.getDouble("alpha").toFloat(), j.getBoolean("tint"), j.getBoolean("back"), j.getBoolean("front"), j.getJSONObject("hold").let { h -> h.keys().asSequence().associate { it.toInt() to h.getInt(it) } })
+    private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
+    private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } })
+
+    private companion object { const val REFERENCE = "riferimento.jpg"; const val LAPSE = "timelapse.bin"; const val MODEL = "modello.bin" }
+
+    private fun Guide.json() = JSONObject().put("type", type.name).put("step", step.toDouble()).put("angle", angle.toDouble()).put("cx", cx.toDouble()).put("cy", cy.toDouble()).put("sym", sym.name)
+        .put("rot", rotational).put("assist", assist).put("color", color).put("alpha", alpha.toDouble()).put("thick", thickness.toDouble()).put("vps", JSONArray().apply { vps.forEach { put(it.first.toDouble()); put(it.second.toDouble()) } })
+
+    private fun guide(j: JSONObject?): Guide = if (j == null) Guide() else runCatching {
+        val v = j.getJSONArray("vps")
+        Guide(GuideType.valueOf(j.getString("type")), j.getDouble("step").toFloat(), j.getDouble("angle").toFloat(), j.getDouble("cx").toFloat(), j.getDouble("cy").toFloat(),
+            (0 until v.length() / 2).map { v.getDouble(it * 2).toFloat() to v.getDouble(it * 2 + 1).toFloat() }, SymType.valueOf(j.getString("sym")), j.getBoolean("rot"), j.getBoolean("assist"), j.getInt("color"), j.getDouble("alpha").toFloat(), j.getDouble("thick").toFloat())
+    }.getOrDefault(Guide())
+}

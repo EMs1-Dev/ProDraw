@@ -1,0 +1,200 @@
+package com.enricomika.prodraw.ui
+
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.Editor
+import com.enricomika.prodraw.engine.hsvToRgb
+import com.enricomika.prodraw.engine.rgbToHsv
+import com.enricomika.prodraw.io.Palette
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private enum class CTab(val label: String) { DISC("Disco"), CLASSIC("Classico"), HARMONY("Armonia"), VALUES("Valori"), PALETTES("Tavolozze") }
+private enum class Harmony(val label: String, val turns: List<Float>) { COMP("Complementare", listOf(.5f)), SPLIT("Divisa", listOf(.4167f, .5833f)), ANALOG("Analoghe", listOf(-.0833f, .0833f)), TRIAD("Triade", listOf(.3333f, .6667f)), TETRA("Tetrade", listOf(.25f, .5f, .75f)) }
+
+/** Disco -> quadrato, perché anche i colori "d'angolo" (bianco, nero, pieno) siano raggiungibili nel cerchio. */
+private fun discToSquare(x: Float, y: Float): Pair<Float, Float> {
+    val r = 2 * sqrt(2f); fun s(v: Float) = sqrt(max(0f, v))
+    return (.5f * s(2 + x * x - y * y + r * x) - .5f * s(2 + x * x - y * y - r * x)).coerceIn(-1f, 1f) to (.5f * s(2 - x * x + y * y + r * y) - .5f * s(2 - x * x + y * y - r * y)).coerceIn(-1f, 1f)
+}
+
+fun Modifier.track(key: Any? = Unit, onStart: (Offset, IntSize) -> Unit = { _, _ -> }, on: (Offset, IntSize) -> Unit) = pointerInput(key) {
+    awaitEachGesture { val d = awaitFirstDown(); d.consume(); onStart(d.position, size); on(d.position, size)
+        while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; on(c.position, size); c.consume() } }
+}
+
+private fun DrawScope.knob(at: Offset, c: Color, r: Float = 13.dp.toPx()) { drawCircle(Color.Black.copy(alpha = .35f), r + 1.5.dp.toPx(), at); drawCircle(Color.White, r, at); drawCircle(c, r - 3.dp.toPx(), at) }
+
+@Composable
+fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit) {
+    val paint = LocalPaint.current; var tab by rememberSaveable { mutableStateOf(CTab.DISC) }
+    var hsv by remember { mutableStateOf(rgbToHsv(ed.color).toList()) }
+    if (hsvToRgb(hsv[0], hsv[1], hsv[2]) != ed.color) hsv = rgbToHsv(ed.color).let { n -> listOf(if (n[1] == 0f) hsv[0] else n[0], if (n[2] == 0f) hsv[1] else n[1], n[2]) }
+    fun set(h: Float = hsv[0], s: Float = hsv[1], v: Float = hsv[2]) { hsv = listOf(h, s, v); ed.chooseColor(hsvToRgb(h, s, v)) }
+
+    PanelCard(modifier, "Colore", trailing = {
+        Row(Modifier.clip(CircleShape).border(1.dp, skin.line, CircleShape)) {
+            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.color)).semantics { contentDescription = "Colore attuale" })
+            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.previousColor)).clickable { ed.swapColor() }.semantics { contentDescription = "Colore precedente" }) }
+    }) {
+        Chips(CTab.entries, tab, { it.label }) { tab = it }
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+            when (tab) {
+                CTab.DISC -> Disc(hsv, ::set)
+                CTab.CLASSIC -> {
+                    val cur = paint(ed.color)
+                    Canvas(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(18.dp)).track { p, s -> set(s = (p.x / s.width).coerceIn(0f, 1f), v = 1 - (p.y / s.height).coerceIn(0f, 1f)) }) {
+                        drawRect(Brush.horizontalGradient(listOf(Color.White, paint(hsvToRgb(hsv[0], 1f, 1f))))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                        knob(Offset(hsv[1] * size.width, (1 - hsv[2]) * size.height), cur) }
+                    Bars(hsv, ::set)
+                }
+                CTab.HARMONY -> HarmonyTab(ed, hsv, ::set)
+                CTab.VALUES -> {
+                    Bars(hsv, ::set)
+                    val c = ed.color
+                    for ((n, sh) in listOf("R" to 16, "G" to 8, "B" to 0)) { val v = c shr sh and 255
+                        Bar(n, v / 255f, "$v", (0..1).map { paint((c and (255 shl sh).inv()) or ((it * 255) shl sh)) }) { f -> ed.chooseColor((c and (255 shl sh).inv()) or ((f * 255 + .5f).toInt() shl sh)) } }
+                    var hex by remember(c) { mutableStateOf("%06X".format(c and 0xFFFFFF)) }
+                    OutlinedTextField(hex, { t -> hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6); if (hex.length == 6) ed.chooseColor(hex.toInt(16)) }, Modifier.fillMaxWidth(), prefix = { Text("#") }, label = { Text("Esadecimale") }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
+                    ed.press?.let { p -> val k = remember(c, p) { p.percent(c) }; Text("In stampa: C ${k[0]}%  M ${k[1]}%  Y ${k[2]}%  K ${k[3]}%", Modifier.fillMaxWidth().padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim) }
+                }
+                CTab.PALETTES -> Palettes(ed, share)
+            }
+        }
+        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { for (c in ed.history) Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseColor(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) } }
+    }
+}
+
+@Composable
+private fun Disc(hsv: List<Float>, set: (Float, Float, Float) -> Unit) {
+    val paint = LocalPaint.current; val cur by rememberUpdatedState(hsv); val hue = (hsv[0] * 180).toInt()
+    val inner = remember(hue, paint) { val n = 128; val px = IntArray(n * n) { i -> val x = (i % n + .5f) / n * 2 - 1; val y = (i / n + .5f) / n * 2 - 1; val (u, v) = discToSquare(x, y); paint(hsvToRgb(hue / 180f, (u + 1) / 2, (1 - v) / 2)).convert(androidx.compose.ui.graphics.colorspace.ColorSpaces.DisplayP3).let { c -> val b = { f: Float -> (f * 255 + .5f).toInt().coerceIn(0, 255) }; (255 shl 24) or (b(c.blue) shl 16) or (b(c.green) shl 8) or b(c.red) } }
+        Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888, true, com.enricomika.prodraw.io.Export.P3).apply { copyPixelsFromBuffer(java.nio.IntBuffer.wrap(px)) }.asImageBitmap() }
+    val ring = remember(paint) { Brush.sweepGradient((0..12).map { paint(hsvToRgb(it / 12f, 1f, 1f)) }) }
+    var onRing by remember { mutableStateOf(false) }
+    Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp).track(onStart = { p, s -> onRing = hypot(p.x - s.width / 2f, p.y - s.height / 2f) > s.width * .40f }) { p, s ->
+        val x = p.x - s.width / 2f; val y = p.y - s.height / 2f
+        if (onRing) set(((atan2(y, x) / (2 * PI).toFloat()) + 1f) % 1f, cur[1], cur[2])
+        else { val r = s.width * .36f; val k = min(1f, r / max(1f, hypot(x, y))); val (u, v) = discToSquare(x * k / r, y * k / r); set(cur[0], (u + 1) / 2, (1 - v) / 2) }
+    }) {
+        val w = size.width; val c = center; drawCircle(ring, w * .455f, style = Stroke(w * .08f))
+        val r = w * .36f; val clip = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
+        drawContext.canvas.save(); drawContext.canvas.clipPath(clip)
+        drawImage(inner, dstOffset = IntOffset((c.x - r).toInt(), (c.y - r).toInt()), dstSize = IntSize((2 * r).toInt() + 1, (2 * r).toInt() + 1), filterQuality = FilterQuality.Medium); drawContext.canvas.restore()
+        val a = hsv[0] * 2 * PI.toFloat(); knob(c + Offset(cos(a), sin(a)) * (w * .455f), paint(hsvToRgb(hsv[0], 1f, 1f)))
+        val u = hsv[1] * 2 - 1; val v = 1 - hsv[2] * 2; knob(c + Offset(u * sqrt(1 - v * v / 2), v * sqrt(1 - u * u / 2)) * r, paint(hsvToRgb(hsv[0], hsv[1], hsv[2])), 15.dp.toPx())
+    }
+}
+
+@Composable
+private fun Bar(n: String, v: Float, text: String, colors: List<Color>, on: (Float) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val cb by rememberUpdatedState(on)
+    Text(n, Modifier.size(16.dp, 20.dp), fontSize = 13.sp, color = skin.dim)
+    Canvas(Modifier.weight(1f).height(34.dp).semantics { contentDescription = "$n $text" }.track { p, s -> cb(((p.x - s.height / 2f) / (s.width - s.height)).coerceIn(0f, 1f)) }) {
+        val h = 18.dp.toPx(); drawRoundRect(Brush.horizontalGradient(colors), Offset(0f, (size.height - h) / 2), Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h))
+        val i = (v * (colors.size - 1)); val k = i.toInt().coerceIn(0, colors.size - 2); knob(Offset(size.height / 2 + v * (size.width - size.height), size.height / 2), androidx.compose.ui.graphics.lerp(colors[k], colors[k + 1], i - k)) }
+    Text(text, Modifier.size(34.dp, 20.dp), fontSize = 13.sp, color = skin.dim)
+}
+
+@Composable
+private fun Bars(hsv: List<Float>, set: (Float, Float, Float) -> Unit) { val paint = LocalPaint.current; val (h, s, v) = hsv
+    Bar("T", h, "${(h * 360).toInt()}°", (0..12).map { paint(hsvToRgb(it / 12f, 1f, 1f)) }) { set(it, s, v) }
+    Bar("S", s, "${(s * 100).toInt()}%", listOf(paint(hsvToRgb(h, 0f, v)), paint(hsvToRgb(h, 1f, v)))) { set(h, it, v) }
+    Bar("L", v, "${(v * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(h, s, 1f)))) { set(h, s, it) } }
+
+@Composable
+private fun HarmonyTab(ed: Editor, hsv: List<Float>, set: (Float, Float, Float) -> Unit) {
+    val paint = LocalPaint.current; var kind by rememberSaveable { mutableStateOf(Harmony.COMP) }; val cur by rememberUpdatedState(hsv)
+    val sweep = remember(paint) { Brush.sweepGradient((0..12).map { paint(hsvToRgb(it / 12f, 1f, 1f)) }) }
+    Canvas(Modifier.fillMaxWidth(.86f).aspectRatio(1f).track { p, s -> val x = p.x - s.width / 2f; val y = p.y - s.height / 2f; set((atan2(y, x) / (2 * PI).toFloat() + 1f) % 1f, min(1f, hypot(x, y) / (s.width * .48f)), cur[2]) }) {
+        val r = size.width * .48f; drawCircle(sweep, r); drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = r), r); drawCircle(Color.Black.copy(alpha = 1 - hsv[2]), r)
+        for (t in listOf(0f) + kind.turns) { val a = (hsv[0] + t) * 2 * PI.toFloat(); knob(center + Offset(cos(a), sin(a)) * (r * hsv[1]), paint(hsvToRgb(hsv[0] + t, hsv[1], hsv[2])), (if (t == 0f) 15 else 11).dp.toPx()) } }
+    Bar("L", hsv[2], "${(hsv[2] * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(hsv[0], hsv[1], 1f)))) { set(hsv[0], hsv[1], it) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf(0f) + kind.turns) { val c = hsvToRgb(hsv[0] + t, hsv[1], hsv[2]); Box(Modifier.size(44.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseColor(c) }) } }
+    Chips(Harmony.entries, kind, { it.label }) { kind = it }
+}
+
+@Composable
+private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
+    val paint = LocalPaint.current; val cur = ed.toShared(ed.color)
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { ed.importPalettes(it) }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importPalettes(listOf(u)) }
+    fun upd(i: Int, p: Palette?) = ed.updatePalettes(ed.palettes.toMutableList().apply { if (p == null) removeAt(i) else this[i] = p })
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("Nuova", icon = Icons.Plus) { ed.updatePalettes(listOf(Palette("Nuova", listOf(cur))) + ed.palettes) }
+        Chip("Da file", icon = Icons.Save) { files.launch(arrayOf("*/*")) }
+        Chip("Da una foto", icon = Icons.Image) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+    ed.palettes.forEachIndexed { i, p -> androidx.compose.runtime.key(i, ed.palettes.size) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(skin.raised).padding(10.dp), Arrangement.spacedBy(8.dp)) {
+            var name by remember { mutableStateOf(p.name) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.text.BasicTextField(name, { name = it; upd(i, p.copy(name = it)) }, Modifier.weight(1f).padding(start = 4.dp), textStyle = androidx.compose.ui.text.TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(skin.accent))
+                PillButton(Icons.Plus, "Aggiungi il colore attuale", size = 34.dp) { if (cur !in p.colors) upd(i, p.copy(colors = p.colors + cur)) }
+                PillButton(Icons.Share, "Condividi tavolozza", size = 34.dp) { ed.exportPalette(p, share) }
+                PillButton(Icons.Trash, "Elimina tavolozza", size = 34.dp) { upd(i, null) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (c in p.colors) Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseColor(ed.fromShared(c)) }) }
+        }
+    } }
+    Text("Tieni premuto un colore per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
+}

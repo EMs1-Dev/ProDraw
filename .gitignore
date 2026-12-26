@@ -1,0 +1,25 @@
+# Gradle e Kotlin
+.gradle/
+.kotlin/
+build/
+local.properties
+*.log
+
+# Pacchetti compilati: si scaricano dalle release
+*.apk
+*.aab
+
+# Chiavi di firma: mai nel repository
+*.jks
+*.keystore
+*.p12
+
+# Editor e sistema
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# File di prova di altre persone e appunti di progetto: restano solo su questo computer
+/test/
+/App di disegno per Android funzioni e priorità/

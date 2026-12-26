@@ -1,0 +1,266 @@
+package com.enricomika.prodraw.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+
+@Immutable
+class Skin(val bg: Color, val pill: Color, val raised: Color, val line: Color, val text: Color, val dim: Color, val accent: Color, val onAccent: Color, val danger: Color)
+
+private val Dark = Skin(Color(0xFF151518), Color(0xF5232328), Color(0xFF33333A), Color(0x1FFFFFFF), Color(0xFFEFEFF3), Color(0xFFA0A0AC), Color(0xFFFFB86B), Color(0xFF2B1700), Color(0xFFFF7B72))
+private val Light = Skin(Color(0xFFD9D9DE), Color(0xFAFFFFFF), Color(0xFFECECF1), Color(0x1A000000), Color(0xFF1C1C21), Color(0xFF666672), Color(0xFFB55A12), Color.White, Color(0xFFC62F26))
+
+val LocalSkin = staticCompositionLocalOf { Dark }
+val skin: Skin @Composable get() = LocalSkin.current
+
+@Composable
+fun ProTheme(light: Boolean, content: @Composable () -> Unit) {
+    val s = if (light) Light else Dark
+    val m = if (light) lightColorScheme(primary = s.accent, onPrimary = s.onAccent, surface = Color.White, onSurface = s.text, background = s.bg)
+    else darkColorScheme(primary = s.accent, onPrimary = s.onAccent, surface = Color(0xFF232328), onSurface = s.text, background = s.bg, surfaceContainerHigh = Color(0xFF2A2A30))
+    MaterialTheme(m) { androidx.compose.runtime.CompositionLocalProvider(LocalSkin provides s, androidx.compose.material3.LocalContentColor provides s.text, content = content) }
+}
+
+/** Icone disegnate per l'app, tutte a tratto su griglia 24. */
+object Icons {
+    private fun i(vararg d: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        for (p in d) addPath(addPathNodes(p), stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+    }.build()
+    val Gallery = i("M4,6a2,2 0 0 1 2,-2h3v7H4z", "M13,4h5a2,2 0 0 1 2,2v3h-7z", "M4,15h5v5H6a2,2 0 0 1 -2,-2z", "M13,13h7v5a2,2 0 0 1 -2,2h-5z")
+    val Actions = i("M4,7h9", "M17,7h3", "M15,5v4", "M4,12h3", "M11,12h9", "M9,10v4", "M4,17h11", "M19,17h1", "M17,15v4")
+    val Adjust = i("M5,19L15,9", "M17.5,3.5v4", "M15.5,5.5h4", "M8,4v3", "M6.5,5.5h3", "M19,13v3", "M17.5,14.5h3")
+    val Select = i("M12,4c5,0 8,2.4 8,5.5S16.5,15 12,15S4,12.6 4,9.5S7,4 12,4z", "M8,14.3c-1.5,0.4 -2,1.4 -1.4,2.3c0.7,1 0.4,2.4 -1.6,3.4")
+    val Transform = i("M12,3v18", "M3,12h18", "M9.5,5.5L12,3l2.5,2.5", "M9.5,18.5L12,21l2.5,-2.5", "M5.5,9.5L3,12l2.5,2.5", "M18.5,9.5L21,12l-2.5,2.5")
+    val Brush = i("M20,4c-4,2 -7.5,5 -9.5,8.5l2,2C16,12.300 18.500,8.500 20,4z", "M9.5,13.500c-2.500,0 -3.500,1.500 -3.500,3.200c0,1.300 -0.800,2.300 -2,2.800c3.500,1 7.500,0 7.500,-3.500")
+    val Smudge = i("M9,13V5.500a1.500,1.500 0 0 1 3,0V11l5,1.200c1.500,0.400 2.200,1.300 2,2.800l-0.700,3.500a2,2 0 0 1 -2,1.500h-4.500c-1,0 -1.700,-0.400 -2.300,-1.200L5.500,14.500c-0.600,-1 0.700,-2.200 1.700,-1.500z")
+    val Eraser = i("M9,19L4.600,14.600a1.500,1.500 0 0 1 0,-2.100l7.900,-7.900a1.500,1.500 0 0 1 2.100,0l4.800,4.800a1.500,1.500 0 0 1 0,2.100L12,19z", "M8.500,8.700l6.800,6.800", "M9,19h11")
+    val Layers = i("M12,4l8.500,4.500L12,13L3.500,8.500z", "M3.500,12.500L12,17l8.500,-4.500", "M3.500,16.300L12,20.800l8.500,-4.500")
+    val Undo = i("M8,5L4,9l4,4", "M4,9h10a5,5 0 0 1 0,10h-3")
+    val Redo = i("M16,5l4,4l-4,4", "M20,9H10a5,5 0 0 0 0,10h3")
+    val Plus = i("M12,5v14", "M5,12h14")
+    val Minus = i("M5,12h14")
+    val Close = i("M6,6l12,12", "M18,6L6,18")
+    val Check = i("M5,12.500l4.500,4.500L19,7.500")
+    val Eye = i("M2.500,12c2.500,-4.500 5.800,-6.500 9.500,-6.500s7,2 9.500,6.500c-2.500,4.500 -5.800,6.500 -9.500,6.500s-7,-2 -9.500,-6.500z", "M12,9.300a2.700,2.700 0 1 0 0.010,0z")
+    val EyeOff = i("M4,9c2,2.700 4.700,4 8,4s6,-1.300 8,-4", "M12,13v3", "M7,12.200l-1.400,2.600", "M17,12.200l1.400,2.600")
+    val Dropper = i("M14,6l4,4", "M16,8l-8.500,8.500l-3,3.000l0.500,-3.500L13.500,7.500", "M15,7l1.800,-1.800a1.700,1.700 0 0 1 2.400,2.400L17.400,9.400")
+    val Trash = i("M5,7h14", "M9.500,7V4.500h5V7", "M7,7l0.800,12.500h8.400L17,7", "M10.500,10.500v5.500", "M13.500,10.500v5.500")
+    val Copy = i("M9,9h10v11H9z", "M15,9V4H5v11h4")
+    val Paste = i("M8,5H6v15h12V5h-2", "M9,3.500h6v3H9z", "M12,10v6", "M9,13h6")
+    val Cut = i("M7,15a2.500,2.500 0 1 0 0.010,0z", "M17,15a2.500,2.500 0 1 0 0.010,0z", "M8.500,15.500L16,4", "M15.500,15.500L8,4")
+    val Share = i("M12,15V4", "M8.500,7.500L12,4l3.500,3.500", "M7,11H5v9h14v-9h-2")
+    val Save = i("M12,4v11", "M8.500,11.500L12,15l3.500,-3.500", "M5,16v4h14v-4")
+    val Image = i("M4,5h16v14H4z", "M4,16l4.500,-4.500l4,4l2.500,-2.500l5,5", "M15.500,8.200a1.300,1.300 0 1 0 0.010,0z")
+    val Text = i("M5,7V5h14v2", "M12,5v14", "M9.500,19h5")
+    val Crop = i("M7,3v14h14", "M3,7h14v14")
+    val FlipH = i("M12,3v18", "M9,7L4,17h5z", "M15,7l5,10h-5z")
+    val FlipV = i("M3,12h18", "M7,9L17,4v5z", "M7,15l10,5v-5z")
+    val Rotate = i("M19,8a8,8 0 1 0 1,5", "M19.500,3.500V8H15")
+    val Guide = i("M4,4h16v16H4z", "M4,9.300h16", "M4,14.700h16", "M9.300,4v16", "M14.700,4v16")
+    val Gear = i("M12,8.500a3.500,3.500 0 1 0 0.010,0z", "M12,3v2.500", "M12,18.500V21", "M3,12h2.500", "M18.500,12H21", "M5.600,5.600l1.800,1.800", "M16.600,16.600l1.800,1.800", "M18.400,5.600l-1.800,1.800", "M7.400,16.600l-1.800,1.800")
+    val Info = i("M12,3.500a8.500,8.500 0 1 0 0.010,0z", "M12,11v5.500", "M12,7.800v0.100")
+    val Merge = i("M7,4v4c0,3 5,3 5,7v5", "M17,4v4c0,3 -5,3 -5,7", "M9,17.500l3,3l3,-3")
+    val Lock = i("M6,11h12v9H6z", "M8.500,11V8a3.500,3.500 0 0 1 7,0v3")
+    val Mask = i("M4,5h16v14H4z", "M12,8.500a3.500,3.500 0 1 0 0.010,0z")
+    val Clip = i("M8,4v10a4,4 0 0 0 4,4h7", "M16,15l3,3l-3,3")
+    val Pin = i("M12,14v6", "M8,4h8l-1,5l3,4H6l3,-4z")
+    val Invert = i("M12,4a8,8 0 1 0 0.010,0z", "M12,4v16", "M12,8h5.500", "M12,12h8", "M12,16h5.500")
+    val Bucket = i("M5,12l7,-7l7,7l-7,7z", "M9,8L7,4.500", "M20.500,16c-1,1.500 -1.500,2.200 -1.500,3a1.500,1.500 0 0 0 3,0c0,-0.800 -0.500,-1.500 -1.500,-3z")
+    val Clear = i("M5,5h14v14H5z", "M9,9l6,6", "M15,9l-6,6")
+    val Pencil = i("M4,20l1,-4L16,5l3,3L8,19z", "M14,7l3,3")
+    val More = i("M6,12v0.100", "M12,12v0.100", "M18,12v0.100")
+    val Fit = i("M4,9V4h5", "M20,9V4h-5", "M4,15v5h5", "M20,15v5h-5")
+    val Magnet = i("M5,5v7a7,7 0 0 0 14,0V5h-4v7a3,3 0 0 1 -6,0V5z", "M5,9h4", "M15,9h4")
+    val Reset = i("M5,8a8,8 0 1 1 -1,5", "M4.500,3.500V8H9")
+    val Grip = i("M8,8h8", "M8,12h8", "M8,16h8")
+    val Down = i("M6,9.500l6,6l6,-6")
+    val Folder = i("M3.500,7.500a1.500,1.500 0 0 1 1.500,-1.500h4l2,2.500h8a1.500,1.500 0 0 1 1.500,1.500v7.500a1.500,1.500 0 0 1 -1.500,1.500H5a1.500,1.500 0 0 1 -1.500,-1.500z")
+    val Next = i("M9.500,6l6,6l-6,6")
+    val Back = i("M14.500,6l-6,6l6,6")
+    val Stack = i("M7,9h12v11H7z", "M5,16H4V5h12v1.500")
+    val Pick = i("M4,5h5v5H4z", "M4,14h5v5H4z", "M13,7.500h7", "M13,16.500h7")
+    val Stamp = i("M9,14c0,-3 -1.500,-4 -1.500,-6.500a4.500,4.500 0 0 1 9,0C16.500,10 15,11 15,14z", "M5.500,14h13v3.500h-13z", "M6.500,20.500h11")
+    val Zoom = i("M12,9.500a2.500,2.500 0 1 0 0.010,0z", "M4,4l3.500,3.500", "M20,4l-3.500,3.500", "M4,20l3.500,-3.500", "M20,20l-3.500,-3.500")
+    val Drop = i("M12,4c3.500,4 5.500,6.800 5.500,9.500a5.500,5.500 0 0 1 -11,0C6.500,10.800 8.500,8 12,4z")
+    val Quick = i("M12,9.500a2.500,2.500 0 1 0 0.010,0z", "M12,3v2.500", "M12,18.500V21", "M4.300,7.500l2.100,1.250", "M17.600,15.250l2.100,1.250", "M4.300,16.500l2.100,-1.250", "M17.600,8.750l2.100,-1.250")
+    val Search = i("M10.500,5a5.500,5.500 0 1 0 0.010,0z", "M14.600,14.600L20,20")
+    val Corner = i("M19,9L9,19", "M19,14l-5,5")
+    val Cube = i("M12,3l8,4.500v9L12,21l-8,-4.500v-9z", "M4,7.500l8,4.500l8,-4.500", "M12,12v9")
+    val Shine = i("M12,4a8,8 0 1 0 0.010,0z", "M8,9.500a5,5 0 0 1 3.500,-2.500", "M14.500,17a6,6 0 0 0 2.700,-3.500")
+    val Ar = i("M4,8V4h4", "M20,8V4h-4", "M4,16v4h4", "M20,16v4h-4", "M12,7.500l4,2.250v4.500l-4,2.250l-4,-2.250v-4.500z", "M8,9.750l4,2.250l4,-2.250", "M12,12v4.500")
+    val Light = i("M12,3.500a5.500,5.500 0 0 0 -3,10.100V16h6v-2.400a5.500,5.500 0 0 0 -3,-10.100z", "M9.500,18.500h5", "M10.500,21h3")
+    val Play = i("M8,5.500l10.500,6.500l-10.500,6.500z")
+    val Pause = i("M9,6v12", "M15,6v12")
+    val Film = i("M4,5h16v14H4z", "M8,5v14", "M16,5v14", "M4,9.700h4", "M4,14.300h4", "M16,9.700h4", "M16,14.300h4")
+    val Hand = i("M5,12h14", "M9,8l-4,4l4,4", "M15,8l4,4l-4,4")
+}
+
+fun Modifier.eatTouches() = pointerInput(Unit) { detectTapGestures { } }
+
+@Composable
+fun Modifier.pillSurface(shape: Shape = RoundedCornerShape(50)) = this.shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(skin.pill).border(1.dp, skin.line, shape).eatTouches().hoverUi()
+
+@Composable
+fun PillRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(modifier.pillSurface().padding(5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically, content = content)
+
+@Composable
+fun PillColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.pillSurface().padding(5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally, content = content)
+
+@Composable
+fun PillButton(icon: ImageVector, label: String, active: Boolean = false, enabled: Boolean = true, size: Dp = 44.dp, tint: Color? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val s = skin; val bg by animateColorAsState(if (active) s.accent else Color.Transparent, label = "pill")
+    Box(Modifier.size(size).hoverName(label).clip(CircleShape).background(bg).combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLong, onClick = onClick).semantics { contentDescription = label; selected = active }, Alignment.Center) {
+        Icon(icon, null, Modifier.size(size * .54f), tint = if (active) s.onAccent else (tint ?: s.text).copy(alpha = if (enabled) 1f else .3f))
+    }
+}
+
+/** Pannello a scomparsa accanto alle pillole. */
+@Composable
+fun PanelCard(modifier: Modifier = Modifier, title: String? = null, trailing: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.pillSurface(RoundedCornerShape(28.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+        if (title != null) Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold); trailing() }
+        content()
+    }
+
+@Composable
+fun Chip(text: String, active: Boolean = false, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val s = skin; val fg = if (active) s.onAccent else if (danger) s.danger else s.text
+    Row(Modifier.height(38.dp).clip(CircleShape).background(if (active) s.accent else s.raised).clickable(enabled = enabled, onClick = onClick).semantics { selected = active }.padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = fg.copy(alpha = if (enabled) 1f else .35f))
+        Text(text, color = fg.copy(alpha = if (enabled) 1f else .35f), fontSize = 14.sp, maxLines = 1)
+    }
+}
+
+@Composable
+fun <T> Chips(items: List<T>, current: T, label: (T) -> String, modifier: Modifier = Modifier, onPick: (T) -> Unit) =
+    Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { for (i in items) Chip(label(i), i == current) { onPick(i) } }
+
+@Composable
+fun SwitchRow(text: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!on) }.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(text, fontSize = 15.sp); if (hint != null) Text(hint, fontSize = 12.sp, color = skin.dim) }
+        Spacer(Modifier.width(8.dp)); Switch(on, onChange, colors = SwitchDefaults.colors(uncheckedBorderColor = skin.line, uncheckedTrackColor = skin.raised, uncheckedThumbColor = skin.dim))
+    }
+
+/** Cursore orizzontale a pillola: etichetta e valore stanno dentro. */
+@Composable
+fun PillSlider(label: String, value: Float, min: Float, max: Float, modifier: Modifier = Modifier, text: String = pretty(value, min, max), onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
+    val s = skin; val cb by rememberUpdatedState(onChange); val end by rememberUpdatedState(onDone); val v by rememberUpdatedState(value)
+    Box(modifier.fillMaxWidth().height(40.dp).clip(CircleShape).background(s.raised).semantics { contentDescription = "$label $text" }.pointerInput(min, max) {
+        awaitEachGesture {
+            val d = awaitFirstDown(); val x0 = d.position.x; val v0 = v; var on = false
+            // Trascinamento relativo: toccare non fa saltare il valore; allontanarsi in verticale lo rende più fine.
+            while (true) {
+                val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break
+                if (!c.pressed) { if (!on && !c.isConsumed) cb((min + (max - min) * (c.position.x / size.width)).coerceIn(min, max)); if (on || !c.isConsumed) end(); break }
+                if (!on && c.isConsumed) break
+                if (!on && abs(c.position.x - x0) > viewConfiguration.touchSlop) on = true
+                if (!on && abs(c.position.y - d.position.y) > viewConfiguration.touchSlop) break
+                if (on) { cb((v0 + (c.position.x - x0) / size.width * (max - min)).coerceIn(min, max)); c.consume() }
+            }
+        }
+    }) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(((value - min) / (max - min)).coerceIn(0f, 1f)).background(s.accent.copy(alpha = .38f)))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(text, fontSize = 13.sp, color = s.dim)
+        }
+    }
+}
+
+fun pretty(v: Float, min: Float, max: Float): String = if (max - min <= 6f) "${Math.round(v * 100)}%" else "${Math.round(v)}"
+
+/** Cursore verticale della barra laterale. Spostandosi di lato mentre si trascina il passo diventa più fine. */
+@Composable
+fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Unit, onChange: (Float) -> Unit) {
+    val s = skin; val cb by rememberUpdatedState(onChange); val dr by rememberUpdatedState(onDrag); val v by rememberUpdatedState(value)
+    Box(Modifier.width(44.dp).height(height).hoverName(label).padding(vertical = 4.dp, horizontal = 7.dp).clip(CircleShape).background(s.raised).semantics { contentDescription = "$label ${Math.round(value * 100)}%" }.pointerInput(Unit) {
+        awaitEachGesture {
+            val d = awaitFirstDown(); d.consume(); var y = d.position.y; var cur = v; dr(true)
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                if (!c.pressed) break
+                val side = (abs(c.position.x - d.position.x) - size.width).coerceAtLeast(0f); val fine = 1f / (1f + side / (28.dp.toPx()))
+                cur = (cur - (c.position.y - y) / size.height * fine).coerceIn(0f, 1f); y = c.position.y; cb(cur); c.consume()
+            }
+            dr(false)
+        }
+    }, Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceIn(.02f, 1f)).background(s.accent.copy(alpha = .42f)))
+        Box(Modifier.fillMaxHeight(value.coerceIn(.06f, 1f)).fillMaxWidth()) { Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(14.dp, 4.dp).clip(CircleShape).background(s.text)) }
+    }
+}
+
+@Composable
+fun BoxScope.Toast(text: String?, bottom: Dp) {
+    if (text != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom, start = 24.dp, end = 24.dp).pillSurface().padding(horizontal = 18.dp, vertical = 11.dp)) { Text(text, fontSize = 14.sp) }
+}
+
+@Composable
+fun Label(t: String) = Text(t, Modifier.padding(start = 6.dp, top = 4.dp), fontSize = 13.sp, color = skin.dim, fontWeight = FontWeight.Medium)
+
+@Composable
+fun MenuRow(icon: ImageVector, text: String, hint: String? = null, danger: Boolean = false, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(22.dp), tint = if (danger) skin.danger else skin.text)
+        Column(Modifier.weight(1f)) { Text(text, fontSize = 15.sp, color = if (danger) skin.danger else skin.text); if (hint != null) Text(hint, fontSize = 12.sp, color = skin.dim) }
+    }
