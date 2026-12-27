@@ -20,6 +20,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     MOTION(Group.STABLE, "Filtro del movimento", 0f, 1f, 0f),
     /** Quanto di ciò che il filtro ha tolto torna nel tratto. */
     MOTION_EXPR(Group.STABLE, "Espressione", 0f, 1f, 0f),
+    /** La pressione arriva a poco a poco, invece di seguire subito la mano. */
+    PRESS_EASE(Group.STABLE, "Pressione graduale", 0f, 1f, 0f),
 
     TAPER_IN(Group.TAPER, "Inizio", 0f, 1f, 0f),
     TAPER_OUT(Group.TAPER, "Fine", 0f, 1f, 0f),
@@ -29,6 +31,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     TAPER_TIP(Group.TAPER, "Punta tozza", 0f, 1f, .5f),
     /** In punta è come premere sempre meno: segue tutto ciò che il pennello lega alla pressione. */
     TAPER_PRESS(Group.TAPER, "Pressione in punta", 0f, 1f, 0f),
+    /** La punta finale si assottiglia già mentre si disegna, non solo alzando la penna. */
+    TAPER_LIVE(Group.TAPER, "Fine visibile mentre disegni", 0f, 1f, 0f, true),
     // Con il dito la pressione non c'è: di solito serve un'estremità più lunga. Vedi [Brush.forFinger].
     TOUCH_TAPER(Group.TAPER, "Diverse per il dito", 0f, 1f, 0f, true),
     TOUCH_IN(Group.TAPER, "Inizio con il dito", 0f, 1f, .2f),
@@ -43,6 +47,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     ANGLE(Group.SHAPE, "Angolo", -180f, 180f, 0f),
     FOLLOW(Group.SHAPE, "Segui il tratto", 0f, 1f, 0f, true),
     AZIMUTH(Group.SHAPE, "Segui l'orientamento della penna", 0f, 1f, 0f, true),
+    /** La punta resta dritta per chi guarda, anche girando la tela. */
+    ORIENT(Group.SHAPE, "Dritta rispetto allo schermo", 0f, 1f, 0f, true),
     SCATTER(Group.SHAPE, "Rotazione casuale", 0f, 1f, 0f),
     COUNT(Group.SHAPE, "Timbri per punto", 1f, 16f, 1f),
     /** Al 50% dieci timbri diventano da cinque a dieci. */
@@ -54,12 +60,18 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     GRAIN_MIN(Group.GRAIN, "Profondità minima", 0f, 1f, 0f),
     GRAIN_J(Group.GRAIN, "Profondità casuale", 0f, 1f, 0f),
     GRAIN_SCALE(Group.GRAIN, "Scala", .1f, 4f, 1f),
+    /** A metà cursore la scala è quella scelta; più in là la trama cresce con il pennello, più in qua si stringe. */
+    GRAIN_ZOOM(Group.GRAIN, "Cresce con la dimensione", 0f, 1f, 0f),
     GRAIN_CONTRAST(Group.GRAIN, "Contrasto", .2f, 5f, 1f),
     GRAIN_BRIGHT(Group.GRAIN, "Luminosità", -1f, 1f, 0f),
     /** Numero di una fusione dei livelli: come la grana agisce sulla punta. */
     GRAIN_BLEND(Group.GRAIN, "Fusione della grana", 1f, 21f, 1f),
     GRAIN_ANGLE(Group.GRAIN, "Angolo della grana", -180f, 180f, 0f),
     GRAIN_MOVING(Group.GRAIN, "La grana segue la punta", 0f, 1f, 0f, true),
+    /** Da dove parte la grana che segue la punta: vedi [grainStarts]. */
+    GRAIN_START(Group.GRAIN, "Posizione della grana", 0f, 2f, 0f),
+    /** Se non cambia a ogni timbro: 1 = la punta se la porta dietro, 0 = ci passa sopra come sulla carta. */
+    GRAIN_FOLLOW(Group.GRAIN, "Quanto segue la punta", 0f, 1f, 1f),
     /** Solo se la grana segue la punta: sotto lo zero gira al contrario. */
     GRAIN_TURN(Group.GRAIN, "Rotazione con il tratto", -1f, 1f, 0f),
 
@@ -71,6 +83,10 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     BURN_MODE(Group.RENDER, "Fusione dei bordi bruciati", 1f, 21f, 1f),
     /** Numero di una fusione dei livelli: come il tratto si unisce a ciò che c'è già sul livello. */
     BLEND(Group.RENDER, "Fusione del tratto", 0f, 25f, 0f),
+    /** Sopra la soglia il tratto è pieno, sotto non c'è: bordi netti, senza mezze tinte. */
+    CUT(Group.RENDER, "Soglia di trasparenza", 0f, 1f, 0f),
+    /** I colori si mescolano come luci, non come numeri: le sfumature tra tinte lontane non si spengono. */
+    LUMI(Group.RENDER, "Mescola per luminosità", 0f, 1f, 0f, true),
 
     WET(Group.WET, "Mescola con la tela", 0f, 1f, 0f, true),
     DILUTION(Group.WET, "Diluizione", 0f, 1f, .5f),
@@ -108,6 +124,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     SIZE_J(Group.DYNAMICS, "Dimensione casuale", 0f, 1f, 0f),
     FLOW_J(Group.DYNAMICS, "Flusso casuale", 0f, 1f, 0f),
     ROUND_J(Group.DYNAMICS, "Rotondità casuale", 0f, 1f, 0f),
+    /** Come [ROUND_J], ma a stringersi è la larghezza. */
+    ROUND_W(Group.DYNAMICS, "Larghezza casuale", 0f, 1f, 0f),
 
     PRESS_SIZE(Group.PEN, "Pressione → dimensione", 0f, 1f, 0f),
     PRESS_OPACITY(Group.PEN, "Pressione → opacità", 0f, 1f, 0f),
@@ -138,6 +156,14 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
 
     MIN_SIZE(Group.PROPS, "Dimensione minima (px)", .5f, 500f, 1f),
     MAX_SIZE(Group.PROPS, "Dimensione massima (px)", 4f, 2000f, 100f),
+    // Tra questi due va il cursore dell'opacità.
+    MIN_ALPHA(Group.PROPS, "Opacità minima", 0f, 1f, 0f),
+    MAX_ALPHA(Group.PROPS, "Opacità massima", 0f, 1f, 1f),
+    /** Usato come sfumino, quanto lontano porta il colore. */
+    SMEAR(Group.PROPS, "Forza dello sfumino", 0f, 1f, 1f),
+    STAMP(Group.PROPS, "Anteprima con un timbro solo", 0f, 1f, 0f, true),
+    /** 0 = la sceglie l'app. */
+    SHOW(Group.PROPS, "Dimensione nell'anteprima", 0f, 1f, 0f),
     /** Il contorno sotto la penna: vedi [outlines]. */
     OUTLINE(Group.PROPS, "Contorno", 0f, 3f, 0f),
 }
@@ -189,6 +215,10 @@ data class Brush(
     val lively get() = TINTS.any { this[it] != 0f }
     /** Diametro in pixel per una posizione 0..1 del cursore; progressione quadratica per i tratti sottili. */
     fun diameter(s: Float) = this[P.MIN_SIZE] + (this[P.MAX_SIZE] - this[P.MIN_SIZE]).coerceAtLeast(0f) * s * s
+    /** Opacità per una posizione 0..1 del cursore. */
+    fun alpha(s: Float) = this[P.MIN_ALPHA] + (this[P.MAX_ALPHA] - this[P.MIN_ALPHA]).coerceAtLeast(0f) * s
+    /** Lo stesso pennello usato largo [d]: la grana che cresce con lui prende la sua scala. */
+    fun grown(d: Float) = this[P.GRAIN_ZOOM].let { z -> if (z <= 0f) this else with(P.GRAIN_SCALE, (this[P.GRAIN_SCALE] * (1f + (d / diameter(.5f) - 1f) * z)).coerceIn(.02f, 40f)) }
     /** Dove va il cursore perché il pennello sia largo [d]. */
     fun sizeFor(d: Float) = (this[P.MAX_SIZE] - this[P.MIN_SIZE]).let { if (it <= 0f) 0f else kotlin.math.sqrt(((d - this[P.MIN_SIZE]) / it).coerceIn(0f, 1f)) }
 }
@@ -199,6 +229,7 @@ private val TINTS = P.entries.filter { it.group == Group.COLOR }
 
 const val MINE = "Personali"
 val outlines = listOf("Come nelle preferenze", "Nessuno", "Bianco", "Nel colore scelto")
+val grainStarts = listOf("Diversa a ogni timbro", "Diversa a ogni tratto", "Sempre uguale")
 val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
 
 object Defaults {
@@ -220,6 +251,7 @@ object Defaults {
         b("china", "China", "Inchiostro", size = .35f, v = arrayOf(P.SPACING to .04f, P.STREAMLINE to .5f, P.PRESS_SIZE to 1f, P.PRESS_CURVE to 1.1f, P.TAPER_IN to .25f, P.TAPER_OUT to .3f, P.MAX_SIZE to 90f)),
         b("pennino", "Pennino", "Inchiostro", size = .3f, v = arrayOf(P.SPACING to .04f, P.STREAMLINE to .35f, P.PRESS_SIZE to .92f, P.PRESS_CURVE to 1.7f, P.TAPER_IN to .1f, P.TAPER_OUT to .15f, P.MAX_SIZE to 60f)),
         b("gel", "Penna gel", "Inchiostro", size = .3f, v = arrayOf(P.SPACING to .06f, P.STREAMLINE to .3f, P.PRESS_SIZE to .25f, P.SPEED_SIZE to -.25f, P.MAX_SIZE to 40f)),
+        b("pixel", "Pixel", "Inchiostro", size = .2f, v = arrayOf(P.SPACING to .05f, P.STREAMLINE to 0f, P.CUT to .5f, P.MIN_SIZE to 1f, P.MAX_SIZE to 32f)),
         b("inchiostro-secco", "Inchiostro secco", "Inchiostro", "setole", "carta", .4f, 1f, P.SPACING to .03f, P.STREAMLINE to .35f, P.FOLLOW to 1f, P.PRESS_SIZE to .85f, P.GRAIN_DEPTH to .6f, P.GRAIN_CONTRAST to 3f, P.GRAIN_BRIGHT to .3f, P.TAPER_OUT to .2f, P.MAX_SIZE to 140f),
         // Calligrafia
         b("punta-tronca", "Punta tronca", "Calligrafia", size = .35f, v = arrayOf(P.SPACING to .02f, P.STREAMLINE to .5f, P.ROUNDNESS to .18f, P.ANGLE to -45f, P.MAX_SIZE to 120f)),
@@ -248,6 +280,7 @@ object Defaults {
         // Carboncini
         b("carboncino", "Carboncino", "Carboncini", "punta-ruvida", "tela", .45f, 1f, P.SPACING to .07f, P.SCATTER to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2.6f, P.GRAIN_BRIGHT to -.02f, P.FLOW to .45f, P.PRESS_OPACITY to .7f, P.PRESS_SIZE to .2f, P.TILT_SIZE to 3f, P.MAX_SIZE to 180f),
         b("fusaggine", "Fusaggine", "Carboncini", "piatto", "carta", .5f, .85f, P.SPACING to .05f, P.AZIMUTH to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2.4f, P.FLOW to .35f, P.PRESS_OPACITY to .8f, P.MAX_SIZE to 260f),
+        b("carbone-strisciato", "Carbone strisciato", "Carboncini", "punta-ruvida", "tela", .45f, .95f, P.SPACING to .05f, P.GRAIN_MOVING to 1f, P.GRAIN_START to 1f, P.GRAIN_FOLLOW to .65f, P.GRAIN_ZOOM to .5f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 2.8f, P.FLOW to .4f, P.PRESS_OPACITY to .6f, P.PRESS_SIZE to .2f, P.PRESS_EASE to .3f, P.TILT_SIZE to 3f, P.MAX_SIZE to 200f),
         b("gessetto", "Gessetto", "Carboncini", "macchia", "tela", .4f, 1f, P.SPACING to .06f, P.SCATTER to 1f, P.GRAIN_DEPTH to 1f, P.GRAIN_CONTRAST to 3.4f, P.GRAIN_BRIGHT to .05f, P.GRAIN_SCALE to 1.2f, P.FLOW to .7f, P.PRESS_OPACITY to .5f, P.MAX_SIZE to 160f),
         // Pennarelli
         b("evidenziatore", "Evidenziatore", "Pennarelli", size = .4f, opacity = .4f, v = arrayOf(P.SPACING to .03f, P.ROUNDNESS to .3f, P.ANGLE to -60f, P.GLAZE to 1f, P.STREAMLINE to .3f, P.MAX_SIZE to 140f)),

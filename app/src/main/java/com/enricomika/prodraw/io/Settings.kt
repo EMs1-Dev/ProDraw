@@ -87,6 +87,8 @@ data class Prefs(
     val pickLayer: Boolean = false,
     /** Le tavolozze a schede, con il nome di ogni colore. */
     val swatchNames: Boolean = false,
+    /** Confermata, una trasformazione è un passo solo della cronologia. */
+    val oneStep: Boolean = false,
 ) {
     companion object { const val SNAP_ALWAYS = 1500f }
     private val table by lazy { curve?.let(Curve::eval) }
@@ -119,11 +121,11 @@ class Settings(ctx: Context) {
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
             getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f),
             getFloat("snapSpeed", Prefs.SNAP_ALWAYS), getFloat("undoRate", 9f), getFloat("undoWait", .62f), runCatching { PdfQuality.valueOf(getString("pdfQuality", "BEST")!!) }.getOrDefault(PdfQuality.BEST), getBoolean("dither", true), getBoolean("colorFree", false),
-            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), getBoolean("hoverTune", true), getBoolean("cropSnap", true), getBoolean("pickLayer", false), getBoolean("swatchNames", false)) }
+            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), getBoolean("hoverTune", true), getBoolean("cropSnap", true), getBoolean("pickLayer", false), getBoolean("swatchNames", false)).copy(oneStep = getBoolean("oneStep", false)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
             .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil)
             .putFloat("snapSpeed", p.snapSpeed).putFloat("undoRate", p.undoRate).putFloat("undoWait", p.undoWait).putString("pdfQuality", p.pdf.name).putBoolean("dither", p.dither).putBoolean("colorFree", p.colorFree)
-            .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).putBoolean("pickLayer", p.pickLayer).putBoolean("swatchNames", p.swatchNames).apply() }
+            .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).putBoolean("pickLayer", p.pickLayer).putBoolean("swatchNames", p.swatchNames).putBoolean("oneStep", p.oneStep).apply() }
 
     private fun points(s: String?) = runCatching { s!!.split(" ").map { it.split(",").let { (x, y) -> x.toFloat() to y.toFloat() } }.takeIf { it.size > 1 } }.getOrNull()
 

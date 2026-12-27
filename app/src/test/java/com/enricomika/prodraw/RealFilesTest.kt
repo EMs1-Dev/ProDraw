@@ -10,6 +10,7 @@ import com.enricomika.prodraw.io.Usd
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
+import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -27,6 +28,7 @@ class RealFilesTest {
         assertNull(l[5].shape); assertNotNull(l[0].shape); assertNull(l[5].grain); assertEquals("", b[5].grain); assertEquals(.5f, b[5][P.HARDNESS])
         assertTrue(b.all { it.author == "Halleyvision" && it.made in 1_500_000_000_000..1_900_000_000_000 }); assertTrue(l.all { it.sign?.png != null }); assertTrue(b.none { it.on(P.MATTER) || it[P.BURN] > 0 || it[P.PRESS_ROUND] != 0f || it[P.TILT_ROUND] != 0f })
         assertTrue("foto dell'autore", l.all { it.photo?.png != null }); assertTrue(b.any { it[P.BLUR] > .8f } && b.any { it[P.BLUR_J] > .4f } && b.any { it[P.COUNT_J] > .1f } && b.any { it[P.PRESS_BLEED] > .1f }); assertTrue(b.any { it.on(P.TOUCH_TAPER) })
+        assertTrue("opacità limitata", b.any { abs(it[P.MAX_ALPHA] - .683f) < .01f && it[P.MIN_ALPHA] > 0f }); assertTrue("i suoi autori l'hanno spenta", b.none { it.on(P.TAPER_LIVE) })
     }
 
     @Test fun singleBrush() { val b = Import.brushes(file(".brush").readBytes(), "x").single().brush; println(b); assertTrue(b.name.startsWith("Just")); assertEquals("Personali", b.set); assertEquals(1f, b[P.HARDNESS]); assertEquals(1f, b[P.PRESS_CURVE], .01f); assertTrue(b.diameter(b.size) in 60f..90f) }

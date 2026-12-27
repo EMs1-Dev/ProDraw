@@ -57,7 +57,7 @@ internal fun BrushPad(ed: Editor, b: Brush) {
     var shot by remember { mutableStateOf<Pair<Bitmap, Boolean>?>(null) }
     // Largo come sulla tela che si vede adesso, purché ci stia.
     val smudge = ed.tool == Tool.SMUDGE; val dia = (ed.diameter() * if (ed.solid) 1f else ed.view.scale).coerceIn(1f, (size.height * .8f).coerceAtLeast(1f))
-    val now by rememberUpdatedState(Sheet(b, lines, size, dia, ed.cfg.opacity, smudge))
+    val now by rememberUpdatedState(Sheet(b, lines, size, dia, b.alpha(ed.cfg.opacity), smudge))
     // Un'immagine alla volta: se intanto cambia ancora qualcosa si salta direttamente all'ultimo stato.
     LaunchedEffect(Unit) { snapshotFlow { now }.conflate().collect { s -> val tinted = shows(s.b, s.smudge)
         shot = if (s.lines.isEmpty() || s.size.width == 0) null else suspendCancellableCoroutine { c -> ed.engine.sketch(s.b, s.size.width, s.size.height, if (tinted) TRY else -1, TRY2, s.smudge, s.lines, s.diameter, s.opacity, ed.prefs.smooth) { if (c.isActive) c.resume(it to tinted) } } } }

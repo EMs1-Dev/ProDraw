@@ -31,7 +31,12 @@ fun Modifier.dragOut(key: Any?, lift: () -> Unit = {}, what: () -> Parcel?): Mod
         // Da qui il gesto è nostro: lo scorrimento non deve più vederlo.
         while (true) { val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == l.id } ?: break; if (c.changedToUpIgnoreConsumed()) break; if ((c.position - l.position).getDistance() > viewConfiguration.touchSlop) { c.consume(); up(); get()?.let { start(view, it) }; break } } } } }
 
-private fun start(v: View, p: Parcel) { val uri = HandOver.offer(v.context, p.name, p.mime, p.make)
+/** Vero quando il dito, in [p], ha portato fuori dal pannello [box] ciò che spostava: di lato, o oltre il bordo della finestra. */
+internal fun leaves(box: androidx.compose.ui.geometry.Rect, p: androidx.compose.ui.geometry.Offset, v: View): Boolean { val far = 48 * v.resources.displayMetrics.density
+    return box.width > 0 && (p.x < box.left - far || p.x > box.right + far || p.x < 0 || p.y < 0 || p.x > v.rootView.width || p.y > v.rootView.height) }
+
+/** Da un trascinamento nostro, con il dito ancora giù, a uno che può finire in un'altra app. */
+internal fun start(v: View, p: Parcel) { val uri = HandOver.offer(v.context, p.name, p.mime, p.make)
     v.startDragAndDrop(ClipData(ClipDescription(p.name, arrayOf(p.mime)), ClipData.Item(uri)), Ghost(v, p.shadow), "ProDraw", View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ) }
 
 /** L'immaginetta sotto il dito. */

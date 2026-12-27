@@ -251,6 +251,9 @@ fun StrokePreview(ed: Editor, b: Brush, modifier: Modifier, smudge: Boolean = fa
     Box(modifier) { previews[key]?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = if (colored) null else ColorFilter.tint(skin.text)) } }
 }
 
+/** L'anteprima di un pennello, scura, da mostrare sotto il dito. */
+internal fun brushShadow(b: Brush): Bitmap? = previews[b to false]?.let { p -> Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888).also { o -> android.graphics.Canvas(o).drawBitmap(p, 0f, 0f, android.graphics.Paint().apply { if (!shows(b, false)) colorFilter = android.graphics.PorterDuffColorFilter(0xFF1C1C20.toInt(), android.graphics.PorterDuff.Mode.SRC_IN) }) } }
+
 internal const val TRY = 0xFF3FA7D6.toInt()
 internal const val TRY2 = 0xFFFF7A59.toInt()
 
@@ -280,15 +283,18 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
                 if (p.toggle) SwitchRow(p.label, t.on(p)) { set(t.with(p, if (it) 1f else 0f)) }
                 else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(all, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
                 else if (p == P.OUTLINE) { Label("Contorno sotto la penna"); Chips(com.enricomika.prodraw.brush.outlines.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.outlines[it] }) { set(t.with(p, it.toFloat())) } }
+                else if (p == P.GRAIN_START) { Label(p.label); Chips(com.enricomika.prodraw.brush.grainStarts.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.grainStarts[it] }) { set(t.with(p, it.toFloat())) } }
                 else if (p == P.GRAIN_BLEND || p == P.BURN_MODE) { Label(p.label); Chips(tipBlends, com.enricomika.prodraw.engine.Blend.entries[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } }
                 // Dove i valori vanno dal minuscolo all'enorme il cursore è più fine in basso.
                 else if (p == P.JITTER || p == P.MIN_SIZE || p == P.MAX_SIZE) PillSlider(p.label, kotlin.math.sqrt(t[p]), kotlin.math.sqrt(p.min), kotlin.math.sqrt(p.max), text = if (p == P.JITTER) "${(t[p] * 100).roundToInt()}%" else "${t[p].roundToInt()} px") { v -> set(t.with(p, v * v)) }
-                else PillSlider(if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito"), t[p], p.min, p.max, text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
+                else PillSlider(if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito"), t[p], p.min, p.max, text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.CUT -> if (t[p] == 0f) "spenta" else pretty(t[p], p.min, p.max); P.SHOW -> if (t[p] == 0f) "automatica" else pretty(t[p], p.min, p.max); P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
             }
             if (group == Group.MATTER && t.on(P.MATTER)) { Label("Grana del materiale"); TipChips(Textures.grains, t.sheen, { set(sheened(t, it)) }) { tip = 2; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (t.sheen.isEmpty()) Text("Se non ne scegli una vale quella del tratto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
             if (group == Group.WET) Text("Attacco: quanto colore resta sulla tela a ogni passaggio. Grado: fa risaltare la trama della punta. Grado e sfocatura valgono anche per lo sfumino; la sfocatura scioglie il colore già steso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.TAPER && t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f) Text("Pressione in punta: agli estremi è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
-            if (group == Group.STABLE) Text("Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.GRAIN && t.on(P.GRAIN_MOVING)) Text(if (t[P.GRAIN_START] > .5f) "Quanto segue la punta: a zero ci passa sopra come sulla carta, al massimo la punta se la porta dietro e la striscia." else "Diversa a ogni timbro la trama si confonde. Con le altre due si può scegliere quanto la punta se la trascina dietro.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.RENDER && !t.on(P.WET)) Text("Soglia: dove il tratto copre più di così è pieno, il resto sparisce, senza bordi sfumati. Per luminosità: i colori si mescolano come luci, e tra due tinte lontane non passa il grigio.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.STABLE) Text("Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte. Con la pressione graduale il tratto si ingrossa a poco a poco.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PEN) Text("Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
@@ -301,7 +307,9 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
 
 /** I comandi che adesso non cambierebbero niente non si mostrano. */
 private fun useful(p: P, t: Brush) = when (p) {
-    P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN -> t.on(P.GRAIN_MOVING); P.MOTION_EXPR -> t[P.MOTION] > 0f; P.COUNT_J -> t[P.COUNT] >= 2f; P.BLUR_J -> t[P.BLUR] > 0f
+    P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN, P.GRAIN_START -> t.on(P.GRAIN_MOVING); P.GRAIN_FOLLOW -> t.on(P.GRAIN_MOVING) && t[P.GRAIN_START] > .5f
+    P.TAPER_LIVE -> !t.on(P.WET) && t.dual == null && (t[P.TAPER_OUT] > 0f || t.on(P.TOUCH_TAPER) && t[P.TOUCH_OUT] > 0f); P.CUT, P.LUMI -> !t.on(P.WET); P.ORIENT -> !t.on(P.FOLLOW) && !t.on(P.AZIMUTH)
+    P.MOTION_EXPR -> t[P.MOTION] > 0f; P.COUNT_J -> t[P.COUNT] >= 2f; P.BLUR_J -> t[P.BLUR] > 0f
     P.GRAIN_MIN -> t[P.GRAIN_J] + t[P.PRESS_BLEED] + t[P.TILT_BLEED] > 0f; P.TAPER_TIP, P.TAPER_PRESS -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f
     P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_SIZE, P.TOUCH_OPACITY -> t.on(P.TOUCH_TAPER); P.TOUCH_TIP, P.TOUCH_PRESS -> t.on(P.TOUCH_TAPER) && t[P.TOUCH_IN] + t[P.TOUCH_OUT] > 0f
     P.DILUTION, P.PULL, P.CHARGE, P.ATTACK, P.WET_J -> t.on(P.WET)
@@ -479,6 +487,7 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
         SwitchRow("Forme automatiche", p.holdShape, "Resta fermo a fine tratto") { ed.prefs = p.copy(holdShape = it) }
         if (p.holdShape) PillSlider("Forme automatiche, attesa", p.shapeWait, .2f, 1.5f, text = "%.2f s".format(p.shapeWait)) { ed.prefs = ed.prefs.copy(shapeWait = it) }
         PillSlider("Tocco prolungato, attesa", p.holdWait, .2f, 1.5f, text = "%.2f s".format(p.holdWait)) { ed.prefs = ed.prefs.copy(holdWait = it) }
+        SwitchRow("Trasforma in un passo solo", p.oneStep, "Dopo la conferma Annulla toglie l'intera trasformazione, invece di ripercorrerla") { ed.prefs = p.copy(oneStep = it) }
         PillSlider("Annulla continuo, attesa", p.undoWait, .25f, 1.5f, text = "%.2f s".format(p.undoWait)) { ed.prefs = ed.prefs.copy(undoWait = it) }; PillSlider("Annulla continuo, velocità", p.undoRate, 2f, 25f, text = "${p.undoRate.roundToInt()} al secondo") { ed.prefs = ed.prefs.copy(undoRate = it.roundToInt().toFloat()) }
         Text("Tieni ferme due dita per annullare a raffica, tre per ripetere.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
         SwitchRow("Rotazione con due dita", p.rotate) { ed.prefs = p.copy(rotate = it) }

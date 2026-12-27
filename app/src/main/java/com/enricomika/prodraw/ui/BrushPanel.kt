@@ -103,11 +103,15 @@ fun BrushPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
         else if (search.isEmpty() && left.has(p)) (left.under(p) as? String)?.removePrefix(SET)?.takeIf { it != RECENT && it != BIN && it != set }?.let { Landing(into = it) }
         else if (own && right.area.contains(p)) { val ids = h.map { (it as Brush).id }; val k = right.after(p) { it is String && it !in ids } as String?; Landing(k, k == null) } else null } }
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }; LaunchedEffect(held != null) { while (held != null) { withFrameNanos { }; if (held is String || left.has(at)) left.creep(at, edge) else right.creep(at, edge) } }
-    fun drag(what: Any, name: String, p: Offset) { held = what; at = p; ed.ghost = com.enricomika.prodraw.engine.V(p.x, p.y) to name }
-    fun drop(ok: Boolean) { val h = held; val l = land; held = null; ed.ghost = null; if (!ok || l == null) return
+    // Portati fuori dal pannello, i pennelli diventano un file da lasciare in un'altra app.
+    val view = androidx.compose.ui.platform.LocalView.current; val box = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }; val away = remember { booleanArrayOf(false) }
+    fun drag(what: Any, name: String, p: Offset) { if (away[0]) return
+        if (what is List<*> && leaves(box[0], p, view)) { away[0] = true; held = null; ed.ghost = null; val l = what.map { it as Brush }; start(view, ed.parcel(l, brushShadow(l[0]))); return }
+        held = what; at = p; ed.ghost = com.enricomika.prodraw.engine.V(p.x, p.y) to name }
+    fun drop(ok: Boolean) { val h = held; val l = land; held = null; ed.ghost = null; if (away[0]) { away[0] = false; return }; if (!ok || l == null) return
         if (h is String) ed.moveSet(h, l.before) else if (h is List<*>) { val b = h.map { it as Brush }; if (l.into != null) ed.dropBrushes(b, l.into) else ed.moveBrushes(b.map { it.id }.toSet(), set, l.before); picked = emptySet(); many = false } }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ed.ghost = null } }
-    PanelCard(modifier, if (ed.cloning) "Clona con" else when (ed.tool) { Tool.BRUSH -> "Pennelli"; Tool.SMUDGE -> "Sfuma con"; else -> "Cancella con" }, trailing = {
+    PanelCard(modifier.onGloballyPositioned { box[0] = it.boundsInRoot() }, if (ed.cloning) "Clona con" else when (ed.tool) { Tool.BRUSH -> "Pennelli"; Tool.SMUDGE -> "Sfuma con"; else -> "Cancella con" }, trailing = {
         PillButton(Icons.Search, "Cerca un pennello", query != null, size = 38.dp) { query = if (query == null) "" else null }
         PillButton(Icons.Save, "Importa pennelli da file", size = 38.dp) { files.launch(arrayOf("*/*")) }
         PillButton(Icons.Plus, "Nuovo pennello", size = 38.dp) { edit(ed.newBrush(if (mine) set else MINE)) }
@@ -154,7 +158,7 @@ fun BrushPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
                 if (picks.any { it.custom }) Chip("Sposta in…", icon = Icons.Folder) { moving = Move(picks.filter { it.custom }, false, false) }; Chip("Copia in…", icon = Icons.Folder, enabled = some) { moving = Move(picks, true, false) }; Chip("Duplica", icon = Icons.Copy, enabled = some) { ed.twins(picks); done() }
                 Chip("Condividi", icon = Icons.Share, enabled = some) { ed.exportBrushes(picks, if (picks.size == 1) picks[0].name else "${picks.size} pennelli", share) }; if (picks.any { it.custom }) Chip("Elimina", icon = Icons.Trash, danger = true) { ed.removeBrushes(picks); done() } } }
-        else Text(if (set == BIN) "I pennelli eliminati restano qui ${com.enricomika.prodraw.io.Binned.DAYS} giorni." else "Tocca di nuovo il pennello scelto per modificarlo. Tienilo premuto e trascinalo per spostarlo; scorri verso destra per sceglierne più d'uno.", fontSize = 12.sp, color = skin.dim)
+        else Text(if (set == BIN) "I pennelli eliminati restano qui ${com.enricomika.prodraw.io.Binned.DAYS} giorni." else "Tocca di nuovo il pennello scelto per modificarlo. Tienilo premuto e trascinalo per spostarlo, anche in un'altra app; scorri verso destra per sceglierne più d'uno.", fontSize = 12.sp, color = skin.dim)
         val done = { ask = Ask.NONE }
         when (ask) { Ask.NONE -> {}
             Ask.SET_ICON -> AlertDialog(done, { TextButton(done) { Text("Chiudi") } }, title = { Text("Icona di “$set”") }, text = { val s = Glyphs.of(ed.iconOf(set), set); FlowRow(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for ((n, g) in Glyphs.all) PillButton(g, n.replaceFirstChar { it.uppercase() }, g === s, size = 46.dp) { ed.chooseIcon(set, n); done() } } })

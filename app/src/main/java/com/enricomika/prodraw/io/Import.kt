@@ -111,6 +111,8 @@ object Import {
         val start = f("taperStartLength") ?: 0f; val end = f("taperEndLength") ?: 0f
         if (start + end > 0f || (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { p[P.TOUCH_TAPER] = 1f; set(P.TOUCH_IN, start); set(P.TOUCH_OUT, end); if (start + end > 0f) { set(P.TOUCH_SIZE, f("taperSize")); set(P.TOUCH_OPACITY, f("taperOpacity")?.let { (1 - it) * .5f }); set(P.TOUCH_TIP, f("taperShape")); set(P.TOUCH_PRESS, f("taperPressure")) } }
         set(P.MOTION, f("plotFFTSmoothingAmount")); set(P.MOTION_EXPR, f("plotFFTSmoothingBias")); set(P.COUNT_J, f("shapeCountJitter"))
+        if (on("pencilTipAnimation") && (p[P.TAPER_OUT] ?: 0f) + (p[P.TOUCH_OUT] ?: 0f) > 0f) p[P.TAPER_LIVE] = 1f; set(P.PRESS_EASE, f("dynamicsPressureSmoothing")); if (on("stamp")) p[P.STAMP] = 1f
+        set(P.MIN_ALPHA, f("minOpacity")); set(P.MAX_ALPHA, f("maxOpacity")?.takeIf { it > 0f && it >= (f("minOpacity") ?: 0f) })
         set(P.BLUR, f("dynamicsBlur")); set(P.BLUR_J, f("dynamicsBlurJitter")); set(P.PRESS_BLEED, f("dynamicsPressureBleed")?.let(Math::abs)); set(P.TILT_BLEED, f("dynamicsTiltBleed")?.let(Math::abs))
         // Gli angoli sono in radianti.
         val deg = (180 / Math.PI).toFloat(); val turn = Math.PI.toFloat()
@@ -134,7 +136,9 @@ object Import {
         val shape = z[dir + "Shape.png"]; val grain = z[dir + "Grain.png"]; val tip = bundled("bundledShapePath"); val paper = bundled("bundledGrainPath")
         if (shape == null) p[P.HARDNESS] = if (tip == null || "hard" in tip) 1f else if ("soft" in tip) 0f else .5f
         val built = if (grain == null && paper != null && "blank" !in paper) "carta" else ""
-        if (grain != null || built.isNotEmpty()) { set(P.GRAIN_DEPTH, f("grainDepth") ?: .8f); if (p[P.GRAIN_DEPTH] == 0f) p[P.GRAIN_DEPTH] = .8f; set(P.GRAIN_MIN, f("grainDepthMinimum")); set(P.GRAIN_J, f("grainDepthJitter")); p[P.GRAIN_MOVING] = if ((f("textureMovement") ?: 1f) < .5f) 1f else 0f
+        if (grain != null || built.isNotEmpty()) { set(P.GRAIN_DEPTH, f("grainDepth") ?: .8f); if (p[P.GRAIN_DEPTH] == 0f) p[P.GRAIN_DEPTH] = .8f; set(P.GRAIN_MIN, f("grainDepthMinimum")); set(P.GRAIN_J, f("grainDepthJitter")); // Tutto a destra la grana sta ferma sulla tela; più è a sinistra, più la punta se la porta dietro.
+            val still = f("textureMovement") ?: 1f; p[P.GRAIN_MOVING] = if (still < .995f) 1f else 0f
+            if (still < .995f) { set(P.GRAIN_FOLLOW, 1f - still); p[P.GRAIN_START] = if (v["textureOffsetJitter"] == false) 2f else 1f; set(P.GRAIN_ZOOM, f("textureZoom")?.let { 1f - it }) }
             set(P.GRAIN_SCALE, f("textureScale")?.let { it * 2 }); set(P.GRAIN_CONTRAST, f("textureContrast")?.let { 1f + it * 2 }); set(P.GRAIN_BRIGHT, f("textureBrightness")?.let { it * .5f }); modes[f("grainBlendMode")?.toInt()]?.let { set(P.GRAIN_BLEND, it.id.toFloat()) }
             // Là la rotazione è rispetto alla tela, qui rispetto alla punta, che può già girare.
             if (p[P.GRAIN_MOVING] == 1f) f("textureRotation")?.let { set(P.GRAIN_TURN, it - p.getValue(P.FOLLOW)) } }

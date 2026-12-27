@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -92,8 +93,12 @@ internal fun PaletteTab(ed: Editor, scroll: ScrollState, share: (java.io.File, S
     val edge = with(LocalDensity.current) { 40.dp.toPx() }
     LaunchedEffect(held != null) { while (held != null) { withFrameNanos { }; val v = places.view; if (v.height < edge * 2.5f || at.x !in v.left..v.right) continue
         val k = if (at.y < v.top + edge) at.y - v.top - edge else if (at.y > v.bottom - edge) at.y - v.bottom + edge else continue; scroll.scrollBy((k / edge).coerceIn(-1.5f, 1.5f) * edge * .22f) } }
-    fun drag(s: Spot, p: Offset) { val a = now.getOrNull(s.pal) ?: return; held = s; at = p; ed.ghostTint = a.colors.getOrNull(s.i)?.let(ed::fromShared); ed.ghost = V(p.x, p.y) to if (s.i < 0) a.name.ifBlank { "Tavolozza" } else a.label(s.i) }
-    fun drop(ok: Boolean) { val h = held; val l = land; held = null; ed.ghost = null; ed.ghostTint = null; if (!ok || h == null || l == null) return
+    val view = LocalView.current; val away = remember { booleanArrayOf(false) }
+    fun drag(s: Spot, p: Offset) { if (away[0]) return; val a = now.getOrNull(s.pal) ?: return
+        // Una tavolozza portata fuori dal pannello diventa un file da lasciare in un'altra app.
+        if (s.i < 0 && a.colors.isNotEmpty() && leaves(places.view, p, view)) { away[0] = true; held = null; ed.ghost = null; start(view, ed.parcel(a, paletteShadow(a.colors.map(ed::fromShared)))); return }
+        held = s; at = p; ed.ghostTint = a.colors.getOrNull(s.i)?.let(ed::fromShared); ed.ghost = V(p.x, p.y) to if (s.i < 0) a.name.ifBlank { "Tavolozza" } else a.label(s.i) }
+    fun drop(ok: Boolean) { val h = held; val l = land; held = null; ed.ghost = null; ed.ghostTint = null; if (away[0]) { away[0] = false; return }; if (!ok || h == null || l == null) return
         if (h.i < 0) ed.movePalette(h.pal, l.pal) else ed.moveSwatch(h.pal, h.i, l.pal, l.i) }
     DisposableEffect(Unit) { onDispose { ed.ghost = null; ed.ghostTint = null } }
 
@@ -110,7 +115,7 @@ internal fun PaletteTab(ed: Editor, scroll: ScrollState, share: (java.io.File, S
                 .drawBehind { val w = 3.dp.toPx(); val d = 5.dp.toPx(); if (top) drawLine(line, Offset(w * 3, -d), Offset(size.width - w * 3, -d), w, StrokeCap.Round); if (end) drawLine(line, Offset(w * 3, size.height + d), Offset(size.width - w * 3, size.height + d), w, StrokeCap.Round) }
                 .clip(RoundedCornerShape(18.dp)).background(skin.raised).border(if (!pal && moving != null && l?.pal == i && moving.pal != i) 1.5.dp else 0.dp, if (!pal && moving != null && l?.pal == i && moving.pal != i) line else Color.Transparent, RoundedCornerShape(18.dp)).padding(10.dp), Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (all.size > 1) { var o by remember { mutableStateOf(Offset.Zero) }
+                    run { var o by remember { mutableStateOf(Offset.Zero) }
                         Box(Modifier.onGloballyPositioned { o = it.positionInRoot() }.pointerInput(i) { detectDragGestures(onDragStart = { drag(me, o + it) }, onDragEnd = { drop(true) }, onDragCancel = { drop(false) }) { c, _ -> c.consume(); drag(me, o + c.position) } }.size(26.dp, 34.dp), Alignment.CenterStart) { Icon(Icons.Grip, "Trascina per spostare “${p.name}”", Modifier.size(18.dp), tint = skin.dim) } }
                     BasicTextField(p.name, { n -> upd(i) { it.copy(name = n) } }, Modifier.weight(1f).padding(start = 4.dp), textStyle = TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = SolidColor(skin.accent))
                     PillButton(Icons.Pin, if (p.main) "Non mostrarla nelle altre schede" else "Mostrala in tutte le schede", p.main, size = 34.dp) { ed.choosePalette(i) }
@@ -126,10 +131,14 @@ internal fun PaletteTab(ed: Editor, scroll: ScrollState, share: (java.io.File, S
                 if (p.colors.isEmpty()) Text("Vuota: aggiungi un colore con +, o trascinane qui uno da un'altra tavolozza.", Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, color = skin.dim)
             }
         } }
-        Text("Tieni premuto un colore per sostituirlo, rinominarlo o toglierlo; senza alzare il dito lo sposti, anche in un'altra tavolozza. Trascinato subito di lato, fino al disegno, riempie: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Con la puntina una tavolozza si vede anche nelle altre schede. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
+        Text("Tieni premuto un colore per sostituirlo, rinominarlo o toglierlo; senza alzare il dito lo sposti, anche in un'altra tavolozza. Trascinato subito di lato, fino al disegno, riempie: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Con la puntina una tavolozza si vede anche nelle altre schede. Dalla maniglia ☰ una tavolozza si riordina, o si porta fuori dal pannello per lasciarla in un'altra app. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
     }
     rename?.let { s -> val p = all.getOrNull(s.pal); if (p == null || s.i !in p.colors.indices) rename = null else NameDialog("Nome del colore", p.label(s.i), { rename = null }) { n -> upd(s.pal) { if (n == it.label(s.i)) it else it.rename(s.i, n) } } }
 }
+
+/** I primi colori, da mostrare sotto il dito. */
+private fun paletteShadow(l: List<Int>): android.graphics.Bitmap { val n = l.size.coerceIn(1, 20); val cols = kotlin.math.ceil(kotlin.math.sqrt(n * 1.6f)).toInt(); val rows = (n + cols - 1) / cols; val b = android.graphics.Bitmap.createBitmap(cols * 40 + 8, rows * 40 + 8, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b); val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); for (i in 0 until n) { p.color = l[i]; val x = 8f + i % cols * 40; val y = 8f + i / cols * 40; c.drawRoundRect(x, y, x + 32, y + 32, 9f, 9f, p) }; return b }
 
 /** Un colore della tavolozza [p]: un quadretto, o una scheda con il nome. */
 @Composable

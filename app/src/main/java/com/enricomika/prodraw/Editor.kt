@@ -376,7 +376,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
         return "file:tips/${f.name}" }
 
     /** Prepara un file con questi pennelli e lo passa a [share]. */
-    fun exportBrushes(list: List<Brush>, title: String, share: (File, String) -> Unit, whole: Import.Shelf? = null) = shareFile("$title.probrush", { Import.export(list, whole) { n -> File(a.filesDir, n.removePrefix("file:")).takeIf { it.exists() }?.readBytes() } }, share)
+    fun exportBrushes(list: List<Brush>, title: String, share: (File, String) -> Unit, whole: Import.Shelf? = null) = shareFile("$title.probrush", { pack(list, whole) }, share)
+    private fun pack(list: List<Brush>, whole: Import.Shelf?) = Import.export(list, whole) { n -> File(a.filesDir, n.removePrefix("file:")).takeIf { it.exists() }?.readBytes() }
+    private fun plain(name: String) = name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim().take(80).ifEmpty { "ProDraw" }
     private fun shareFile(name: String, make: () -> ByteArray, share: (File, String) -> Unit) { viewModelScope.launch {
         withContext(Dispatchers.IO) { runCatching { File(exportDir(), name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "")).apply { writeBytes(make()) } } }.onSuccess { share(it, "application/octet-stream") }.onFailure { message = "Esportazione non riuscita: ${it.message}" } } }
     private fun colorsOf(u: Uri) = decode(u, 160).let { b -> val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Import.dominant(px) }
@@ -863,9 +865,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun strokeBegin(p: Pt, pen: Boolean, eraser: Boolean) {
         stop()
         fillEnd(true); if (panel != null && panel != Panel.STUDIO) shutPanel(); drawn = null; quickAt = null; worked(false)
-        if (cloning) { val c = tools.getValue(Tool.BRUSH); cloneHome = cloneAt; cloneShift = cloneAt - V(p.x, p.y); engine.strokeBegin(Tool.CLONE, brushOf(c.brush), diameter(Tool.BRUSH), c.opacity, color, pen, prefs.smooth, p, cloneAt); return }
+        if (cloning) { val c = tools.getValue(Tool.BRUSH); cloneHome = cloneAt; cloneShift = cloneAt - V(p.x, p.y); engine.strokeBegin(Tool.CLONE, brushOf(c.brush), diameter(Tool.BRUSH), brushOf(c.brush).alpha(c.opacity), color, pen, prefs.smooth, p, cloneAt, spin = view.rot); return }
         val t = if (eraser) Tool.ERASER else tool; val c = if (t == tool) cfg else tools.getValue(t); val b = if (t == tool) brush else brushOf(c.brush); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); if (library.any { it.id == c.brush }) useBrush(c.brush)
-        engine.strokeBegin(t, b, diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second)
+        engine.strokeBegin(t, b, diameter(t, d), b.alpha(c.opacity), inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second, spin = if (solid) 0f else view.rot)
     }
     fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
     fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
@@ -997,7 +999,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun chooseInterp(i: Int) { interp = i; push() }
     /** Il riquadro appena aperto: chiudendo senza averlo cambiato non resta un passo vuoto da annullare. */
     private var still: TransformBox? = null
-    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val moved = still == null || box != still; val t = box?.affine(); val trail = if (ok && moved) wayBack() else emptyList(); still = null; mode = Mode.DRAW; box = null; grab = null; held = null; steps.clear(); stepped(); snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok && moved, t, trail) }
+    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val moved = still == null || box != still; val t = box?.affine(); val trail = if (ok && moved && !prefs.oneStep) wayBack() else emptyList(); still = null; mode = Mode.DRAW; box = null; grab = null; held = null; steps.clear(); stepped(); snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok && moved, t, trail) }
     /** Le pose per cui è passato il riquadro: diventano passi della cronologia. Salta quelle in cui il disegno non cambiava. */
     private fun wayBack(): List<Engine.Pose> { var last = still ?: return emptyList(); val end = box ?: return emptyList(); val o = ArrayList<TransformBox>()
         for ((b, _) in steps.trail) if (!b.looks(last)) { o += b; last = b }; while (o.isNotEmpty() && o.last().looks(end)) o.removeAt(o.lastIndex)
@@ -1323,6 +1325,10 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** L'anteprima da mostrare sotto il dito mentre si trascina. */
     var preview: Bitmap? = null; private set
     fun refreshPreview() = engine.thumbnail(320) { preview = it }
+    /** Dei pennelli, in un file di ProDraw. */
+    fun parcel(l: List<Brush>, shadow: Bitmap?) = ofBytes(if (l.size == 1) l[0].name else "${l.size} pennelli", "probrush", shadow) { pack(l, null) }
+    fun parcel(p: Palette, shadow: Bitmap?) = ofBytes(p.name.ifBlank { "Tavolozza" }, "ase", shadow) { Import.toAse(p) }
+    private fun ofBytes(name: String, ext: String, shadow: Bitmap?, make: () -> ByteArray) = plain(name).let { n -> com.enricomika.prodraw.ui.Parcel("$n.$ext", "application/octet-stream", shadow) { File(exportDir(), "$n.$ext").apply { writeBytes(make()) } } }
     /** Un solo livello, in PNG. */
     fun parcel(l: Layer, shadow: Bitmap?) = if (l.secret || l.material) null else com.enricomika.prodraw.ui.Parcel("${l.name}.png", "image/png", shadow) { waitFor { done -> engine.renderOnly(l.id) { b, d -> io.execute { runCatching { val o = File(exportDir(), "livello.png"); o.outputStream().buffered().use { Export.write(Format.PNG, d, b, it, author = stats.author) }; done(o) } } } } }
     /** Un disegno della galleria, in PNG: si apre di nascosto solo quando l'altra app lo legge. Di un modello si dà l'anteprima. */

@@ -125,7 +125,8 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         val n = max(side, o.side); return near(pins, o.pins) && near(quad, o.quad) && (n == 0 || depth == o.depth && near(startWarp(n).warp!!, o.startWarp(n).warp!!)) }
 
     fun reset() = copy(quad = rect(src), warp = null, tex = null, depth = null)
-    fun fitTo(w: Int, h: Int): TransformBox { val k = min(w / width, h / height); val r = reset(); val c = r.center; return r.scale(k * width / max(1f, r.width), c).move(V(w / 2f, h / 2f) - c) }
+    /** Al centro della tela, intero, oppure con [fill] grande abbastanza da coprirla tutta. */
+    fun fitTo(w: Int, h: Int, fill: Boolean = false): TransformBox { val k = if (fill) max(w / width, h / height) else min(w / width, h / height); val r = reset(); val c = r.center; return r.scale(k * width / max(1f, r.width), c).move(V(w / 2f, h / 2f) - c) }
 
     /** Triangoli per il motore: x·w, y·w, w, u, v. */
     fun mesh(): FloatArray {

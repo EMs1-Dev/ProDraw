@@ -26,6 +26,9 @@ class BoxLogicTest {
         val t = b.rotate((30 * PI / 180).toFloat()).sized(120f, 10f); assertEquals(120f, t.width, .01f); assertEquals(10f, t.height, .01f); assertEquals(30f, (t.angle * 180 / PI).toFloat(), .01f)
         val w = box.startWarp(4).sized(400f, 60f); near(V(0f, 230f), w.warp!![4] * (1 / 3f) + w.warp!![8] * (2 / 3f) + V(0f, 0f) - V(0f, w.warp!![4].y / 3 + w.warp!![8].y * 2 / 3 - 230f)); assertEquals(400f, w.width, .01f) }
 
+    @Test fun fitShowsAllAndFillLeavesNoGap() { val b = box.rotate(.4f); val a = b.fitTo(1000, 800); assertEquals(1000f, a.width, .05f); assertEquals(300f, a.height, .05f); near(V(500f, 400f), a.center)
+        val f = b.fitTo(1000, 800, true); assertEquals(800f, f.height, .05f); assertEquals(800f * 200 / 60, f.width, .1f); near(V(500f, 400f), f.center); assertEquals(0f, f.angle, 1e-4f) }
+
     @Test fun turningTheFrameLeavesContentStill() {
         for (start in listOf(box, box.rotate(.7f), box.flip(true).rotate(-.4f).move(V(30f, -20f)))) for (a in listOf(0f, .5f, -1.2f)) {
             val f = start.framed(a)!!; assertEquals(a, f.angle, 1e-3f); for (p in listOf(V(100f, 200f), V(300f, 260f), V(170f, 215f))) near(where(start, p), where(f, p))

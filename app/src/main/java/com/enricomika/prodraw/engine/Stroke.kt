@@ -22,13 +22,20 @@ class Scrawl(val points: List<Pt>, val pen: Boolean, val done: Boolean = true)
 /** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione e profondità della grana, sfocatura, carica. */
 class Dabs {
     var data = FloatArray(STRIDE * 256)
+    /** Per ogni timbro, a che distanza dall'inizio del tratto sta e con quale pressione. */
+    var from = FloatArray(512)
     var n = 0
-    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f, deep: Float = 1f, blur: Float = 0f, load: Float = 1f) {
-        if ((n + 1) * STRIDE > data.size) data = data.copyOf(data.size * 2)
+    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f, deep: Float = 1f, blur: Float = 0f, load: Float = 1f, at: Float = 0f, press: Float = 1f) {
+        room(1); from[n * 2] = at; from[n * 2 + 1] = press
         val i = n++ * STRIDE
         data[i] = x; data[i + 1] = y; data[i + 2] = r; data[i + 3] = rot; data[i + 4] = round; data[i + 5] = alpha
         data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip; data[i + 12] = turn; data[i + 13] = deep; data[i + 14] = blur; data[i + 15] = load
     }
+    private fun room(k: Int) { while ((n + k) * STRIDE > data.size) { data = data.copyOf(data.size * 2); from = from.copyOf(from.size * 2) } }
+    /** Aggiunge i timbri di [o] da [a] a [b], con le distanze spostate di [ahead]. */
+    fun take(o: Dabs, a: Int = 0, b: Int = o.n, ahead: Float = 0f) { val k = b - a; if (k <= 0) return; room(k); System.arraycopy(o.data, a * STRIDE, data, n * STRIDE, k * STRIDE); for (i in 0 until k) { from[(n + i) * 2] = o.from[(a + i) * 2] + ahead; from[(n + i) * 2 + 1] = o.from[(a + i) * 2 + 1] }; n += k }
+    /** Toglie i primi [k]. */
+    fun drop(k: Int) { if (k <= 0) return; System.arraycopy(data, k * STRIDE, data, 0, (n - k) * STRIDE); System.arraycopy(from, k * 2, from, 0, (n - k) * 2); n -= k }
     fun clear() { n = 0 }
     companion object { const val STRIDE = 16 }
 }
@@ -55,6 +62,8 @@ class StrokeSpec(
     val wetMinSpacing: Boolean = false,
     /** Colore secondario, per i pennelli che ne usano due. */
     val second: Int = color,
+    /** Di quanto è girata la vista, in radianti. */
+    val spin: Float = 0f,
 )
 
 /**
@@ -110,16 +119,17 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     }
 
     fun add(raw: Pt) {
-        val lr = lastRaw
+        val lr = lastRaw; var ease = 1f
         if (lr != null) {
             val dt = (raw.t - lr.t).coerceIn(1, 100).toFloat()
+            b[P.PRESS_EASE].let { if (it > 0f) ease = dt / (dt + 500f * it * it) }
             val v = hypot(raw.x - lr.x, raw.y - lr.y) / dt
             speed += (v / 6f - speed) * .25f
         }
         lastRaw = raw
         // Senza penna la pressione non esiste: la si ricava dalla velocità, come farebbe la mano.
         val target = if (s.pen) raw.p else (.8f - .45f * min(1f, speed))
-        pressure = if (pressure < 0) (if (s.pen) target else .55f) else pressure + (target - pressure) * (if (s.pen) .6f else .2f)
+        pressure = if (pressure < 0) (if (s.pen) target else .55f) else pressure + (target - pressure) * (if (s.pen) .6f else .2f) * ease
         var q = Pt(raw.x, raw.y, pressure, raw.tilt, raw.az, raw.t)
         if (windowSize > 1) {
             window.addLast(q); if (window.size > windowSize) window.removeFirst()
@@ -202,13 +212,45 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
 
     private var dabAt = 0f
 
+    // La grana che scorre sotto la punta: quanta ne è già passata, in pixel, girata come la punta.
+    private val slides = b.on(P.GRAIN_MOVING) && b[P.GRAIN_START] > .5f
+    private var slid: V? = null; private var grainX = 0f; private var grainY = 0f
+    init { if (slides && b[P.GRAIN_START] < 1.5f) { val r = Random(s.seed * 31 + 7); grainX = r.nextFloat() * 512f; grainY = r.nextFloat() * 512f } }
+
+    /** Quanta parte del tratto è lunga l'estremità finale, al massimo. */
+    val outReach = b[P.TAPER_OUT] * s.diameter * 14f
+
+    /** Da 0 in punta a 1 dove il tratto è pieno. Finché la lunghezza [total] non si sa conta solo l'inizio. */
+    private fun taper(at: Float, total: Float): Float {
+        var tp = 1f; val inLen = b[P.TAPER_IN] * s.diameter * 14f
+        if (inLen > 0f) tp = min(tp, at / (if (total > 0) min(inLen, total * .5f) else inLen))
+        if (outReach > 0f && total > 0f) tp = min(tp, (total - at) / min(outReach, total * .5f))
+        if (tp < 1f) { tp = tp.coerceIn(0f, 1f); val tip = b[P.TAPER_TIP]; tp = if (tip == .5f) 1f - (1f - tp) * (1f - tp) else 1f - (1f - tp).pow(2f.pow(2f * tip)) }
+        return tp
+    }
+
+    /**
+     * L'estremità di un tratto non ancora finito: stringe i timbri di [d] come se il tratto finisse a [total], e infittisce quelli
+     * che così resterebbero staccati. È una stima per lo schermo: alla fine il tratto si rifà con la lunghezza vera.
+     */
+    fun tapered(d: Dabs, total: Float): Dabs {
+        val copies = s.syms.size + 1; val fill = b[P.COUNT] < 2f && b[P.JITTER] == 0f; val o = Dabs(); val gap = max(.02f, b[P.SPACING])
+        fun size(p: Float, t: Float) = mix(1f, p, b[P.PRESS_SIZE]) * mix(b[P.TAPER_SIZE], 1f, t)
+        fun cover(p: Float, t: Float) = mix(1f, p, b[P.PRESS_OPACITY]) * thin(mix(1f, p, b[P.PRESS_FLOW]), gap) * mix(1f - b[P.TAPER_OPACITY], 1f, t)
+        fun press(p: Float, t: Float) = (p.coerceIn(0f, 1f) * mix(1f, t, b[P.TAPER_PRESS])).pow(b[P.PRESS_CURVE])
+        for (i in 0 until d.n) { val was = taper(d.from[i * 2], -1f); val p = d.from[i * 2 + 1]
+            fun put(f: Float) { val j = o.n; o.take(d, i, i + 1); val k = j * Dabs.STRIDE
+                if (f > 0f) { val m = (i + copies) * Dabs.STRIDE; for (c in 0..2) o.data[k + c] = mix(o.data[k + c], d.data[m + c], f); o.from[j * 2] = mix(o.from[j * 2], d.from[(i + copies) * 2], f) }
+                val t = taper(o.from[j * 2], total); val a = press(p, was); val z = press(p, t); o.data[k + 2] = max(.3f, o.data[k + 2] * size(z, t) / max(1e-4f, size(a, was))); o.data[k + 5] *= (cover(z, t) / max(1e-4f, cover(a, was))).coerceAtMost(1f) }
+            val first = o.n; put(0f); if (!fill || i + copies >= d.n) continue
+            val k = i * Dabs.STRIDE; val m = k + copies * Dabs.STRIDE; val far = hypot(d.data[m] - d.data[k], d.data[m + 1] - d.data[k + 1]); val n = (far / max(.4f, o.data[first * Dabs.STRIDE + 2] * 2f * gap)).toInt().coerceAtMost(24)
+            for (h in 1 until n) put(h / n.toFloat()) }
+        return o
+    }
+
     /** Emette i timbri in un punto e restituisce la distanza dal prossimo. */
     private fun dab(q: Pt): Float {
-        var tp = 1f
-        val inLen = b[P.TAPER_IN] * s.diameter * 14f; val outLen = b[P.TAPER_OUT] * s.diameter * 14f
-        if (inLen > 0f) tp = min(tp, dabAt / (if (totalLength > 0) min(inLen, totalLength * .5f) else inLen))
-        if (outLen > 0f && totalLength > 0f) tp = min(tp, (totalLength - dabAt) / min(outLen, totalLength * .5f))
-        if (tp < 1f) { tp = tp.coerceIn(0f, 1f); val tip = b[P.TAPER_TIP]; tp = if (tip == .5f) 1f - (1f - tp) * (1f - tp) else 1f - (1f - tp).pow(2f.pow(2f * tip)) }
+        val tp = taper(dabAt, totalLength)
         val p = (q.p.coerceIn(0f, 1f) * mix(1f, tp, b[P.TAPER_PRESS])).pow(b[P.PRESS_CURVE])
         var size = s.diameter * mix(1f, p, b[P.PRESS_SIZE])
         var alpha = b[P.FLOW] * mix(1f, p, b[P.PRESS_OPACITY])
@@ -226,30 +268,35 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         val flow = mix(1f, p, b[P.PRESS_FLOW]) * (1f - b[P.TILT_FLOW] * k) * attack; if (flow < 1f) alpha *= thin(flow, gap)
         val bleed = (1f - b[P.PRESS_BLEED] * p) * (1f - b[P.TILT_BLEED] * k)
         val flat = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], p)) * (1f - b[P.TILT_ROUND] * k)
+        var rot0 = b[P.ANGLE] * DEG
+        if (b.on(P.FOLLOW)) rot0 += dir
+        if (b.on(P.AZIMUTH) && s.pen) rot0 += q.az
+        if (b.on(P.ORIENT) && !b.on(P.FOLLOW) && !b.on(P.AZIMUTH)) rot0 -= s.spin
         val turn = b[P.GRAIN_ANGLE] * DEG + if (b.on(P.GRAIN_MOVING)) b[P.GRAIN_TURN] * dir else 0f
+        if (slides) { val o = slid; val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (q.x - (o?.x ?: 0f)) * rest; val dy = (q.y - (o?.y ?: 0f)) * rest; val c = cos(rot0 + turn); val n = sin(rot0 + turn); grainX += dx * c + dy * n; grainY += dy * c - dx * n; slid = V(q.x, q.y) }
         val most = b[P.COUNT].toInt().coerceAtLeast(1)
         val count = if (b[P.COUNT_J] > 0f && most > 1) (most - (rnd.nextFloat() * (most * b[P.COUNT_J] + 1f)).toInt()).coerceIn(1, most) else most
         repeat(count) {
             var r = size * .5f; var al = alpha
             if (b[P.SIZE_J] > 0) r *= 1f - rnd.nextFloat() * b[P.SIZE_J]
             if (b[P.FLOW_J] > 0) al *= 1f - rnd.nextFloat() * b[P.FLOW_J]
-            val round = (if (b[P.ROUND_J] > 0) flat * (1f - rnd.nextFloat() * b[P.ROUND_J]) else flat).coerceAtLeast(.05f)
-            var rot = b[P.ANGLE] * DEG
-            if (b.on(P.FOLLOW)) rot += dir
-            if (b.on(P.AZIMUTH) && s.pen) rot += q.az
+            var round = (if (b[P.ROUND_J] > 0) flat * (1f - rnd.nextFloat() * b[P.ROUND_J]) else flat).coerceAtLeast(.05f)
+            if (b[P.ROUND_W] > 0) { val w = (1f - rnd.nextFloat() * b[P.ROUND_W]).coerceAtLeast(.05f); r *= w; round /= w }
+            var rot = rot0
             if (b[P.SCATTER] > 0) rot += (rnd.nextFloat() - .5f) * 2f * PI.toFloat() * b[P.SCATTER]
             val lat = if (b[P.JITTER] > 0) (rnd.nextFloat() - .5f) * size * b[P.JITTER] else 0f
             val lin = if (b[P.JITTER_LINEAR] > 0) (rnd.nextFloat() - .5f) * size * b[P.JITTER_LINEAR] else 0f
             val x = q.x - sin(dir) * lat + cos(dir) * lin; val y = q.y + cos(dir) * lat + sin(dir) * lin
             val flip = if (b.on(P.FLIP) && rnd.nextBoolean()) -1f else 1f
-            val gx = rnd.nextFloat(); val gy = rnd.nextFloat()
+            var gx = rnd.nextFloat(); var gy = rnd.nextFloat()
+            if (slides) { val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (x - q.x) * rest; val dy = (y - q.y) * rest; val c = cos(rot + turn); val n = sin(rot + turn); gx = (grainX + dx * c + dy * n) / 512f; gy = (grainY + dy * c - dx * n) / 512f }
             val c = if (lively) tint(p, k) else tone
             val cr = (c shr 16 and 255) / 255f; val cg = (c shr 8 and 255) / 255f; val cb = (c and 255) / 255f
             val deep = mix(b[P.GRAIN_MIN], 1f, bleed * if (b[P.GRAIN_J] > 0f) 1f - rnd.nextFloat() * b[P.GRAIN_J] else 1f)
             val blur = if (b[P.BLUR_J] > 0f) b[P.BLUR] * (1f - rnd.nextFloat() * b[P.BLUR_J]) else b[P.BLUR]
             val load = if (b[P.WET_J] > 0f) 1f - rnd.nextFloat() * b[P.WET_J] else 1f
-            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn, deep, blur, load)
-            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn, deep, blur, load)
+            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn, deep, blur, load, dabAt, q.p)
+            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn, deep, blur, load, dabAt, q.p)
         }
         val loose = if (b[P.SPACING_J] > 0f) 1f + (rnd.nextFloat() * 2f - 1f) * .9f * b[P.SPACING_J] else 1f
         return max(if (s.wetMinSpacing) 1f else .4f, size * gap * loose)

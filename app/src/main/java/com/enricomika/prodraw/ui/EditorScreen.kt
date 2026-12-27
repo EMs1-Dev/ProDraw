@@ -191,7 +191,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
     }
 }
 
-private fun measure(ed: Editor, size: Boolean) = if (size) "${ed.diameter().let { if (it < 10) "%.1f".format(java.util.Locale.ITALY, it) else "${it.roundToInt()}" }} px" else "${(ed.cfg.opacity * 100).roundToInt()}%"
+private fun measure(ed: Editor, size: Boolean) = if (size) "${ed.diameter().let { if (it < 10) "%.1f".format(java.util.Locale.ITALY, it) else "${it.roundToInt()}" }} px" else "${(ed.brush.alpha(ed.cfg.opacity) * 100).roundToInt()}%"
 
 /** Il cerchio del colore: tocco apre il pannello, pressione lunga torna al precedente, trascinamento riempie; fermandosi sulla tela e trascinando ancora si regola la soglia. */
 @Composable
@@ -248,7 +248,7 @@ private fun Overlay(ed: Editor, sizing: Boolean) {
         if (ed.mode == Mode.GUIDE) { val g = ed.guide; if (g.type == GuideType.PERSPECTIVE) g.vps.forEach { handle(view.toScreen(V(it.first, it.second)), r = 11.dp) } else if (g.type != GuideType.NONE) handle(view.toScreen(V(g.cx, g.cy)), r = 11.dp) }
         val tune = ed.tune; val sizing = sizing || tune != null; val center = tune?.at?.o() ?: center
         if (ed.mode == Mode.FILTER && ed.filter == Filter.LIQUIFY || sizing) { val r = if (sizing) ed.diameter() / 2 * view.scale else ed.knobs[0] / 2 * view.scale
-            if (sizing) { drawCircle(paint(ed.color).copy(alpha = if (ed.tool == Tool.BRUSH) ed.cfg.opacity else .15f), r, center) }; drawCircle(dark, r + 1.dp.toPx(), center, style = Stroke(3.dp.toPx())); drawCircle(white, r, center, style = Stroke(1.5.dp.toPx())) }
+            if (sizing) { drawCircle(paint(ed.color).copy(alpha = if (ed.tool == Tool.BRUSH) ed.brush.alpha(ed.cfg.opacity) else .15f), r, center) }; drawCircle(dark, r + 1.dp.toPx(), center, style = Stroke(3.dp.toPx())); drawCircle(white, r, center, style = Stroke(1.5.dp.toPx())) }
         (ed.nib ?: ed.hover?.takeIf { tune == null && (ed.mode == Mode.DRAW || ed.painting && !ed.onHandle(it)) && !Hints.overUi })?.let { h -> val r = max(2f, ed.diameter() / 2 * view.scale)
             // Nel colore scelto serve comunque un filo chiaro e uno scuro, o su una zona dello stesso colore sparirebbe.
             if (ed.ring(true) == 2) { drawCircle(dark.copy(alpha = .35f), r + 1.5.dp.toPx(), h.o(), style = Stroke(1f)); drawCircle(white.copy(alpha = .5f), max(1f, r - 1.5.dp.toPx()), h.o(), style = Stroke(1f)); drawCircle(paint(ed.color), r, h.o(), style = Stroke(2.dp.toPx())) }
@@ -317,11 +317,12 @@ private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt(
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         if (straight) PillButton(Icons.Ruler, "Scrivi le misure", ed.boxNumbers, size = 40.dp) { ed.boxNumbers = !ed.boxNumbers }
         PillButton(Icons.FlipH, "Capovolgi in orizzontale", size = 40.dp) { ed.edit { it.flip(true) } }; PillButton(Icons.FlipV, "Capovolgi in verticale", size = 40.dp) { ed.edit { it.flip(false) } }
-        PillButton(Icons.Rotate, "Ruota di 45°", size = 40.dp) { ed.edit { it.rotate((PI / 4).toFloat()) } }; PillButton(Icons.Fit, "Adatta alla tela", size = 40.dp) { val (w, h) = ed.desk(); ed.edit { it.fitTo(w, h) } }
+        PillButton(Icons.Rotate, "Ruota di 45°", size = 40.dp) { ed.edit { it.rotate((PI / 4).toFloat()) } }; PillButton(Icons.Fit, if (p.snap) "Riempi la tela" else "Adatta alla tela", size = 40.dp) { val (w, h) = ed.desk(); ed.edit { it.fitTo(w, h, p.snap) } }
         PillButton(Icons.Magnet, "Aggancio", p.snap || p.snapTurn, size = 40.dp) { snap = !snap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { b -> b.reset().let { if (ed.tMode == TMode.WARP) it.startWarp() else it } } }
         if (straight) { PillButton(Icons.Frame, "Gira solo il riquadro", ed.frameOnly, size = 40.dp) { ed.frameOnly = !ed.frameOnly }; if (b != null && degrees(b.angle) != "0") Chip("Raddrizza il riquadro") { ed.straighten() } }
         listOf("Netto", "Lineare", "Bicubico").forEachIndexed { i, n -> Chip(n, ed.interp == i) { ed.chooseInterp(i) } } }
     if (snap) { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (ed.solid) "Allinea allo schermo" else "Allinea a tela e livelli", p.snap) { ed.prefs = p.copy(snap = !p.snap) }; Chip("Ruota a scatti di 15°", p.snapTurn) { ed.prefs = p.copy(snapTurn = !p.snapTurn) } }
+        if (p.snap && !ed.solid) Text("Con l'aggancio acceso il pulsante Adatta riempie tutta la tela: ciò che sporge viene tagliato confermando.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
         if (p.snap) PillSlider("Distanza di aggancio", p.snapReach, 4f, 100f, text = "${p.snapReach.roundToInt()} px") { ed.prefs = ed.prefs.copy(snapReach = it) }
         if (p.snap) PillSlider("Aggancia solo sotto questa velocità", p.snapSpeed, 50f, com.enricomika.prodraw.io.Prefs.SNAP_ALWAYS, text = if (p.snapSpeed >= com.enricomika.prodraw.io.Prefs.SNAP_ALWAYS) "sempre" else "${p.snapSpeed.roundToInt()} dp/s") { ed.prefs = ed.prefs.copy(snapSpeed = it) } }
 }

@@ -2,6 +2,28 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.12 - 2026-12-27
+
+### Novità
+- **Grana che scorre sotto la punta**: si sceglie quanto il pennello se la trascina dietro, dalla carta ferma alla trama che si striscia, e se parte da un punto diverso a ogni timbro, a ogni tratto o mai. Può anche **crescere con la dimensione** del pennello.
+- **Fine del tratto visibile mentre si disegna**, non solo alzando la penna. Si accende per ogni pennello, nella scheda Estremità.
+- **Pressione graduale**: il tratto si ingrossa a poco a poco invece di seguire subito la mano.
+- **Soglia di trasparenza**: dove il tratto copre abbastanza è pieno, il resto sparisce. Vale anche per la gomma.
+- **Mescola per luminosità**: i colori si uniscono come luci, e tra due tinte lontane non passa il grigio.
+- **Limiti di opacità** e **forza dello sfumino** per ogni pennello.
+- **Punta dritta rispetto allo schermo** anche girando la tela, e **larghezza casuale** dei timbri.
+- **Anteprima con un timbro solo**, e della dimensione voluta, per riconoscere i pennelli che hanno una figura.
+- **Due pennelli nuovi**: Pixel e Carbone strisciato.
+- **Pennelli e tavolozze verso altre app**: portati fuori dal pannello, di lato o oltre il bordo della finestra, diventano un file `.probrush` o `.ase`.
+- **Trasforma, riempire la tela**: con l'aggancio acceso il pulsante Adatta copre tutta la tela invece di starci dentro.
+- **Trasforma in un passo solo**, dalle impostazioni: dopo la conferma Annulla toglie l'intera trasformazione.
+
+### Cambiato
+- I file `.brush` portano anche i limiti di opacità, la fine visibile mentre si disegna e la pressione graduale.
+
+### Problemi risolti
+- Nei `.brush` la grana che scorre solo in parte diventava ferma o del tutto trascinata: ora mantiene la misura scelta dall'autore.
+
 ## 0.11 - 2026-12-27
 
 ### Novità
