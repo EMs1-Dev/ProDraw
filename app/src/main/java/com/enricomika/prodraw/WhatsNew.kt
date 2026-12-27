@@ -2,18 +2,15 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.13"
+    const val VERSION = "0.14"
     val news = listOf(
-        "Una scheda Accessibilità, in Impostazioni e in Azioni, raccoglie tutto ciò che aiuta a vedere, toccare e sentire.",
-        "Comandi a un dito: una pillola da mettere dove vuoi per annullare, ripetere, ingrandire, spostare e adattare la tela.",
-        "Con la lettura dello schermo ogni pulsante, cursore, colore e livello dice il suo nome, e ciò che si faceva trascinando ha un'azione.",
-        "Contrasto alto, anche quando lo chiede il sistema, e pannelli che crescono con la dimensione dei testi.",
-        "Il nome del colore quando lo prendi dalla tela o da una tavolozza, e suoni di conferma.",
-        "Per la mano che trema: filtro del movimento per ogni pennello, partenza del tratto più sicura e tocco tollerante nei menu.",
-        "Tastiera: con F6 si passa dalla tela ai pulsanti.",
+        "Pressione: dimensione, opacità, flusso, grana, schiacciamento e colore possono avere ognuno la propria curva, da modellare nell'editor del pennello.",
+        "Filtro della punta e della grana: morbido, nitido o netto, per decidere quanto dettaglio resta.",
+        "Foglio di prova a colori: scegli il colore di ogni tratto, quello attuale, il secondario o uno della tavolozza.",
+        "Più tavolozze insieme: si scelgono, si riordinano, si condividono e si trascinano in un'altra app in un file solo.",
     )
     val fixes = listOf(
-        "Il pannello dei colori si apre senza esitazioni: il disco si calcola molto più in fretta.",
+        "Importando un pennello, le sue curve di pressione restano com'erano disegnate, invece di diventare una sola.",
     )
 
     enum class Intro { None, Welcome, News }

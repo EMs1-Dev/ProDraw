@@ -1013,7 +1013,7 @@ class Engine(private val app: Context) {
     private fun tipUniforms(p: Program, b: Brush) {
         val sh = tipTex(shapeTex, b.shape, true); val gr = if (b[P.GRAIN_DEPTH] > 0f) tipTex(grainTex, b.grain, false) else null
         p.tex("uShape", 0, sh).tex("uGrain", 1, gr).i("uHasShape", sh != null).i("uHasGrain", gr != null).i("uMoving", b.on(P.GRAIN_MOVING)).i("uSlide", b.on(P.GRAIN_MOVING) && b[P.GRAIN_START] > .5f)
-            .i("uGrMode", Math.round(b[P.GRAIN_BLEND])).f("uHard", b[P.HARDNESS]).f("uGr", b[P.GRAIN_DEPTH], b[P.GRAIN_SCALE], b[P.GRAIN_CONTRAST], b[P.GRAIN_BRIGHT])
+            .i("uGrMode", Math.round(b[P.GRAIN_BLEND])).i("uShapeF", Math.round(b[P.SHAPE_FILTER])).i("uGrainF", Math.round(b[P.GRAIN_FILTER])).f("uHard", b[P.HARDNESS]).f("uGr", b[P.GRAIN_DEPTH], b[P.GRAIN_SCALE], b[P.GRAIN_CONTRAST], b[P.GRAIN_BRIGHT])
     }
 
     private fun loadTip(name: String, shape: Boolean): Tex? {
@@ -1592,10 +1592,10 @@ class Engine(private val app: Context) {
         (lines ?: listOf(wave())).forEachIndexed { i, l -> if (l.points.isEmpty()) return@forEachIndexed
             val k = (if (l.pen) b else b.forFinger()).let { if (smudge && it[P.ATTACK] < 1f) it.with(P.ATTACK, 1f) else it }.small().let { x -> x.dual?.let { x.copy(dual = it.small()) } ?: x }.let { if (lines != null) it.grown(dia) else it }; val seed = 7 + i * 131
             if (i > 0) { st.clear(); two?.clear() }
-            if (wet) { val s = Live(StrokeSpec(k, dia, color, seed, l.pen, extraSmooth = smooth, wetMinSpacing = true, second = second), -1, false, 3, opacity, false); s.soak(smudge, k)
+            if (wet) { val s = Live(StrokeSpec(k, dia, l.ink ?: color, seed, l.pen, extraSmooth = smooth, wetMinSpacing = true, second = l.second ?: second), -1, false, 3, opacity, false); s.soak(smudge, k)
                 for (x in listOfNotNull(s.builder, s.builder2)) { l.points.forEach(x::add); if (l.done) x.finish() }
                 s.builder2?.let { drawDabs(it.out, two!!, k.dual!!) }; wetDabs(s, s.builder!!.out, bench = Bench(paper, spare, two)); s.free() }
-            else { fun ink(x: Brush, d: Float, t: Tex) { fun build(total: Float) = StrokeBuilder(StrokeSpec(x, d, color, seed, l.pen, extraSmooth = smooth, second = second), total).apply { l.points.forEach { add(it) }; if (l.done) finish() }
+            else { fun ink(x: Brush, d: Float, t: Tex) { fun build(total: Float) = StrokeBuilder(StrokeSpec(x, d, l.ink ?: color, seed, l.pen, extraSmooth = smooth, second = l.second ?: second), total).apply { l.points.forEach { add(it) }; if (l.done) finish() }
                     drawDabs(build(-1f).let { if ((l.done || x.on(P.TAPER_LIVE)) && x[P.TAPER_OUT] > 0f) build(it.length) else it }.out, t, x) }
                 ink(k, dia, st); if (two != null) ink(k.dual!!.let { if (lines != null) it.grown(dia * k[P.DUAL_SIZE]) else it }, dia * k[P.DUAL_SIZE], two); press(paper, spare, true, k); val t = paper; paper = spare; spare = t } }
         press(paper, out, false, b)

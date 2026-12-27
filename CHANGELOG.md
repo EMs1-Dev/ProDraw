@@ -2,6 +2,17 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.14 - 2026-12-28
+
+### Novità
+- **Una curva di pressione per ogni effetto**: dimensione, opacità, flusso, riempimento della grana, schiacciamento, e i quattro effetti sul colore. Si apre con il pulsante accanto al cursore, nell'editor del pennello; chi non ne ha una propria segue quella comune.
+- **Filtro della punta e della grana**: morbido, com'era finora; nitido, che conserva più dettaglio quando il timbro è piccolo; netto, senza sfumature, per i pennelli a quadretti.
+- **Colori del foglio di prova**: automatico, il colore attuale, il secondario o uno della tavolozza in primo piano. Ogni tratto tiene il suo, sullo sfondo della tela, così si vede come due tinte si sovrappongono o si mescolano.
+- **Più tavolozze insieme**: con Scegli si riordinano, si eliminano, si condividono o si trascinano in un'altra app, in un solo file `.ase`.
+
+### Cambiato
+- Importando un pennello `.brush` le curve di pressione restano com'erano disegnate, effetto per effetto, e si conserva il filtro scelto per punta e grana.
+
 ## 0.13 - 2026-12-27
 
 ### Novità

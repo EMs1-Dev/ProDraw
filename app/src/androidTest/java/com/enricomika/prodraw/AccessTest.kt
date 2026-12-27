@@ -31,6 +31,7 @@ import com.enricomika.prodraw.ui.ProTheme
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.enricomika.prodraw.brush.P
 import com.enricomika.prodraw.engine.V
 import com.enricomika.prodraw.input.TouchController
 import com.enricomika.prodraw.input.View2D
@@ -92,6 +93,11 @@ class AccessTest {
     @Test fun canvasAndPanelsAreNamed() = sweep { look -> ui { ed.prefs = ed.prefs.copy(oneFinger = true); app.engine.addLayer() }; idle(); ui { app.engine.addMask(app.engine.state.value.doc!!.activeId) }; idle(); look("tela")
         for (p in listOf(Panel.BRUSHES, Panel.LAYERS, Panel.ADJUST, Panel.CLIPBOARD, Panel.SAVED)) { panel(p); look(p.name) } }
     @Test fun coloursAreNamed() = sweep { look -> panel(Panel.COLOR); for (t in listOf("Classico", "Armonia", "Valori", "Tavolozze", "Disco")) { press(t); look("colori $t") }; press("Tavolozze"); ui { ed.prefs = ed.prefs.copy(swatchNames = true) }; look("tavolozze con i nomi") }
+    @Test fun curvesTrialColoursAndChosenPalettesAreNamed() { val old = ed.palettes; val red = 0xFFFF0000.toInt(); try { sweep { look -> val b = com.enricomika.prodraw.brush.Defaults.brushes.first { it.id == "china" }.copy(grain = "carta")
+        ui { ed.editing = b; ed.panel = Panel.STUDIO }; press("Penna"); press("Curva di “Pressione → dimensione”, quella comune"); look("curva"); assertTrue(P.PRESS_SIZE !in ed.editing!!.curves)
+        until("la curva si alza senza trascinare", 5000) { inside { l -> l.firstOrNull { name(it) == "Curva di “Pressione → dimensione”" }?.config?.getOrNull(SemanticsActions.CustomActions)?.firstOrNull { it.label == "Alza a metà" }?.action?.invoke() == true } }; ins.waitForIdleSync(); assertTrue(P.PRESS_SIZE in ed.editing!!.curves); press("Torna alla comune"); assertTrue(ed.editing!!.curves.isEmpty())
+        press("Grana"); press("Netto"); assertEquals(2f, ed.editing!![P.GRAIN_FILTER]); press("Colori del foglio di prova"); look("colori di prova"); press("Attuale"); ui { ed.endStudio(false) }
+        ui { ed.updatePalettes(listOf("Uno", "Due", "Tre").map { com.enricomika.prodraw.io.Palette(it, listOf(red)) }); ed.panel = Panel.COLOR }; press("Tavolozze"); press("Scegli"); press("Scegli “Uno”"); press("Scegli “Tre”"); look("tavolozze scelte"); press("Elimina"); SystemClock.sleep(400); look("conferma") } } finally { ui { ed.updatePalettes(old); ed.padInk = 0 } } }
     @Test fun actionsAreNamed() = sweep { look -> panel(Panel.ACTIONS); for (t in listOf("Aggiungi", "Tela", "Esporta", "Video", "Preferenze", "Accessibilità", "Gesti", "Tastiera")) { press(t); look("azioni $t") } }
     @Test fun modesAreNamed() = sweep { look -> ui { ed.startSelect() }; look("selezione"); ui { ed.leaveMode(); ed.startText() }; idle(); look("testo"); ui { ed.leaveMode(); ed.panel = null; ed.showReference(true) }; look("riferimento"); ui { ed.showReference(false); ed.run(Act.QUICK) }; look("menu rapido"); ui { ed.quickAt = null } }
 

@@ -16,8 +16,8 @@ import kotlin.random.Random
 /** Un punto della penna in coordinate tela. [tilt] in radianti (0 = verticale), [az] orientamento. */
 class Pt(val x: Float, val y: Float, val p: Float, val tilt: Float = 0f, val az: Float = 0f, val t: Long = 0)
 
-/** Un tratto sul foglio di prova dell'editor dei pennelli; [done]: il dito si è alzato. */
-class Scrawl(val points: List<Pt>, val pen: Boolean, val done: Boolean = true)
+/** Un tratto sul foglio di prova dell'editor dei pennelli; [done]: il dito si è alzato; [ink] e [second]: i suoi colori, se sono stati scelti. */
+class Scrawl(val points: List<Pt>, val pen: Boolean, val done: Boolean = true, val ink: Int? = null, val second: Int? = null)
 
 /** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione e profondità della grana, sfocatura, carica. */
 class Dabs {
@@ -112,13 +112,21 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
 
     private fun shift(c: Int, h: Float, s: Float, v: Float): Int { rgbToHsv(c, hsv); return hsvToRgb((hsv[0] + h + 2f) % 1f, (hsv[1] + s).coerceIn(0f, 1f), (hsv[2] + v).coerceIn(0f, 1f)) }
 
-    /** Il colore di un timbro, con pressione [p] e inclinazione [k] in 0..1. */
-    private fun tint(p: Float, k: Float): Int {
-        val w = 1f - (1f - part(b[P.PRESS_SEC], p)) * (1f - b[P.TILT_SEC] * k) * (1f - if (b[P.SEC_J] > 0f) rnd.nextFloat() * b[P.SEC_J] else 0f)
+    // Ogni effetto della pressione segue la sua curva, se ne ha una, altrimenti quella comune.
+    private val cSize = b.bends[P.PRESS_SIZE]; private val cOpacity = b.bends[P.PRESS_OPACITY]; private val cFlow = b.bends[P.PRESS_FLOW]; private val cBleed = b.bends[P.PRESS_BLEED]; private val cRound = b.bends[P.PRESS_ROUND]
+    private val cHue = b.bends[P.PRESS_HUE]; private val cSat = b.bends[P.PRESS_SAT]; private val cVal = b.bends[P.PRESS_VAL]; private val cSec = b.bends[P.PRESS_SEC]
+    /** La pressione del timbro che si sta facendo, e la stessa passata dalla curva comune. */
+    private var force = 0f; private var soft = 0f
+    private fun push(p: Float) { if (p != force) { force = p; soft = p.pow(b[P.PRESS_CURVE]) } }
+    private fun by(c: FloatArray?) = if (c == null) soft else look(c, force)
+
+    /** Il colore di un timbro, con inclinazione [k] in 0..1. */
+    private fun tint(k: Float): Int {
+        val w = 1f - (1f - part(b[P.PRESS_SEC], by(cSec))) * (1f - b[P.TILT_SEC] * k) * (1f - if (b[P.SEC_J] > 0f) rnd.nextFloat() * b[P.SEC_J] else 0f)
         val c = if (w > 0f) blend(tone, s.second, w) else tone
-        val h = (rnd.nextFloat() - .5f) * b[P.HUE_J] + (b[P.PRESS_HUE] * p + b[P.TILT_HUE] * k) * .5f
-        val sa = (rnd.nextFloat() - .5f) * 2f * b[P.SAT_J] + b[P.PRESS_SAT] * p + b[P.TILT_SAT] * k
-        val v = (rnd.nextFloat() - .5f) * 2f * b[P.VAL_J] + b[P.PRESS_VAL] * p + b[P.TILT_VAL] * k
+        val h = (rnd.nextFloat() - .5f) * b[P.HUE_J] + (b[P.PRESS_HUE] * by(cHue) + b[P.TILT_HUE] * k) * .5f
+        val sa = (rnd.nextFloat() - .5f) * 2f * b[P.SAT_J] + b[P.PRESS_SAT] * by(cSat) + b[P.TILT_SAT] * k
+        val v = (rnd.nextFloat() - .5f) * 2f * b[P.VAL_J] + b[P.PRESS_VAL] * by(cVal) + b[P.TILT_VAL] * k
         return if (h == 0f && sa == 0f && v == 0f) c else shift(c, h, sa, v)
     }
 
@@ -245,9 +253,9 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
      */
     fun tapered(d: Dabs, total: Float): Dabs {
         val copies = s.syms.size + 1; val fill = b[P.COUNT] < 2f && b[P.JITTER] == 0f; val o = Dabs(); val gap = max(.02f, b[P.SPACING])
-        fun size(p: Float, t: Float) = mix(1f, p, b[P.PRESS_SIZE]) * mix(b[P.TAPER_SIZE], 1f, t)
-        fun cover(p: Float, t: Float) = mix(1f, p, b[P.PRESS_OPACITY]) * thin(mix(1f, p, b[P.PRESS_FLOW]), gap) * mix(1f - b[P.TAPER_OPACITY], 1f, t)
-        fun press(p: Float, t: Float) = (p.coerceIn(0f, 1f) * mix(1f, t, b[P.TAPER_PRESS])).pow(b[P.PRESS_CURVE])
+        fun size(p: Float, t: Float): Float { push(p); return mix(1f, by(cSize), b[P.PRESS_SIZE]) * mix(b[P.TAPER_SIZE], 1f, t) }
+        fun cover(p: Float, t: Float): Float { push(p); return mix(1f, by(cOpacity), b[P.PRESS_OPACITY]) * thin(mix(1f, by(cFlow), b[P.PRESS_FLOW]), gap) * mix(1f - b[P.TAPER_OPACITY], 1f, t) }
+        fun press(p: Float, t: Float) = p.coerceIn(0f, 1f) * mix(1f, t, b[P.TAPER_PRESS])
         for (i in 0 until d.n) { val was = taper(d.from[i * 2], -1f); val p = d.from[i * 2 + 1]
             fun put(f: Float) { val j = o.n; o.take(d, i, i + 1); val k = j * Dabs.STRIDE
                 if (f > 0f) { val m = (i + copies) * Dabs.STRIDE; for (c in 0..2) o.data[k + c] = mix(o.data[k + c], d.data[m + c], f); o.from[j * 2] = mix(o.from[j * 2], d.from[(i + copies) * 2], f) }
@@ -261,9 +269,9 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     /** Emette i timbri in un punto e restituisce la distanza dal prossimo. */
     private fun dab(q: Pt): Float {
         val tp = taper(dabAt, totalLength)
-        val p = (q.p.coerceIn(0f, 1f) * mix(1f, tp, b[P.TAPER_PRESS])).pow(b[P.PRESS_CURVE])
-        var size = s.diameter * mix(1f, p, b[P.PRESS_SIZE])
-        var alpha = b[P.FLOW] * mix(1f, p, b[P.PRESS_OPACITY])
+        push(q.p.coerceIn(0f, 1f) * mix(1f, tp, b[P.TAPER_PRESS]))
+        var size = s.diameter * mix(1f, by(cSize), b[P.PRESS_SIZE])
+        var alpha = b[P.FLOW] * mix(1f, by(cOpacity), b[P.PRESS_OPACITY])
         val sp = min(1f, speed)
         size *= speedFactor(b[P.SPEED_SIZE], sp); alpha *= speedFactor(b[P.SPEED_FLOW], sp)
         val k = if (s.pen) ((q.tilt - .5f) / .7f).coerceIn(0f, 1f) else 0f
@@ -275,9 +283,9 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         size = max(size, .6f)
         val hurry = b[P.SPEED_SPACING].let { if (it >= 0f) 1f + 3f * it * sp else 1f + .8f * it * sp }
         val gap = (if (s.wetMinSpacing) max(.07f, b[P.SPACING]) else b[P.SPACING]) * hurry
-        val flow = mix(1f, p, b[P.PRESS_FLOW]) * (1f - b[P.TILT_FLOW] * k) * attack; if (flow < 1f) alpha *= thin(flow, gap)
-        val bleed = (1f - b[P.PRESS_BLEED] * p) * (1f - b[P.TILT_BLEED] * k)
-        val flat = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], p)) * (1f - b[P.TILT_ROUND] * k)
+        val flow = mix(1f, by(cFlow), b[P.PRESS_FLOW]) * (1f - b[P.TILT_FLOW] * k) * attack; if (flow < 1f) alpha *= thin(flow, gap)
+        val bleed = (1f - b[P.PRESS_BLEED] * by(cBleed)) * (1f - b[P.TILT_BLEED] * k)
+        val flat = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], by(cRound))) * (1f - b[P.TILT_ROUND] * k)
         var rot0 = b[P.ANGLE] * DEG
         if (b.on(P.FOLLOW)) rot0 += dir
         if (b.on(P.AZIMUTH) && s.pen) rot0 += q.az
@@ -300,7 +308,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             val flip = if (b.on(P.FLIP) && rnd.nextBoolean()) -1f else 1f
             var gx = rnd.nextFloat(); var gy = rnd.nextFloat()
             if (slides) { val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (x - q.x) * rest; val dy = (y - q.y) * rest; val c = cos(rot + turn); val n = sin(rot + turn); gx = (grainX + dx * c + dy * n) / 512f; gy = (grainY + dy * c - dx * n) / 512f }
-            val c = if (lively) tint(p, k) else tone
+            val c = if (lively) tint(k) else tone
             val cr = (c shr 16 and 255) / 255f; val cg = (c shr 8 and 255) / 255f; val cb = (c and 255) / 255f
             val deep = mix(b[P.GRAIN_MIN], 1f, bleed * if (b[P.GRAIN_J] > 0f) 1f - rnd.nextFloat() * b[P.GRAIN_J] else 1f)
             val blur = if (b[P.BLUR_J] > 0f) b[P.BLUR] * (1f - rnd.nextFloat() * b[P.BLUR_J]) else b[P.BLUR]
@@ -319,6 +327,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
         /** L'alfa di un timbro perché quelli sovrapposti, distanti [gap] diametri, coprano in tutto [f]. */
         fun thin(f: Float, gap: Float) = 1f - (1f - f.coerceIn(0f, 1f)).pow(gap.coerceIn(.01f, 1f))
+        /** Il valore in [x] di una curva di 256 punti. */
+        fun look(c: FloatArray, x: Float): Float { val f = x.coerceIn(0f, 1f) * 255f; val i = f.toInt().coerceAtMost(254); return mix(c[i], c[i + 1], f - i) }
         /** Quanto pesa un effetto [a] con la pressione [t]. Sotto lo zero il verso si inverte: tutto a mano leggera, niente premendo. */
         fun part(a: Float, t: Float) = if (a >= 0f) a * t else -a * (1f - t)
         fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }

@@ -278,7 +278,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
     var tip by remember { mutableStateOf(0) }; var second by remember { mutableStateOf(false) }
     // Di un pennello doppio si ritocca una punta alla volta, con gli stessi comandi.
     val two = second && b.dual != null; val t = if (two) b.dual else b; fun set(n: Brush) { ed.editing = if (two) b.copy(dual = n) else n }
-    var loom by remember { mutableStateOf<String?>(null) }
+    var loom by remember { mutableStateOf<String?>(null) }; var bent by remember { mutableStateOf<P?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> if (tip == 1) loom = n; set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
     PanelCard(modifier, "Editor pennello", trailing = { PillButton(Icons.Close, "Chiudi senza salvare", size = 38.dp) { ed.endStudio(false) }; PillButton(Icons.Check, "Salva pennello", true, size = 38.dp) { ed.endStudio(true) } }) {
         BrushPad(ed, b)
@@ -299,6 +299,12 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
                 else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(all, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
                 else if (p == P.OUTLINE) { Label("Contorno sotto la penna"); Chips(com.enricomika.prodraw.brush.outlines.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.outlines[it] }) { set(t.with(p, it.toFloat())) } }
                 else if (p == P.GRAIN_START) { Label(p.label); Chips(com.enricomika.prodraw.brush.grainStarts.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.grainStarts[it] }) { set(t.with(p, it.toFloat())) } }
+                else if (p == P.SHAPE_FILTER || p == P.GRAIN_FILTER) { Label(p.label); Chips(com.enricomika.prodraw.brush.tipFilters.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.tipFilters[it] }) { set(t.with(p, it.toFloat())) } }
+                else if (p in com.enricomika.prodraw.brush.bendable) { val open = bent == p && t[p] != 0f; val own = p in t.curves
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { PillSlider(if (group == Group.PEN) p.label else p.label.substringAfter("→ ").replaceFirstChar { it.uppercase() }, t[p], p.min, p.max, text = if (p == P.PRESS_HUE) "${(t[p] * 180).roundToInt()}°" else pretty(t[p], p.min, p.max)) { v -> set(t.with(p, v)) } }
+                        if (t[p] != 0f) PillButton(Icons.Curve, "Curva di “${p.label}”" + if (own) ", propria" else ", quella comune", own || open, size = 38.dp) { bent = if (open) null else p } }
+                    if (open) { val acc = skin.accent; CurveBox(t.handles(p), acc, Modifier.fillMaxWidth().height(170.dp), p, label = "Curva di “${p.label}”", draw = { curveLine(t.bends[p] ?: com.enricomika.prodraw.engine.Curve.eval(t.handles(p)), acc) }) { set(t.bend(p, it)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Text(if (own) "Vale solo per questo effetto." else "È quella comune: toccala per darne una propria a questo effetto.", Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim); if (own) Chip("Torna alla comune", icon = Icons.Reset) { set(t.bend(p, null)) } } } }
                 else if (p == P.GRAIN_BLEND || p == P.BURN_MODE) { Label(p.label); Chips(tipBlends, com.enricomika.prodraw.engine.Blend.entries[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } }
                 // Dove i valori vanno dal minuscolo all'enorme il cursore è più fine in basso.
                 else if (p == P.JITTER || p == P.MIN_SIZE || p == P.MAX_SIZE) PillSlider(p.label, kotlin.math.sqrt(t[p]), kotlin.math.sqrt(p.min), kotlin.math.sqrt(p.max), text = if (p == P.JITTER) "${(t[p] * 100).roundToInt()}%" else "${t[p].roundToInt()} px") { v -> set(t.with(p, v * v)) }
@@ -309,8 +315,9 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             if (group == Group.TAPER && t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f) Text("Pressione in punta: agli estremi è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.GRAIN && t.on(P.GRAIN_MOVING)) Text(if (t[P.GRAIN_START] > .5f) "Quanto segue la punta: a zero ci passa sopra come sulla carta, al massimo la punta se la porta dietro e la striscia." else "Diversa a ogni timbro la trama si confonde. Con le altre due si può scegliere quanto la punta se la trascina dietro.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.RENDER && !t.on(P.WET)) Text("Soglia: dove il tratto copre più di così è pieno, il resto sparisce, senza bordi sfumati. Per luminosità: i colori si mescolano come luci, e tra due tinte lontane non passa il grigio.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.SHAPE && t.shape.isNotEmpty() || group == Group.GRAIN && t.grain.isNotEmpty()) Text("Filtro: morbido media i dettagli troppo fini per vedersi; nitido ne conserva di più; netto non sfuma mai, e ingrandendo si vedono i quadretti.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.STABLE) Text("Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte. Con la pressione graduale il tratto si ingrossa a poco a poco.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
-            if (group == Group.PEN) Text("Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.PEN) Text("La curva comune vale per tutti gli effetti che non ne hanno una propria: si modella con il pulsante accanto al cursore. Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
                 Chip("Duplica", icon = Icons.Copy) { ed.editing = ed.twin(b) }
@@ -322,7 +329,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
 
 /** I comandi che adesso non cambierebbero niente non si mostrano. */
 private fun useful(p: P, t: Brush) = when (p) {
-    P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN, P.GRAIN_START -> t.on(P.GRAIN_MOVING); P.GRAIN_FOLLOW -> t.on(P.GRAIN_MOVING) && t[P.GRAIN_START] > .5f
+    P.SHAPE_FILTER -> t.shape.isNotEmpty(); P.GRAIN_FILTER -> t.grain.isNotEmpty(); P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN, P.GRAIN_START -> t.on(P.GRAIN_MOVING); P.GRAIN_FOLLOW -> t.on(P.GRAIN_MOVING) && t[P.GRAIN_START] > .5f
     P.TAPER_LIVE -> !t.on(P.WET) && t.dual == null && (t[P.TAPER_OUT] > 0f || t.on(P.TOUCH_TAPER) && t[P.TOUCH_OUT] > 0f); P.CUT, P.LUMI -> !t.on(P.WET); P.ORIENT -> !t.on(P.FOLLOW) && !t.on(P.AZIMUTH)
     P.MOTION_EXPR -> t[P.MOTION] > 0f; P.COUNT_J -> t[P.COUNT] >= 2f; P.BLUR_J -> t[P.BLUR] > 0f
     P.GRAIN_MIN -> t[P.GRAIN_J] + t[P.PRESS_BLEED] + t[P.TILT_BLEED] > 0f; P.TAPER_TIP, P.TAPER_PRESS -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f
@@ -349,7 +356,7 @@ private fun AboutBrush(ed: Editor, b: Brush) { val dim = Modifier.padding(horizo
     if (!mine) { Text("Per firmare serve il tuo nome o la tua firma: li chiede una volta sola.", dim, fontSize = 12.sp, color = skin.dim); SignRow(ed) }
     Label("Punto di ripristino"); Text(if (b.back == null) "Conserva il pennello com'è adesso: dopo averlo ritoccato potrai tornarci." else if (b.back.look == b.look) "Il pennello è com'era quando l'hai conservato." else "Il pennello è cambiato da quando l'hai conservato.", dim, fontSize = 12.sp, color = skin.dim)
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (b.back == null) "Conserva com'è" else "Aggiorna", icon = Icons.Save) { ed.editing = b.copy(back = b.copy(back = null)) }
-        b.back?.let { k -> Chip("Torna a com'era", icon = Icons.Reset, enabled = k.look != b.look) { ed.editing = b.copy(shape = k.shape, grain = k.grain, values = k.values, size = k.size, opacity = k.opacity, dual = k.dual, sheen = k.sheen) }; Chip("Togli", icon = Icons.Close) { ed.editing = b.copy(back = null) } } } }
+        b.back?.let { k -> Chip("Torna a com'era", icon = Icons.Reset, enabled = k.look != b.look) { ed.editing = b.copy(shape = k.shape, grain = k.grain, values = k.values, size = k.size, opacity = k.opacity, dual = k.dual, sheen = k.sheen, curves = k.curves) }; Chip("Togli", icon = Icons.Close) { ed.editing = b.copy(back = null) } } } }
 
 /** Dove comincia ogni parte della variazione di colore. */
 private val colorParts = mapOf(P.HUE_J to "A caso, a ogni timbro", P.HUE_S to "A caso, a ogni tratto", P.PRESS_HUE to "Premendo", P.TILT_HUE to "Inclinando la penna")

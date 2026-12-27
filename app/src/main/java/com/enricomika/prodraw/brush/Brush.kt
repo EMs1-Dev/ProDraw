@@ -1,5 +1,7 @@
 package com.enricomika.prodraw.brush
 
+import kotlin.math.pow
+
 /** Gruppi dell'editor pennelli. */
 enum class Group(val label: String) {
     STROKE("Tracciato"), STABLE("Stabilizzazione"), TAPER("Estremità"), SHAPE("Forma"), GRAIN("Grana"),
@@ -54,6 +56,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     /** Al 50% dieci timbri diventano da cinque a dieci. */
     COUNT_J(Group.SHAPE, "Numero di timbri casuale", 0f, 1f, 0f),
     FLIP(Group.SHAPE, "Specchia a caso", 0f, 1f, 0f, true),
+    /** Come si legge l'immagine della punta quando il timbro è più piccolo o più grande di lei: vedi [tipFilters]. */
+    SHAPE_FILTER(Group.SHAPE, "Filtro della punta", 0f, 2f, 0f),
 
     GRAIN_DEPTH(Group.GRAIN, "Profondità", 0f, 1f, 0f),
     /** Fin dove la profondità può scendere, per caso o premendo: 1 = non scende. */
@@ -74,6 +78,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     GRAIN_FOLLOW(Group.GRAIN, "Quanto segue la punta", 0f, 1f, 1f),
     /** Solo se la grana segue la punta: sotto lo zero gira al contrario. */
     GRAIN_TURN(Group.GRAIN, "Rotazione con il tratto", -1f, 1f, 0f),
+
+    GRAIN_FILTER(Group.GRAIN, "Filtro della grana", 0f, 2f, 0f),
 
     FLOW(Group.RENDER, "Flusso", .01f, 1f, 1f),
     GLAZE(Group.RENDER, "Velatura uniforme", 0f, 1f, 0f, true),
@@ -133,7 +139,7 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     PRESS_FLOW(Group.PEN, "Pressione → flusso", 0f, 1f, 0f),
     /** Premendo il colore entra anche dove la grana lo fermava. */
     PRESS_BLEED(Group.PEN, "Pressione → riempie la grana", 0f, 1f, 0f),
-    PRESS_CURVE(Group.PEN, "Curva di pressione", .3f, 3f, 1f),
+    PRESS_CURVE(Group.PEN, "Curva di pressione comune", .3f, 3f, 1f),
     TILT_SIZE(Group.PEN, "Inclinazione → dimensione", 0f, 5f, 0f),
     TILT_OPACITY(Group.PEN, "Inclinazione → trasparenza", 0f, 1f, 0f),
     TILT_FLOW(Group.PEN, "Inclinazione → meno flusso", 0f, 1f, 0f),
@@ -195,7 +201,15 @@ data class Brush(
     val shelf: String = "",
     /** La foto di chi l'ha fatto, "file:...". */
     val photo: String = "",
+    /** Le curve proprie degli effetti in [bendable]: come ognuno risponde alla pressione, da 0 a 1. Chi non ne ha segue [P.PRESS_CURVE]. */
+    val curves: Map<P, List<Pair<Float, Float>>> = emptyMap(),
 ) {
+    /** Le curve già calcolate, 256 valori ciascuna. */
+    internal val bends: Map<P, FloatArray> by lazy { curves.mapValues { com.enricomika.prodraw.engine.Curve.eval(it.value) } }
+    /** Dà all'effetto [p] una curva sua; nulla per tornare a quella comune. */
+    fun bend(p: P, c: List<Pair<Float, Float>>?) = copy(curves = if (c == null) curves - p else curves + (p to c))
+    /** Da dove si parte a modellare la curva di [p]: la sua, o quella comune. */
+    fun handles(p: P) = curves[p] ?: this[P.PRESS_CURVE].let { g -> (if (g in .97f..1.03f) listOf(0f, .5f, 1f) else listOf(0f, .25f, .5f, .75f, 1f)).map { it to it.pow(g) } }
     /** Solo ciò che cambia il tratto. */
     val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null, shelf = "", photo = "")
     /** Le immagini che usa, con quelle della seconda punta e del punto di ripristino. */
@@ -223,6 +237,11 @@ data class Brush(
     fun sizeFor(d: Float) = (this[P.MAX_SIZE] - this[P.MIN_SIZE]).let { if (it <= 0f) 0f else kotlin.math.sqrt(((d - this[P.MIN_SIZE]) / it).coerceIn(0f, 1f)) }
 }
 
+/** Gli effetti della pressione che possono avere una curva propria. */
+val bendable = listOf(P.PRESS_SIZE, P.PRESS_OPACITY, P.PRESS_FLOW, P.PRESS_BLEED, P.PRESS_ROUND, P.PRESS_HUE, P.PRESS_SAT, P.PRESS_VAL, P.PRESS_SEC)
+/** Una curva letta da un file, se è una curva: almeno due punti, in ordine e dentro il riquadro. */
+fun curveOf(l: List<Pair<Float, Float>>): List<Pair<Float, Float>>? = l.filter { it.first.isFinite() && it.second.isFinite() }.map { it.first.coerceIn(0f, 1f) to it.second.coerceIn(0f, 1f) }.sortedBy { it.first }.distinctBy { it.first }.take(32).takeIf { it.size >= 2 }
+
 private val TOUCH = listOf(P.TAPER_IN to P.TOUCH_IN, P.TAPER_OUT to P.TOUCH_OUT, P.TAPER_SIZE to P.TOUCH_SIZE, P.TAPER_OPACITY to P.TOUCH_OPACITY, P.TAPER_TIP to P.TOUCH_TIP, P.TAPER_PRESS to P.TOUCH_PRESS)
 private val SECOND = listOf(P.SEC_J, P.SEC_S, P.PRESS_SEC, P.TILT_SEC)
 private val TINTS = P.entries.filter { it.group == Group.COLOR }
@@ -230,6 +249,8 @@ private val TINTS = P.entries.filter { it.group == Group.COLOR }
 const val MINE = "Personali"
 val outlines = listOf("Come nelle preferenze", "Nessuno", "Bianco", "Nel colore scelto")
 val grainStarts = listOf("Diversa a ogni timbro", "Diversa a ogni tratto", "Sempre uguale")
+/** Morbido: media i dettagli troppo fini. Nitido: li tiene quasi tutti. Netto: un punto dell'immagine o l'altro, senza sfumature. */
+val tipFilters = listOf("Morbido", "Nitido", "Netto")
 val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
 
 object Defaults {

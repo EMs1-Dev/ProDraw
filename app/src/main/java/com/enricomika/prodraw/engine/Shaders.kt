@@ -49,11 +49,13 @@ vec3 blend(int m,vec3 b,vec3 s){
 """
 
     private const val TIP = BLEND + """
-uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving,uSlide; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; flat in vec2 vTurn; flat in float vDeep,vRound;
+uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving,uSlide; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; uniform int uShapeF,uGrainF; flat in vec2 vTurn; flat in float vDeep,vRound;
+// 0: media i dettagli più fini di un pixel. 1: ne tiene di più. 2: il punto più vicino, senza sfumare.
+float pick(sampler2D t,vec2 p,int f){ if(f==2){ ivec2 n=textureSize(t,0); return texelFetch(t,min(ivec2(fract(p)*vec2(n)),n-1),0).r; } return texture(t,p,f==1?-1.5:0.).r; }
 float tip(vec2 uv,vec2 px,vec3 g){ float m;
- if(uHasShape){ vec2 t=uv*.5+.5; m=(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))?0.:texture(uShape,t).r; }
+ if(uHasShape){ vec2 t=uv*.5+.5; m=(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))?0.:pick(uShape,t,uShapeF); }
  else { float d=length(uv); float cov=clamp((1.-d)/max(fwidth(d),1e-4)+.5,0.,1.); float t=clamp((d-uHard)/max(1.-uHard,1e-3),0.,1.); float f=1.-t*t*(3.-2.*t); m=mix(f*f*cov,cov,step(.985,uHard)); }
- if(uHasGrain){ vec2 s=uMoving?uv*g.z:px; if(uSlide)s.y*=vRound; s=vec2(s.x*vTurn.x+s.y*vTurn.y,s.y*vTurn.x-s.x*vTurn.y); if(uMoving)s+=g.xy*512.; float v=texture(uGrain,s/(512.*uGr.y)).r; v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.);
+ if(uHasGrain){ vec2 s=uMoving?uv*g.z:px; if(uSlide)s.y*=vRound; s=vec2(s.x*vTurn.x+s.y*vTurn.y,s.y*vTurn.x-s.x*vTurn.y); if(uMoving)s+=g.xy*512.; float v=pick(uGrain,s/(512.*uGr.y),uGrainF); v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.);
   // Le fusioni che schiariscono non devono riempire il vuoto attorno alla punta.
   float D=uGr.x*vDeep; if(uGrMode<2)m*=mix(1.,v,D); else m=mix(m,clamp(blend(uGrMode,vec3(m),vec3(v)).r,0.,1.)*min(1.,m*4.),D); }
  return m; }

@@ -196,7 +196,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var editing: Brush? get() = editNow; set(b) { editNow = b; if (b != null) studioTool = tool else scrawls = emptyList()
         trialCfg = if (b == null || tools.getValue(tool).brush == b.id) null else trialCfg?.takeIf { it.brush == b.id } ?: ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity) }
     /** I tratti sul foglio di prova: restano finché l'editor non si chiude, anche passando dai colori. */
-    var scrawls by mutableStateOf(emptyList<com.enricomika.prodraw.engine.Scrawl>()); var padTall by mutableStateOf(false)
+    var scrawls by mutableStateOf(emptyList<com.enricomika.prodraw.engine.Scrawl>()); var padTall by mutableStateOf(false); var padInk by mutableStateOf(0)
     /** Finché l'editor è aperto si disegna con il pennello che si sta ritoccando: i ritocchi si provano prima di salvarli. */
     val trying: Brush? get() = editNow?.takeIf { panel == Panel.STUDIO && tool == studioTool }
     fun endStudio(save: Boolean) { val b = editNow; val c = trialCfg; editing = null; panel = Panel.BRUSHES; if (!save || b == null) return; saveBrush(b); if (c != null) { chooseBrush(b); setCfg(tool, c) } }
@@ -398,7 +398,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
             if (got.isNotEmpty()) updatePalettes(got + palettes)
             message = bad ?: if (got.size == 1) "Aggiunta la tavolozza “${got[0].name}”" else "Aggiunte ${got.size} tavolozze"
         } }
-    fun exportPalette(p: Palette, share: (File, String) -> Unit) = shareFile("${p.name}.ase", { Import.toAse(p) }, share)
+    fun exportPalettes(l: List<Palette>, share: (File, String) -> Unit) = shareFile("${titleOf(l)}.ase", { Import.toAse(l) }, share)
+    private fun titleOf(l: List<Palette>) = if (l.size == 1) l[0].name.ifBlank { "Tavolozza" } else "${l.size} tavolozze"
 
     fun importTip(uri: Uri, done: (String) -> Unit) = viewModelScope.launch {
         val name = withContext(Dispatchers.IO) { runCatching {
@@ -464,6 +465,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Sceglie la tavolozza al posto [i], o la toglie se era già lei. */
     fun choosePalette(i: Int) = updatePalettes(palettes.mapIndexed { k, p -> p.copy(main = k == i && !p.main) })
     fun movePalette(from: Int, before: Int) = updatePalettes(Palette.shift(palettes, from, before))
+    fun movePalettes(from: Set<Int>, before: Int) = updatePalettes(Palette.shift(palettes, from, before))
     fun copyPalette(i: Int) { val p = palettes[i]; val names = palettes.map { it.name }.toSet(); var n = "${p.name} copia"; var k = 2; while (n in names) n = "${p.name} copia ${k++}"; updatePalettes(palettes.toMutableList().apply { add(i + 1, p.copy(name = n, main = false)) }) }
     /** Porta un colore dentro la stessa tavolozza o in un'altra. */
     fun moveSwatch(from: Int, i: Int, to: Int, before: Int) { val c = palettes[from].colors.getOrNull(i) ?: return; if (from != to && c in palettes[to].colors) message = "“${palettes[to].name}” aveva già questo colore"
@@ -1344,7 +1346,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun refreshPreview() = engine.thumbnail(320) { preview = it }
     /** Dei pennelli, in un file di ProDraw. */
     fun parcel(l: List<Brush>, shadow: Bitmap?) = ofBytes(if (l.size == 1) l[0].name else "${l.size} pennelli", "probrush", shadow) { pack(l, null) }
-    fun parcel(p: Palette, shadow: Bitmap?) = ofBytes(p.name.ifBlank { "Tavolozza" }, "ase", shadow) { Import.toAse(p) }
+    fun parcel(p: Palette, shadow: Bitmap?) = bundle(listOf(p), shadow)
+    /** Delle tavolozze, in un file solo. */
+    fun bundle(l: List<Palette>, shadow: Bitmap?) = ofBytes(titleOf(l), "ase", shadow) { Import.toAse(l) }
     private fun ofBytes(name: String, ext: String, shadow: Bitmap?, make: () -> ByteArray) = plain(name).let { n -> com.enricomika.prodraw.ui.Parcel("$n.$ext", "application/octet-stream", shadow) { File(exportDir(), "$n.$ext").apply { writeBytes(make()) } } }
     /** Un solo livello, in PNG. */
     fun parcel(l: Layer, shadow: Bitmap?) = if (l.secret || l.material) null else com.enricomika.prodraw.ui.Parcel("${l.name}.png", "image/png", shadow) { waitFor { done -> engine.renderOnly(l.id) { b, d -> io.execute { runCatching { val o = File(exportDir(), "livello.png"); o.outputStream().buffered().use { Export.write(Format.PNG, d, b, it, author = stats.author) }; done(o) } } } } }

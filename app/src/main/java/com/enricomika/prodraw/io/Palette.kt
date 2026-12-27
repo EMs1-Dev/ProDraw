@@ -27,6 +27,8 @@ data class Palette(val name: String, val colors: List<Int>, val main: Boolean = 
         /** Porta il colore [i] della tavolozza [from] nella tavolozza [to], prima del posto [at]. */
         fun carry(l: List<Palette>, from: Int, i: Int, to: Int, at: Int): List<Palette> { val a = l[from]; val c = a.colors[i]; val n = a.given(i)
             return l.mapIndexed { k, p -> if (k == to) p.plus(c, n, at) else if (k == from) p.minus(i) else p } }
+        /** Porta le tavolozze [from], insieme e nel loro ordine, prima di quella che adesso è al posto [at]. */
+        fun shift(l: List<Palette>, from: Set<Int>, at: Int): List<Palette> { val (go, stay) = l.indices.partition { it in from }; val k = stay.count { it < at }; return (stay.take(k) + go + stay.drop(k)).map { l[it] } }
         /** Porta la tavolozza [from] prima di quella che adesso è al posto [at]. */
         fun shift(l: List<Palette>, from: Int, at: Int) = l.toMutableList().apply { val p = removeAt(from); add((if (from < at) at - 1 else at).coerceIn(0, size), p) }.toList() }
 }

@@ -84,7 +84,7 @@ private const val SET = "raccolta:"
 private fun Modifier.mark(above: Boolean, below: Boolean, c: Color) = drawBehind { val w = 3.dp.toPx(); if (above) drawLine(c, Offset(w * 2, -w), Offset(size.width - w * 2, -w), w, StrokeCap.Round); if (below) drawLine(c, Offset(w * 2, size.height + w), Offset(size.width - w * 2, size.height + w), w, StrokeCap.Round) }
 
 @Composable
-private fun Sure(title: String, text: String, ok: String, close: () -> Unit, on: () -> Unit) = AlertDialog(close, { TextButton({ close(); on() }) { Text(ok, color = skin.danger) } }, dismissButton = { TextButton(close) { Text("Annulla") } }, title = { Text(title) }, text = { Text(text) })
+internal fun Sure(title: String, text: String, ok: String, close: () -> Unit, on: () -> Unit) = AlertDialog(close, { TextButton({ close(); on() }) { Text(ok, color = skin.danger) } }, dismissButton = { TextButton(close) { Text("Annulla") } }, title = { Text(title) }, text = { Text(text) })
 
 @Composable
 fun BrushPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit) {

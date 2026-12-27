@@ -2,7 +2,7 @@
 
 App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
 
-La versione 0.13 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+La versione 0.14 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
 
 ## Installare
 Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
@@ -10,9 +10,9 @@ Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases
 Gli aggiornamenti si installano sopra la versione precedente senza perdere i disegni.
 
 ## Cosa fa
-- Pennelli modificabili, in più librerie e raccolte da riordinare e condividere intere, con un cestino da cui recuperarli, autore con foto, firma e punto di ripristino; pressione (con una curva da modellare) e inclinazione della penna, esclusione del palmo, forme automatiche
+- Pennelli modificabili, in più librerie e raccolte da riordinare e condividere intere, con un cestino da cui recuperarli, autore con foto, firma e punto di ripristino; pressione (con una curva da modellare, anche diversa per ogni effetto) e inclinazione della penna, esclusione del palmo, forme automatiche
 - Colore bagnato che si mescola, si trascina e si scioglie sulla tela; texture dei pennelli da una foto, ripetute senza giunte, che stanno ferme sulla carta o si trascinano con la punta
-- Un pennello si prova sulla tela mentre lo si modifica; tavolozze con i nomi dei colori, da riordinare trascinando
+- Un pennello si prova sulla tela, o a colori sul foglio di prova, mentre lo si modifica; tavolozze con i nomi dei colori, da riordinare trascinando
 - Due colori, principale e secondario, che il pennello può mescolare con la pressione e l'inclinazione
 - Ritaglio con rotazione e proporzioni bloccate; dimensione del pennello legata alla tela o allo schermo; interfaccia che sparisce mentre si disegna
 - Livelli con gruppi, maschere, ritaglio e fusioni; selezioni; trasformazioni con misure e angolo scritti a numeri, passi da annullare anche dopo e allineamento agli altri livelli; testo, regolazioni

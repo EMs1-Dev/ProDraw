@@ -122,7 +122,7 @@ object Import {
         f("dynamicsMix")?.takeIf { it > .02f }?.let { p[P.WET] = 1f; set(P.PULL, it); set(P.DILUTION, f("dynamicsWetness") ?: .2f); set(P.CHARGE, f("dynamicsLoad")?.coerceAtLeast(.3f)); set(P.ATTACK, f("dynamicsWetAccumulation")); set(P.WET_J, f("dynamicsWetnessJitter")) }
         set(P.HUE_J, f("dynamicsJitterHue")); set(P.SAT_J, f("dynamicsJitterSaturation")); set(P.VAL_J, maxOf(f("dynamicsJitterLightness") ?: 0f, f("dynamicsJitterDarkness") ?: 0f)); set(P.SEC_J, f("jitterSecondary")); set(P.SEC_S, f("jitterStrokeSecondary")); set(P.HUE_S, f("dynamicsJitterStrokeHue")); set(P.SAT_S, f("dynamicsJitterStrokeSaturation")); set(P.VAL_S, maxOf(f("dynamicsJitterStrokeLightness") ?: 0f, f("dynamicsJitterStrokeDarkness") ?: 0f))
         set(P.SPEED_SIZE, f("dynamicsSpeedSize")?.let { it * .5f }); set(P.SPEED_FLOW, f("dynamicsSpeedOpacity")?.let { it * .5f }); set(P.SIZE_J, f("dynamicsJitterSize")); set(P.FLOW_J, f("dynamicsJitterOpacity"))
-        set(P.PRESS_SIZE, f("dynamicsPressureSize")?.let(Math::abs)); set(P.PRESS_OPACITY, f("dynamicsPressureOpacity")?.let(Math::abs)); set(P.PRESS_CURVE, gamma(v[if ((p[P.PRESS_SIZE] ?: 0f) > 0f) "dynamicsPressureSizeCurve" else "dynamicsPressureOpacityCurve"]))
+        set(P.PRESS_SIZE, f("dynamicsPressureSize")?.let(Math::abs)); set(P.PRESS_OPACITY, f("dynamicsPressureOpacity")?.let(Math::abs))
         set(P.TILT_SIZE, f("dynamicsTiltSize")?.let { Math.abs(it) * 3f }); set(P.TILT_OPACITY, f("dynamicsTiltOpacity")?.let(Math::abs))
         for ((k, a, t) in listOf(Triple("Hue", P.PRESS_HUE, P.TILT_HUE), Triple("Saturation", P.PRESS_SAT, P.TILT_SAT), Triple("Brightness", P.PRESS_VAL, P.TILT_VAL), Triple("SecondaryColor", P.PRESS_SEC, P.TILT_SEC))) { set(a, f("dynamicsPressure$k")); set(t, f("dynamicsTilt$k")) }
         // Là si dice quanto resta aperta la punta a mano leggera, o con la penna inclinata.
@@ -144,18 +144,22 @@ object Import {
             if (p[P.GRAIN_MOVING] == 1f) f("textureRotation")?.let { set(P.GRAIN_TURN, it - p.getValue(P.FOLLOW)) } }
         // Le date partono dal 2001.
         val made = ((v["creationDate"] as? Map<*, *>)?.get("NS.time") as? Number)?.toDouble()?.takeIf { it > 0 }?.let { ((it + 978_307_200) * 1000).toLong() } ?: 0L
+        // Là il filtro è spento, com'era una volta o migliorato.
+        fun filter(k: String) = if (v[k + "Filter"] == false) 2f else if ((f(k + "FilterMode") ?: 0f) >= 1f) 1f else 0f
+        if (shape != null) set(P.SHAPE_FILTER, filter("shape")); if (grain != null) set(P.GRAIN_FILTER, filter("texture"))
         val author = (v["authorName"] as? String)?.takeIf { it != "\$null" }?.trim()?.take(80) ?: ""
-        return BrushFile(Brush("", (v["name"] as? String)?.takeIf { it.isNotBlank() && it != "\$null" } ?: fallback, "Personali", grain = built, custom = true, size = at, opacity = (f("paintOpacity") ?: 1f).coerceIn(.05f, 1f), values = p.filter { (k, x) -> x != k.def }, author = author, made = made),
+        return BrushFile(Brush("", (v["name"] as? String)?.takeIf { it.isNotBlank() && it != "\$null" } ?: fallback, "Personali", grain = built, custom = true, size = at, opacity = (f("paintOpacity") ?: 1f).coerceIn(.05f, 1f), values = p.filter { (k, x) -> x != k.def }, author = author, made = made,
+                curves = bends.mapNotNull { (e, k) -> if ((p[e] ?: 0f) == 0f) null else drawn(v["dynamicsPressure${k}Curve"])?.let { e to it } }.toMap()),
             shape?.let { Tip(png = it, inverted = on("shapeInverted")) }, grain?.let { Tip(png = it, inverted = on("textureInverted")) },
             (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, "Seconda punta") }, sign = z[dir + "Signature/SignaturePicture.png"]?.let { Tip(png = it, inverted = true) }, photo = z[dir + "AuthorPicture/AuthorPicture.png"]?.let { Tip(png = it, inverted = true) })
     }
 
-    /** Esponente che passa per il punto di mezzo di una curva disegnata a mano. */
-    private fun gamma(curve: Any?): Float? {
+    /** Le curve disegnate a mano per ogni effetto della pressione. */
+    private val bends = mapOf(P.PRESS_SIZE to "Size", P.PRESS_OPACITY to "Opacity", P.PRESS_BLEED to "Bleed", P.PRESS_ROUND to "ShapeRoundness", P.PRESS_HUE to "Hue", P.PRESS_SAT to "Saturation", P.PRESS_VAL to "Brightness", P.PRESS_SEC to "SecondaryColor")
+    /** Una di quelle curve; nulla se manca o è la diagonale, che non cambia niente. */
+    internal fun drawn(curve: Any?): List<Pair<Float, Float>>? {
         val l = ((curve as? Map<*, *>)?.get("points") as? Map<*, *>)?.get("NS.objects") as? List<*> ?: return null
-        val q = l.mapNotNull { s -> Regex("[-0-9.eE]+").findAll("$s").mapNotNull { it.value.toFloatOrNull() }.toList().takeIf { it.size == 2 } }.sortedBy { it[0] }; if (q.size < 2) return null
-        val i = q.indexOfFirst { it[0] >= .5f }.coerceAtLeast(1); val a = q[i - 1]; val b = q[i]; val y = if (b[0] - a[0] < 1e-4f) b[1] else a[1] + (b[1] - a[1]) * (.5f - a[0]) / (b[0] - a[0])
-        return (Math.log(y.coerceIn(.05f, .95f).toDouble()) / Math.log(.5)).toFloat()
+        return com.enricomika.prodraw.brush.curveOf(l.mapNotNull { s -> Regex("[-0-9.eE]+").findAll("$s").mapNotNull { it.value.toFloatOrNull() }.toList().takeIf { it.size == 2 }?.let { it[0] to it[1] } })?.takeIf { c -> c.first().first > .01f || c.last().first < .99f || c.any { Math.abs(it.first - it.second) > .01f } }
     }
 
     // ==== tavolozze ====
@@ -205,11 +209,14 @@ object Import {
         return listOf(made(file.substringBeforeLast('.'), loose)) + o.map { made(it.first, it.second) }
     }
 
-    fun toAse(p: Palette): ByteArray { val o = ByteArrayOutputStream(); val d = DataOutputStream(o); d.writeBytes("ASEF"); d.writeInt(0x00010000); d.writeInt(p.colors.size + 2)
+    fun toAse(p: Palette) = toAse(listOf(p))
+    /** Più tavolozze in un file solo: ognuna è un gruppo. */
+    fun toAse(l: List<Palette>): ByteArray { val o = ByteArrayOutputStream(); val d = DataOutputStream(o); d.writeBytes("ASEF"); d.writeInt(0x00010000); d.writeInt(l.sumOf { it.colors.size + 2 })
         fun name(s: String) { d.writeShort(s.length + 1); d.writeChars(s); d.writeShort(0) }
-        d.writeShort(0xC001); d.writeInt(2 + (p.name.length + 1) * 2); name(p.name)
-        for ((i, c) in p.colors.withIndex()) { val n = p.given(i).ifEmpty { "%06X".format(c and 0xFFFFFF) }; d.writeShort(1); d.writeInt(2 + (n.length + 1) * 2 + 4 + 12 + 2); name(n); d.writeBytes("RGB "); for (s in intArrayOf(16, 8, 0)) d.writeFloat((c shr s and 255) / 255f); d.writeShort(2) }
-        d.writeShort(0xC002); d.writeInt(0); return o.toByteArray() }
+        for (p in l) { d.writeShort(0xC001); d.writeInt(2 + (p.name.length + 1) * 2); name(p.name)
+            for ((i, c) in p.colors.withIndex()) { val n = p.given(i).ifEmpty { "%06X".format(c and 0xFFFFFF) }; d.writeShort(1); d.writeInt(2 + (n.length + 1) * 2 + 4 + 12 + 2); name(n); d.writeBytes("RGB "); for (s in intArrayOf(16, 8, 0)) d.writeFloat((c shr s and 255) / 255f); d.writeShort(2) }
+            d.writeShort(0xC002); d.writeInt(0) }
+        return o.toByteArray() }
 
     private fun gpl(t: String, file: String) = listOf(Palette(Regex("(?m)^Name:\\s*(.+)$").find(t)?.groupValues?.get(1)?.trim() ?: file.substringBeforeLast('.'),
         gplLine.findAll(t).map { m -> rgb(m.groupValues[1].toInt() / 255f, m.groupValues[2].toInt() / 255f, m.groupValues[3].toInt() / 255f) }.toList(), names = gplLine.findAll(t).map { it.groupValues[4] }.toList()))
