@@ -183,7 +183,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             Toast(ed.message, (if (wide) 72.dp else 130.dp) + if (animated) 34.dp else if (ed.hasModel) 10.dp else 0.dp)
         }
         ed.tintDrag?.let { it.first.o() to it.second }?.let { (p, c) -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(c)).border(3.dp, Color.White, CircleShape)) }
-        ed.ghost?.let { (p, t) -> PillRow(Modifier.offset { IntOffset(p.x.roundToInt() - 40.dp.roundToPx(), p.y.roundToInt() - 60.dp.roundToPx()) }) { Text(t, Modifier.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 220.dp), fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+        ed.ghost?.let { (p, t) -> PillRow(Modifier.offset { IntOffset(p.x.roundToInt() - 40.dp.roundToPx(), p.y.roundToInt() - 60.dp.roundToPx()) }) { ed.ghostTint?.let { c -> Box(Modifier.padding(start = 8.dp).size(22.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape)) }; Text(t, Modifier.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 220.dp), fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         ed.tune?.let { t -> val r = ed.diameter() / 2 * ed.view.scale
             PillRow(Modifier.offset { val x = t.at.x.roundToInt() - 40.dp.roundToPx(); val y = (t.at.y - r).roundToInt() - 64.dp.roundToPx(); IntOffset(x.coerceIn(0, max(0, area.maxWidth - 90.dp.roundToPx())), y.coerceIn(0, area.maxHeight)) }) { Text(measure(ed, t.size), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), fontSize = 14.sp) } }
         QuickMenu(ed); LayerMenu(ed)

@@ -852,6 +852,8 @@ class Engine(private val app: Context) {
         var mateId = -1; var mateColor = 0
         /** Clona sul modello: da dove si copia, rispetto alla penna. */
         var from: V? = null
+        /** Quanto colore c'è sulla punta e quanto ne trascina. */
+        fun soak(smear: Boolean, b: Brush) { smudge = smear; charge = if (smear) 0f else 1f - b[P.DILUTION]; pull = if (smear) .55f + .43f * opacity else .2f + .78f * b[P.PULL] }
         fun touchAll(d: Doc) { touched.set(0, d.tileCount); area = IRect(0, 0, d.w, d.h) }
         fun mark(d: Doc, r: IRect) {
             val c = r.clip(d.w, d.h); if (c.isEmpty) return
@@ -877,7 +879,7 @@ class Engine(private val app: Context) {
             val so = on3d; val stamp = clone && so != null; so?.look(cam!!, sw, sh)
             live = Live(spec, l.id, d.editMask && !clone && !fx, if (clone && !stamp) 4 else if (wet) 3 else if (tool == Tool.ERASER) 2 else 1, opacity, l.alphaLock && !fx).apply {
                 smudge = tool == Tool.SMUDGE; if (source != null) { cloneX = Math.round(source.x - first.x).toFloat(); cloneY = Math.round(source.y - first.y).toFloat(); if (stamp) from = V(cloneX, cloneY) }
-                if (wet) { charge = if (smudge) 0f else 1f - brush[P.DILUTION]; pull = if (smudge) .55f + .43f * opacity else .2f + .78f * brush[P.PULL] }
+                if (wet) soak(smudge, brush)
             }
             live!!.solid = so; so?.begin(if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8, live!!.spec2 != null, if (wet || stamp) gpu[l.id]!!.color else null); if (!clone && !fx) pair(live!!, l); twin(live!!); feed(first); schedule()
         }
@@ -1014,15 +1016,18 @@ class Engine(private val app: Context) {
         glBlendEquation(GL_FUNC_ADD); glDisable(GL_BLEND)
     }
 
-    private fun wetDabs(s: Live, dabs: Dabs, so: Solid? = null) {
-        val d = doc!!; val b = s.spec!!.brush; val layer = so?.view ?: gpu[s.layerId]!!.color; val under = so?.under ?: tmp!!; val w = layer.w; val h = layer.h; val twin = so?.ink2 ?: stroke2
+    /** Un foglio fuori dal disegno su cui stendere colore bagnato: [under] fa da copia di lavoro. */
+    private class Bench(val paper: Tex, val under: Tex, val twin: Tex?)
+
+    private fun wetDabs(s: Live, dabs: Dabs, so: Solid? = null, bench: Bench? = null) {
+        val b = s.spec!!.brush; val layer = bench?.paper ?: so?.view ?: gpu[s.layerId]!!.color; val under = bench?.under ?: so?.under ?: tmp!!; val w = layer.w; val h = layer.h; val twin = if (bench != null) bench.twin else so?.ink2 ?: stroke2; val flat = so == null && bench == null
         val copies = s.spec.syms.size + 1; val one = FloatArray(Dabs.STRIDE); val fmt = if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8
         val res = (s.spec.diameter).toInt().coerceIn(16, 256)
         for (i in 0 until dabs.n) {
             val full = dabRect(dabs, i); val r = full.clip(w, h); val c = s.dabIndex % copies; val first = s.dabIndex < copies; s.dabIndex++
             while (s.carry.size < copies * 2) s.carry += Tex(res, res, fmt).apply { clear() }
             if (r.isEmpty) continue
-            if (so == null) { s.mark(d, r); invalidate(r) }
+            if (flat) { s.mark(doc!!, r); invalidate(r) }
             System.arraycopy(dabs.data, i * Dabs.STRIDE, one, 0, Dabs.STRIDE); val blur = one[14] * one[14] * one[2] * .5f
             under.copyFrom(layer, if (blur > .3f) r.grow(ceil(blur).toInt() + 1).clip(w, h) else r)
             val a = s.carry[c * 2]; val z = s.carry[c * 2 + 1]
@@ -1030,7 +1035,7 @@ class Engine(private val app: Context) {
                 dabBuf.set(one, Dabs.STRIDE); layer.bindFbo(); glDisable(GL_BLEND)
                 val p = prog(Shaders.WET_FS, Shaders.DAB_VS); tipUniforms(p, b); val two = s.spec2 != null && s.dualMode < 5
                 p.tex("uDual", 5, if (two) twin else null).i("uDualMode", if (two) s.dualMode else 0)
-                p.tex("uUnder", 2, under).tex("uCarry", 3, a).tex("uSel", 4, if (so == null) sel else null).i("uHasSel", sel != null && so == null).i("uAlphaLock", s.alphaLock)
+                p.tex("uUnder", 2, under).tex("uCarry", 3, a).tex("uSel", 4, if (flat) sel else null).i("uHasSel", sel != null && flat).i("uAlphaLock", s.alphaLock)
                     .f("uCharge", s.charge * s.fade * one[15] * (if (s.smudge) 0f else 1f)).f("uGrade", b[P.GRADE]).f("uBlur", blur).f("uMelt", (b[P.SPACING] * 3f).coerceIn(.12f, 1f)).f("uSize", w.toFloat(), h.toFloat())
                 // Per i pennelli bagnati l'opacità attenua il deposito, per lo sfumino la forza sta nel trascinamento.
                 one[5] = one[5] * (if (s.smudge) 1f else s.opacity); dabBuf.set(one, Dabs.STRIDE)
@@ -1533,21 +1538,39 @@ class Engine(private val app: Context) {
     }
 
     /** Disegna un tratto di prova del pennello, con pressione variabile. */
-    fun brushPreview(b: Brush, w: Int, h: Int, color: Int, second: Int = color, cb: (Bitmap) -> Unit) = post {
-        val st = Tex(w, h, if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8).apply { clear() }; val empty = Tex(w, h, Fmt.RGBA8).apply { clear() }; val out = Tex(w, h, Fmt.RGBA8).apply { clear() }; val two = b.dual?.let { Tex(w, h, st.fmt).apply { clear() } }
-        val dia = (b.diameter(b.size) * .5f).coerceIn(h * .07f, h * .36f)
+    fun brushPreview(b: Brush, w: Int, h: Int, color: Int, second: Int = color, smudge: Boolean = false, cb: (Bitmap) -> Unit) = sketch(b, w, h, color, second, smudge, cb = cb)
+
+    /**
+     * Un foglio di prova: i tratti di [lines], tutti con il pennello com'è adesso, oppure una linea ondulata.
+     * Chi trascina il colore ne trova già di steso, da mescolare.
+     */
+    fun sketch(b: Brush, w: Int, h: Int, color: Int, second: Int = color, smudge: Boolean = false, lines: List<Scrawl>? = null, diameter: Float = 0f, opacity: Float = 1f, smooth: Float = 0f, cb: (Bitmap) -> Unit) = post {
+        val fmt = if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8; fun sheet(f: Fmt = fmt) = Tex(w, h, f).apply { clear() }
+        val wet = smudge || b.on(P.WET)
+        val st = sheet(); val two = b.dual?.let { sheet() }; val out = sheet(Fmt.RGBA8); var paper = sheet(); var spare = sheet()
+        val dia = if (lines != null) diameter else (b.diameter(b.size) * .5f).coerceIn(h * .07f, h * .36f)
         // La grana resta proporzionata alla dimensione ridotta del campione.
-        fun Brush.small() = with(P.GRAIN_SCALE, (this[P.GRAIN_SCALE] * .5f).coerceAtLeast(.1f)).with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.MOTION, 0f)
-        val k = b.small()
-        val pts = (0..60).map { i -> val t = i / 60f; Pt(w * (.08f + .84f * t), h * .5f - sin(t * 6.283f) * h * .2f, sin(t * 3.1416f).coerceIn(.04f, 1f), t = i * 9L) }
-        fun build(total: Float, k: Brush, dia: Float) = StrokeBuilder(StrokeSpec(k, dia, color, 7, true, second = second), total).apply { pts.forEach { add(it) }; finish() }
-        fun paint(k: Brush, dia: Float, t: Tex) = drawDabs(build(build(-1f, k, dia).length, k, dia).out, t, k)
-        paint(k, dia, st); if (two != null) paint(b.dual!!.small(), dia * b[P.DUAL_SIZE], two)
-        out.bindFbo(); glDisable(GL_BLEND)
-        val p = prog(Shaders.LAYER_FS).tex("uLayer", 0, empty).tex("uMask", 1, null).tex("uStroke", 2, st).tex("uSel", 3, null).tex("uBack", 4, null).i("uHasMask", false).i("uHasSel", false).i("uOnMask", false).i("uAlphaLock", false)
-            .i("uStrokeMode", 1).i("uStrokeBlend", 0).i("uFxOn", false).i("uFlatOn", false).tex("uDual", 5, two).i("uDualMode", if (two != null) Math.round(b[P.DUAL_MODE]) else 0).f("uStrokeOpacity", 1f).f("uWetEdge", b[P.WET_EDGE]).f("uBurn", b[P.BURN]).i("uBurnMode", Math.round(b[P.BURN_MODE])).f("uBurnR", burnRadius(dia)).tex("uSheenTex", 8, null).f("uEdgeR", edgeRadius(dia)).i("uOut", 1)
-        rect(p, IRect(0, 0, w, h), w, h)
-        val bmp = bitmap(out); st.release(); empty.release(); out.release(); two?.release(); reply(cb, bmp)
+        fun Brush.small() = if (lines != null) this else with(P.GRAIN_SCALE, (this[P.GRAIN_SCALE] * .5f).coerceAtLeast(.1f)).with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.MOTION, 0f)
+        val wave = { Scrawl((0..60).map { i -> val t = i / 60f; Pt(w * (.08f + .84f * t), h * .5f - sin(t * 6.283f) * h * .2f, sin(t * 3.1416f).coerceIn(.04f, 1f), t = i * 9L) }, true) }
+        fun press(from: Tex, to: Tex, ink: Boolean, k: Brush) { to.bindFbo(); glDisable(GL_BLEND)
+            val p = prog(Shaders.LAYER_FS).tex("uLayer", 0, from).tex("uMask", 1, null).tex("uStroke", 2, st).tex("uSel", 3, null).tex("uBack", 4, null).i("uHasMask", false).i("uHasSel", false).i("uOnMask", false).i("uAlphaLock", false)
+                .i("uStrokeMode", if (ink) 1 else 0).i("uStrokeBlend", if (lines != null) Math.round(k[P.BLEND]) else 0).i("uFxOn", false).i("uFlatOn", false).tex("uDual", 5, two).i("uDualMode", if (two != null) Math.round(k[P.DUAL_MODE]) else 0).f("uStrokeOpacity", opacity).f("uWetEdge", k[P.WET_EDGE]).f("uBurn", k[P.BURN]).i("uBurnMode", Math.round(k[P.BURN_MODE])).f("uBurnR", burnRadius(dia)).tex("uSheenTex", 8, null).f("uEdgeR", edgeRadius(dia)).i("uOut", 1)
+            rect(p, IRect(0, 0, w, h), w, h) }
+        // Lo sfumino non ha colore suo: gli serve un foglio già pieno, a fasce. Al pennello bastano due strisce da attraversare.
+        if (smudge) listOf(0xF2C14E, 0xD1495B, 0x3FA7D6, 0xF4F1EA).forEachIndexed { i, c -> fun x(k: Int) = (w * (.06f + .22f * k)).toInt()
+            paper.clear((c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f, 1f, IRect(x(i), (h * .12f).toInt(), x(i + 1), (h * .88f).toInt())) }
+        else if (wet) { val d = Dabs(); for ((x, c) in listOf(.3f to 0xF2C14E, .68f to 0xD1495B)) for (i in 0..40) d.add(w * x, h * (.14f + .72f * i / 40), minOf(w * .055f, h * .13f), 0f, 1f, 1f, 0f, 0f, (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f, 1f, 0f, 1f, 0f, 1f); drawDabs(d, paper, Brush("", "", "")) }
+        (lines ?: listOf(wave())).forEachIndexed { i, l -> if (l.points.isEmpty()) return@forEachIndexed
+            val k = (if (l.pen) b else b.forFinger()).let { if (smudge && it[P.ATTACK] < 1f) it.with(P.ATTACK, 1f) else it }.small().let { x -> x.dual?.let { x.copy(dual = it.small()) } ?: x }; val seed = 7 + i * 131
+            if (i > 0) { st.clear(); two?.clear() }
+            if (wet) { val s = Live(StrokeSpec(k, dia, color, seed, l.pen, extraSmooth = smooth, wetMinSpacing = true, second = second), -1, false, 3, opacity, false); s.soak(smudge, k)
+                for (x in listOfNotNull(s.builder, s.builder2)) { l.points.forEach(x::add); if (l.done) x.finish() }
+                s.builder2?.let { drawDabs(it.out, two!!, k.dual!!) }; wetDabs(s, s.builder!!.out, bench = Bench(paper, spare, two)); s.free() }
+            else { fun ink(x: Brush, d: Float, t: Tex) { fun build(total: Float) = StrokeBuilder(StrokeSpec(x, d, color, seed, l.pen, extraSmooth = smooth, second = second), total).apply { l.points.forEach { add(it) }; if (l.done) finish() }
+                    drawDabs(build(-1f).let { if (l.done && x[P.TAPER_OUT] > 0f) build(it.length) else it }.out, t, x) }
+                ink(k, dia, st); if (two != null) ink(k.dual!!, dia * k[P.DUAL_SIZE], two); press(paper, spare, true, k); val t = paper; paper = spare; spare = t } }
+        press(paper, out, false, b)
+        val bmp = bitmap(out); for (t in listOfNotNull(st, two, out, paper, spare)) t.release(); reply(cb, bmp)
     }
 
     fun forgetTip(name: String) = post { shapeTex.remove(name)?.release(); grainTex.remove(name)?.release() }

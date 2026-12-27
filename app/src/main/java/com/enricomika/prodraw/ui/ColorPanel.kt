@@ -1,8 +1,5 @@
 package com.enricomika.prodraw.ui
 
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.compose.rememberLauncherForActivityResult
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
@@ -14,7 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.engine.hsvToRgb
 import com.enricomika.prodraw.engine.rgbToHsv
-import com.enricomika.prodraw.io.Palette
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -117,7 +112,8 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { TintChip("Principale", ed.color, !ed.onSecond, Modifier.weight(1f)) { ed.onSecond = false }; TintChip("Secondario", ed.second, ed.onSecond, Modifier.weight(1f)) { ed.onSecond = true }
             PillButton(Icons.Swap, "Scambia principale e secondario", size = 38.dp) { ed.swapTints() } }
         Chips(CTab.entries, tab, { it.label }) { tab = it }
-        Column(Modifier.weight(1f, false).heightIn(max = minOf(460.dp, room)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        val scroll = rememberScrollState()
+        Column(Modifier.weight(1f, false).heightIn(max = minOf(460.dp, room)).verticalScroll(scroll), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             when (tab) {
                 CTab.DISC -> Disc(hsv, ::set)
                 CTab.CLASSIC -> {
@@ -137,7 +133,7 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
                     OutlinedTextField(hex, { t -> hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6); if (hex.length == 6) ed.chooseTint(hex.toInt(16)) }, Modifier.fillMaxWidth(), prefix = { Text("#") }, label = { Text("Esadecimale") }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
                     ed.press?.let { p -> val k = remember(c, p) { p.percent(c) }; Text("In stampa: C ${k[0]}%  M ${k[1]}%  Y ${k[2]}%  K ${k[3]}%", Modifier.fillMaxWidth().padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim) }
                 }
-                CTab.PALETTES -> Palettes(ed, share)
+                CTab.PALETTES -> PaletteTab(ed, scroll, share)
             }
         }
         // Le tavolozze possono avere centinaia di colori: se ne vedono due file e mezza, le altre scorrono.
@@ -148,10 +144,11 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
 }
 
 /** Un campione che si può trascinare sulla tela per riempire. Dentro un elenco che scorre si parte di lato; [any]: da ogni parte. */
-private fun Modifier.swatch(ed: Editor, now: Int, any: Boolean = false) = composed { var at by remember { mutableStateOf(Offset.Zero) }; val color by rememberUpdatedState(now)
+internal fun Modifier.swatch(ed: Editor, now: Int, any: Boolean = false) = composed { var at by remember { mutableStateOf(Offset.Zero) }; val color by rememberUpdatedState(now)
     onGloballyPositioned { at = it.positionInRoot() }.pointerInput(any) { awaitEachGesture { val d = awaitFirstDown(false); var on = false; val c = color // riempiendo la cronologia cambia, ma in mano resta questo
         try { while (true) { val e = awaitPointerEvent(if (on) PointerEventPass.Main else PointerEventPass.Initial).changes.firstOrNull { it.id == d.id } ?: break; val m = e.position - d.position
             if (!on && m.getDistance() > viewConfiguration.touchSlop && e.pressed) { if (any || kotlin.math.abs(m.x) > kotlin.math.abs(m.y)) on = true else break }
+            if (!on && e.isConsumed) break // tenuto premuto, il campione si sposta nella tavolozza
             if (!e.pressed) { if (on) { e.consume(); ed.tintDrop() }; break }
             if (on) { val p = at + e.position; ed.tintMove(com.enricomika.prodraw.engine.V(p.x, p.y), c); e.consume() } } } finally { if (on) ed.tintCancel() } } } }
 
@@ -221,31 +218,4 @@ private fun HarmonyTab(ed: Editor, hsv: List<Float>, set: (Float, Float, Float) 
     Bar("L", hsv[2], "${(hsv[2] * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(hsv[0], hsv[1], 1f)))) { set(hsv[0], hsv[1], it) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf(0f) + kind.turns) { val c = hsvToRgb(hsv[0] + t, hsv[1], hsv[2]); Box(Modifier.swatch(ed, c).size(44.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }) } }
     Chips(Harmony.entries, kind, { it.label }) { kind = it }
-}
-
-@Composable
-private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
-    val paint = LocalPaint.current; val cur = ed.toShared(ed.tint)
-    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { ed.importPalettes(it) }
-    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importPalettes(listOf(u)) }
-    fun upd(i: Int, p: Palette?) = ed.updatePalettes(ed.palettes.toMutableList().apply { if (p == null) removeAt(i) else this[i] = p })
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Chip("Nuova", icon = Icons.Plus) { ed.updatePalettes(listOf(Palette("Nuova", listOf(cur))) + ed.palettes) }
-        Chip("Da file", icon = Icons.Save) { files.launch(arrayOf("*/*")) }
-        Chip("Da una foto", icon = Icons.Image) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-        Chip("Dalla fotocamera", icon = Icons.Camera) { ed.takePhoto(true) } }
-    ed.palettes.forEachIndexed { i, p -> androidx.compose.runtime.key(i, ed.palettes.size) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(skin.raised).padding(10.dp), Arrangement.spacedBy(8.dp)) {
-            var name by remember { mutableStateOf(p.name) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(name, { name = it; upd(i, p.copy(name = it)) }, Modifier.weight(1f).padding(start = 4.dp), textStyle = androidx.compose.ui.text.TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(skin.accent))
-                PillButton(Icons.Pin, if (p.main) "Non mostrarla nelle altre schede" else "Mostrala in tutte le schede", p.main, size = 34.dp) { ed.choosePalette(i) }
-                PillButton(Icons.Plus, "Aggiungi il colore attuale", size = 34.dp) { if (cur !in p.colors) upd(i, p.copy(colors = p.colors + cur)) }
-                PillButton(Icons.Share, "Condividi tavolozza", size = 34.dp) { ed.exportPalette(p, share) }
-                PillButton(Icons.Trash, "Elimina tavolozza", size = 34.dp) { upd(i, null) } }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (c in p.colors) Box(Modifier.swatch(ed, ed.fromShared(c)).size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseTint(ed.fromShared(c)) }) }
-        }
-    } }
-    Text("Con la puntina una tavolozza si vede anche nelle altre schede. Trascina un colore di lato, fino al disegno, per riempire: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Tienilo premuto per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
 }

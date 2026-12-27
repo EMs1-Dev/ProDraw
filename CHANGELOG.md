@@ -2,6 +2,23 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.11 - 2026-12-27
+
+### Novità
+- **Pennelli da provare prima di salvarli**: con l'editor aperto si disegna sulla tela con il pennello che si sta ritoccando, con la sua dimensione e la sua opacità.
+- **Foglio di prova** nell'editor dei pennelli: i tratti fatti lì si ridisegnano a ogni ritocco e non toccano il disegno. Si può ingrandire.
+- **Anteprime del colore bagnato e dello sfumino**: il tratto attraversa del colore già steso, e si vede come lo trascina.
+- **Pressione in punta**: alle estremità del tratto è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione. C'è anche per il dito, e si legge dai file `.brush`.
+- **Tavolozze da riordinare** trascinandole, e da duplicare.
+- **Colori da spostare** dentro la tavolozza o in un'altra, tenendoli premuti; dallo stesso menu si sostituiscono con il colore attuale, si rinominano e si tolgono.
+- **Tavolozze con i nomi**: ogni colore è una scheda con il suo nome, dato da ProDraw o scelto da te. I nomi si leggono dai file `.ase`, `.aco` e `.gpl` e finiscono nelle tavolozze condivise.
+
+### Cambiato
+- Tenere premuto un colore di una tavolozza apre un menu, invece di toglierlo subito.
+
+### Problemi risolti
+- Aprendo i colori o un altro pannello mentre si modificava un pennello, i ritocchi andavano persi: ora si ritrova l'editor com'era.
+
 ## 0.10 - 2026-12-27
 
 ### Novità

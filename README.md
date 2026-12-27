@@ -2,7 +2,7 @@
 
 App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
 
-La versione 0.10 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+La versione 0.11 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
 
 ## Installare
 Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.

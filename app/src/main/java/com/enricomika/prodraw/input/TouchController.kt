@@ -275,7 +275,7 @@ class TouchController(private val view: View, private val ed: Editor) {
             return
         }
         val f = fingers.remove(id) ?: return
-        if (outside) { outside = false; val still = hypot(f.x - f.x0, f.y - f.y0) < slop && e.eventTime - f.t0 < 600; if (!canceled && (still || fingerDraws())) ed.panel = null; maxFingers = 0; return }
+        if (outside) { outside = false; val still = hypot(f.x - f.x0, f.y - f.y0) < slop && e.eventTime - f.t0 < 600; if (!canceled && (still || fingerDraws())) ed.shutPanel(); maxFingers = 0; return }
         if (state == S.TUNE) { tuneEnd(); state = if (fingers.isEmpty()) S.IDLE else S.DEAD; return }
         if (canceled) { gestureDone = true }
         if (state == S.GESTURE) {

@@ -109,7 +109,7 @@ object Import {
         set(P.TAPER_TIP, f("pencilTaperShape")?.takeIf { (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f })
         // Con il dito valgono estremità sue, se sono diverse.
         val start = f("taperStartLength") ?: 0f; val end = f("taperEndLength") ?: 0f
-        if (start + end > 0f || (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { p[P.TOUCH_TAPER] = 1f; set(P.TOUCH_IN, start); set(P.TOUCH_OUT, end); if (start + end > 0f) { set(P.TOUCH_SIZE, f("taperSize")); set(P.TOUCH_OPACITY, f("taperOpacity")?.let { (1 - it) * .5f }); set(P.TOUCH_TIP, f("taperShape")) } }
+        if (start + end > 0f || (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { p[P.TOUCH_TAPER] = 1f; set(P.TOUCH_IN, start); set(P.TOUCH_OUT, end); if (start + end > 0f) { set(P.TOUCH_SIZE, f("taperSize")); set(P.TOUCH_OPACITY, f("taperOpacity")?.let { (1 - it) * .5f }); set(P.TOUCH_TIP, f("taperShape")); set(P.TOUCH_PRESS, f("taperPressure")) } }
         set(P.MOTION, f("plotFFTSmoothingAmount")); set(P.MOTION_EXPR, f("plotFFTSmoothingBias")); set(P.COUNT_J, f("shapeCountJitter"))
         set(P.BLUR, f("dynamicsBlur")); set(P.BLUR_J, f("dynamicsBlurJitter")); set(P.PRESS_BLEED, f("dynamicsPressureBleed")?.let(Math::abs)); set(P.TILT_BLEED, f("dynamicsTiltBleed")?.let(Math::abs))
         // Gli angoli sono in radianti.
@@ -170,39 +170,46 @@ object Import {
             b.size < 100_000 && b.none { it in 0..8 || it < 0 } -> Regex("(?m)^\\s*(?:#|0x)?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\\s*$").findAll(String(b)).map { (0xFF000000 or it.groupValues[1].takeLast(6).toLong(16)).toInt() }.toList().let { if (it.isEmpty()) null else listOf(Palette(file.substringBeforeLast('.'), it)) }
             else -> null
         } ?: return null
-        val clean = r.map { it.copy(name = it.name.ifBlank { file.substringBeforeLast('.') }.take(60), colors = it.colors.distinct().take(512)) }.filter { it.colors.isNotEmpty() }
+        val clean = r.map { it.copy(name = it.name.ifBlank { file.substringBeforeLast('.') }.take(60), names = it.names.map(::called)).tidy() }.filter { it.colors.isNotEmpty() }
         check(clean.isNotEmpty()) { "La tavolozza è vuota" }; return clean
     }
 
+    /** Il nome di un colore, se è un nome: molti programmi ci scrivono il codice o i valori, che si vedono già. */
+    private fun called(s: String) = s.trim().trimEnd('\u0000').take(40).let { if (Regex("(?i)#?[0-9a-f]{6}([0-9a-f]{2})?|untitled|swatch ?\\d*|colou?r ?\\d*|[rcg][=:] ?\\d.*").matches(it)) "" else it }
+
     private fun aco(b: ByteArray, file: String, cmyk: (FloatArray) -> Int): List<Palette> {
-        val d = ByteBuffer.wrap(b); val v = d.short.toInt(); val n = d.short.toInt() and 0xFFFF; val o = ArrayList<Int>()
+        // Dopo l'elenco semplice i file più nuovi lo ripetono con i nomi: si legge quello.
+        val d = ByteBuffer.wrap(b); val twice = 4 + (d.getShort(2).toInt() and 0xFFFF) * 10; if (d.getShort(0).toInt() == 1 && b.size > twice + 4 && d.getShort(twice).toInt() == 2) d.position(twice)
+        val v = d.short.toInt(); val n = d.short.toInt() and 0xFFFF; val o = ArrayList<Int>(); val names = ArrayList<String>()
         for (i in 0 until n) { if (d.remaining() < 10) break
             val m = d.short.toInt(); val raw = IntArray(4) { d.short.toInt() }; val u = FloatArray(4) { (raw[it] and 0xFFFF) / 65535f }
             when (m) { 0 -> o += rgb(u[0], u[1], u[2]); 1 -> o += hsvToRgb(u[0], u[1], u[2]); 2 -> o += cmyk(FloatArray(4) { 1 - u[it] }); 7 -> o += lab(raw[0] / 100f, raw[1] / 100f, raw[2] / 100f); 8 -> o += (1 - (raw[0] and 0xFFFF) / 10000f).let { rgb(it, it, it) } }
-            if (v == 2) { d.position(d.position() + 2); val c = d.short.toInt() and 0xFFFF; d.position(d.position() + c * 2) } }
-        return listOf(Palette(file.substringBeforeLast('.'), o))
+            val name = if (v == 2 && d.remaining() >= 4) { d.position(d.position() + 2); utf16(d, d.short.toInt() and 0xFFFF) } else ""; while (names.size < o.size) names += name }
+        return listOf(Palette(file.substringBeforeLast('.'), o, names = names))
     }
 
     private fun ase(b: ByteArray, file: String, cmyk: (FloatArray) -> Int): List<Palette> {
-        val d = ByteBuffer.wrap(b); d.position(8); val n = d.int; val o = ArrayList<Pair<String, ArrayList<Int>>>(); var cur: ArrayList<Int>? = null; val loose = ArrayList<Int>()
+        val d = ByteBuffer.wrap(b); d.position(8); val n = d.int; val o = ArrayList<Pair<String, ArrayList<Pair<Int, String>>>>(); var cur: ArrayList<Pair<Int, String>>? = null; val loose = ArrayList<Pair<Int, String>>()
         for (i in 0 until n) { if (d.remaining() < 6) break
             val t = d.short.toInt() and 0xFFFF; val len = d.int; val end = d.position() + len; if (len < 0 || end > b.size) break
             if (t == 0xC001) { cur = ArrayList(); o += utf16(d, d.short.toInt()) to cur } else if (t == 0xC002) cur = null
-            else if (t == 1) { utf16(d, d.short.toInt()); val m = ByteArray(4).also { d.get(it) }.str(0, 4); fun f() = d.float
+            else if (t == 1) { val name = utf16(d, d.short.toInt()); val m = ByteArray(4).also { d.get(it) }.str(0, 4); fun f() = d.float
                 val c = when (m) { "RGB " -> rgb(f(), f(), f()); "CMYK" -> cmyk(FloatArray(4) { f() }); "LAB " -> lab(f() * 100, f(), f()); "Gray" -> f().let { rgb(it, it, it) }; else -> null }
-                if (c != null) (cur ?: loose) += c }
+                if (c != null) (cur ?: loose) += c to name }
             d.position(end) }
-        return listOf(Palette(file.substringBeforeLast('.'), loose)) + o.map { Palette(it.first, it.second) }
+        fun made(n: String, l: List<Pair<Int, String>>) = Palette(n, l.map { it.first }, names = l.map { it.second })
+        return listOf(made(file.substringBeforeLast('.'), loose)) + o.map { made(it.first, it.second) }
     }
 
     fun toAse(p: Palette): ByteArray { val o = ByteArrayOutputStream(); val d = DataOutputStream(o); d.writeBytes("ASEF"); d.writeInt(0x00010000); d.writeInt(p.colors.size + 2)
         fun name(s: String) { d.writeShort(s.length + 1); d.writeChars(s); d.writeShort(0) }
         d.writeShort(0xC001); d.writeInt(2 + (p.name.length + 1) * 2); name(p.name)
-        for (c in p.colors) { val n = "%06X".format(c and 0xFFFFFF); d.writeShort(1); d.writeInt(2 + (n.length + 1) * 2 + 4 + 12 + 2); name(n); d.writeBytes("RGB "); for (s in intArrayOf(16, 8, 0)) d.writeFloat((c shr s and 255) / 255f); d.writeShort(2) }
+        for ((i, c) in p.colors.withIndex()) { val n = p.given(i).ifEmpty { "%06X".format(c and 0xFFFFFF) }; d.writeShort(1); d.writeInt(2 + (n.length + 1) * 2 + 4 + 12 + 2); name(n); d.writeBytes("RGB "); for (s in intArrayOf(16, 8, 0)) d.writeFloat((c shr s and 255) / 255f); d.writeShort(2) }
         d.writeShort(0xC002); d.writeInt(0); return o.toByteArray() }
 
     private fun gpl(t: String, file: String) = listOf(Palette(Regex("(?m)^Name:\\s*(.+)$").find(t)?.groupValues?.get(1)?.trim() ?: file.substringBeforeLast('.'),
-        Regex("(?m)^\\s*(\\d{1,3})\\s+(\\d{1,3})\\s+(\\d{1,3})").findAll(t).map { m -> rgb(m.groupValues[1].toInt() / 255f, m.groupValues[2].toInt() / 255f, m.groupValues[3].toInt() / 255f) }.toList()))
+        gplLine.findAll(t).map { m -> rgb(m.groupValues[1].toInt() / 255f, m.groupValues[2].toInt() / 255f, m.groupValues[3].toInt() / 255f) }.toList(), names = gplLine.findAll(t).map { it.groupValues[4] }.toList()))
+    private val gplLine = Regex("(?m)^[ \\t]*(\\d{1,3})[ \\t]+(\\d{1,3})[ \\t]+(\\d{1,3})[ \\t]*(.*)$")
 
     private fun swatches(t: String, file: String): List<Palette> { val a = if (t.trimStart().startsWith("[")) JSONArray(t) else JSONArray().put(JSONObject(t))
         return List(a.length()) { i -> val p = a.getJSONObject(i); val s = p.getJSONArray("swatches"); Palette(p.optString("name", file), (0 until s.length()).mapNotNull { k -> s.optJSONObject(k)?.let { hsvToRgb(it.getDouble("hue").toFloat(), it.getDouble("saturation").toFloat(), it.getDouble("brightness").toFloat()) } }) } }

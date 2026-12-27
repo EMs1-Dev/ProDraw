@@ -27,6 +27,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     TAPER_OPACITY(Group.TAPER, "Dissolvenza in punta", 0f, 1f, 0f),
     /** Da una punta lunga e sottile a una corta e piena. */
     TAPER_TIP(Group.TAPER, "Punta tozza", 0f, 1f, .5f),
+    /** In punta è come premere sempre meno: segue tutto ciò che il pennello lega alla pressione. */
+    TAPER_PRESS(Group.TAPER, "Pressione in punta", 0f, 1f, 0f),
     // Con il dito la pressione non c'è: di solito serve un'estremità più lunga. Vedi [Brush.forFinger].
     TOUCH_TAPER(Group.TAPER, "Diverse per il dito", 0f, 1f, 0f, true),
     TOUCH_IN(Group.TAPER, "Inizio con il dito", 0f, 1f, .2f),
@@ -34,6 +36,7 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     TOUCH_SIZE(Group.TAPER, "Dimensione in punta con il dito", 0f, 1f, 0f),
     TOUCH_OPACITY(Group.TAPER, "Dissolvenza in punta con il dito", 0f, 1f, 0f),
     TOUCH_TIP(Group.TAPER, "Punta tozza con il dito", 0f, 1f, .5f),
+    TOUCH_PRESS(Group.TAPER, "Pressione in punta con il dito", 0f, 1f, 0f),
 
     HARDNESS(Group.SHAPE, "Durezza (punta tonda)", 0f, 1f, 1f),
     ROUNDNESS(Group.SHAPE, "Rotondità", .05f, 1f, 1f),
@@ -190,7 +193,7 @@ data class Brush(
     fun sizeFor(d: Float) = (this[P.MAX_SIZE] - this[P.MIN_SIZE]).let { if (it <= 0f) 0f else kotlin.math.sqrt(((d - this[P.MIN_SIZE]) / it).coerceIn(0f, 1f)) }
 }
 
-private val TOUCH = listOf(P.TAPER_IN to P.TOUCH_IN, P.TAPER_OUT to P.TOUCH_OUT, P.TAPER_SIZE to P.TOUCH_SIZE, P.TAPER_OPACITY to P.TOUCH_OPACITY, P.TAPER_TIP to P.TOUCH_TIP)
+private val TOUCH = listOf(P.TAPER_IN to P.TOUCH_IN, P.TAPER_OUT to P.TOUCH_OUT, P.TAPER_SIZE to P.TOUCH_SIZE, P.TAPER_OPACITY to P.TOUCH_OPACITY, P.TAPER_TIP to P.TOUCH_TIP, P.TAPER_PRESS to P.TOUCH_PRESS)
 private val SECOND = listOf(P.SEC_J, P.SEC_S, P.PRESS_SEC, P.TILT_SEC)
 private val TINTS = P.entries.filter { it.group == Group.COLOR }
 

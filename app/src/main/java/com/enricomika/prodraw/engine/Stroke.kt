@@ -16,6 +16,9 @@ import kotlin.random.Random
 /** Un punto della penna in coordinate tela. [tilt] in radianti (0 = verticale), [az] orientamento. */
 class Pt(val x: Float, val y: Float, val p: Float, val tilt: Float = 0f, val az: Float = 0f, val t: Long = 0)
 
+/** Un tratto sul foglio di prova dell'editor dei pennelli; [done]: il dito si è alzato. */
+class Scrawl(val points: List<Pt>, val pen: Boolean, val done: Boolean = true)
+
 /** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione e profondità della grana, sfocatura, carica. */
 class Dabs {
     var data = FloatArray(STRIDE * 256)
@@ -201,7 +204,12 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
 
     /** Emette i timbri in un punto e restituisce la distanza dal prossimo. */
     private fun dab(q: Pt): Float {
-        val p = q.p.coerceIn(0f, 1f).pow(b[P.PRESS_CURVE])
+        var tp = 1f
+        val inLen = b[P.TAPER_IN] * s.diameter * 14f; val outLen = b[P.TAPER_OUT] * s.diameter * 14f
+        if (inLen > 0f) tp = min(tp, dabAt / (if (totalLength > 0) min(inLen, totalLength * .5f) else inLen))
+        if (outLen > 0f && totalLength > 0f) tp = min(tp, (totalLength - dabAt) / min(outLen, totalLength * .5f))
+        if (tp < 1f) { tp = tp.coerceIn(0f, 1f); val tip = b[P.TAPER_TIP]; tp = if (tip == .5f) 1f - (1f - tp) * (1f - tp) else 1f - (1f - tp).pow(2f.pow(2f * tip)) }
+        val p = (q.p.coerceIn(0f, 1f) * mix(1f, tp, b[P.TAPER_PRESS])).pow(b[P.PRESS_CURVE])
         var size = s.diameter * mix(1f, p, b[P.PRESS_SIZE])
         var alpha = b[P.FLOW] * mix(1f, p, b[P.PRESS_OPACITY])
         val sp = min(1f, speed)
@@ -210,14 +218,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         if (k > 0f) {
             size *= 1f + b[P.TILT_SIZE] * k; alpha *= 1f - b[P.TILT_OPACITY] * k
         }
-        var tp = 1f
-        val inLen = b[P.TAPER_IN] * s.diameter * 14f; val outLen = b[P.TAPER_OUT] * s.diameter * 14f
-        if (inLen > 0f) tp = min(tp, dabAt / (if (totalLength > 0) min(inLen, totalLength * .5f) else inLen))
-        if (outLen > 0f && totalLength > 0f) tp = min(tp, (totalLength - dabAt) / min(outLen, totalLength * .5f))
-        if (tp < 1f) {
-            tp = tp.coerceIn(0f, 1f); val tip = b[P.TAPER_TIP]; tp = if (tip == .5f) 1f - (1f - tp) * (1f - tp) else 1f - (1f - tp).pow(2f.pow(2f * tip))
-            size *= mix(b[P.TAPER_SIZE], 1f, tp); alpha *= mix(1f - b[P.TAPER_OPACITY], 1f, tp)
-        }
+        if (tp < 1f) { size *= mix(b[P.TAPER_SIZE], 1f, tp); alpha *= mix(1f - b[P.TAPER_OPACITY], 1f, tp) }
         if (b[P.FADE] > 0f) alpha *= (1f - dabAt / (s.diameter * (8f + 80f * (1f - b[P.FADE])))).coerceIn(0f, 1f)
         size = max(size, .6f)
         val hurry = b[P.SPEED_SPACING].let { if (it >= 0f) 1f + 3f * it * sp else 1f + .8f * it * sp }

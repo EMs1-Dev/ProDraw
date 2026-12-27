@@ -234,7 +234,7 @@ class LogicTest {
 
     @Test fun palettesFromEveryFormat() {
         val none = { _: FloatArray -> 0xFF123456.toInt() }; val want = listOf(0xFFFF0000.toInt(), 0xFF336699.toInt()); val p = Palette("Prova", want)
-        assertEquals(listOf(p), Import.palettes(Import.toAse(p), "x.ase", none)); assertEquals(listOf(p), Import.palettes("GIMP Palette\nName: Prova\nColumns: 2\n#\n255 0 0 rosso\n 51 102 153\tblu\n".toByteArray(), "x.gpl", none)); assertEquals(want, Import.palettes("FF0000\n#336699\n".toByteArray(), "x.hex", none)!![0].colors)
+        assertEquals(listOf(p), Import.palettes(Import.toAse(p), "x.ase", none)); assertEquals("con i nomi dei colori", listOf(p.copy(names = listOf("rosso", "blu"))), Import.palettes("GIMP Palette\nName: Prova\nColumns: 2\n#\n255 0 0 rosso\n 51 102 153\tblu\n".toByteArray(), "x.gpl", none)); assertEquals(want, Import.palettes("FF0000\n#336699\n".toByteArray(), "x.hex", none)!![0].colors)
         val aco = bytes { writeShort(1); writeShort(4); writeShort(0); writeShort(0xFFFF); repeat(3) { writeShort(0) }; writeShort(0); writeShort(0x3333); writeShort(0x6666); writeShort(0x9999); writeShort(0); writeShort(2); repeat(4) { writeShort(0) }; writeShort(8); writeShort(10000); repeat(3) { writeShort(0) } }
         assertEquals(want + 0xFF123456.toInt() + 0xFF000000.toInt(), Import.palettes(aco, "x.aco", none)!![0].colors)
         assertEquals(want, Import.palettes(ByteArray(772).also { byteArrayOf(-1, 0, 0, 0x33, 0x66, 0x99.toByte()).copyInto(it); it[769] = 2 }, "x.act", none)!![0].colors)

@@ -2,19 +2,18 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.10"
+    const val VERSION = "0.11"
     val news = listOf(
-        "Colore bagnato: attacco, grado, sfocatura e bagnato casuale. La sfocatura scioglie il colore già steso, anche con lo sfumino.",
-        "Due pennelli nuovi: Olio grezzo e Bagnato su bagnato.",
-        "Editor dei pennelli: spaziatura e numero di timbri casuali, spaziatura legata alla velocità, profondità della grana che cambia da sola o premendo.",
-        "Pressione e inclinazione regolano anche il flusso: a metà pressione il tratto copre a metà.",
-        "Un filtro toglie i tremolii allo stesso modo a ogni velocità.",
-        "Con il dito un pennello può avere estremità diverse da quelle della penna.",
-        "Una foto diventa una texture che si ripete senza giunte.",
-        "Foto dell'autore su pennelli e disegni, e contorno sotto la penna scelto per ogni pennello.",
+        "Un pennello si prova prima di salvarlo: con l'editor aperto disegni sulla tela con i ritocchi già attivi.",
+        "Foglio di prova nell'editor dei pennelli: i tratti cambiano a ogni ritocco, senza toccare il disegno.",
+        "Le anteprime mostrano come il colore bagnato e lo sfumino trascinano il colore già steso.",
+        "Pressione in punta: alle estremità del tratto è come premere sempre meno.",
+        "Tavolozze: si riordinano trascinandole e si duplicano.",
+        "Tieni premuto un colore per sostituirlo, rinominarlo, toglierlo o spostarlo, anche in un'altra tavolozza.",
+        "Con “Con i nomi” ogni colore della tavolozza ha una scheda e un nome.",
     )
     val fixes = listOf(
-        "La punta del tratto tremolava mentre disegnavi con i pennelli a flusso casuale, specchiati a caso o con la grana che segue la punta.",
+        "Aprendo i colori mentre modificavi un pennello, i ritocchi andavano persi.",
     )
 
     enum class Intro { None, Welcome, News }

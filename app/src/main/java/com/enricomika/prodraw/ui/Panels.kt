@@ -241,15 +241,18 @@ fun NameDialog(title: String, initial: String, close: () -> Unit, ok: (String) -
 
 // ==== Pennelli ====
 
-private val previews = mutableStateMapOf<Brush, Bitmap>()
+private val previews = mutableStateMapOf<Pair<Brush, Boolean>, Bitmap>()
+/** Chi cambia o trascina il colore si vede a colori, con due tinte fisse; gli altri prendono quella dei testi. */
+internal fun shows(b: Brush, smudge: Boolean) = smudge || b.on(P.WET) || b.lively && P.entries.any { it.group == Group.COLOR && kotlin.math.abs(b[it]) > .15f }
 
 @Composable
-fun StrokePreview(ed: Editor, b: Brush, modifier: Modifier) {
-    // Chi cambia colore si vede a colori, con due tinte fisse; gli altri prendono quella dei testi.
-    val colored = b.lively && P.entries.any { it.group == Group.COLOR && kotlin.math.abs(b[it]) > .15f }
-    LaunchedEffect(b) { if (b !in previews) ed.engine.brushPreview(b, 420, 120, if (colored) 0xFF3FA7D6.toInt() else -1, 0xFFFF7A59.toInt()) { if (previews.size > 150) previews.clear(); previews[b] = it } }
-    Box(modifier) { previews[b]?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = if (colored) null else ColorFilter.tint(skin.text)) } }
+fun StrokePreview(ed: Editor, b: Brush, modifier: Modifier, smudge: Boolean = false) { val colored = shows(b, smudge); val key = b to smudge
+    LaunchedEffect(key) { if (key !in previews) ed.engine.brushPreview(b, 420, 120, if (colored) TRY else -1, TRY2, smudge) { if (previews.size > 150) previews.clear(); previews[key] = it } }
+    Box(modifier) { previews[key]?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = if (colored) null else ColorFilter.tint(skin.text)) } }
 }
+
+internal const val TRY = 0xFF3FA7D6.toInt()
+internal const val TRY2 = 0xFFFF7A59.toInt()
 
 @Composable
 fun StudioPanel(ed: Editor, modifier: Modifier) {
@@ -259,9 +262,8 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
     val two = second && b.dual != null; val t = if (two) b.dual else b; fun set(n: Brush) { ed.editing = if (two) b.copy(dual = n) else n }
     var loom by remember { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> if (tip == 1) loom = n; set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
-    fun done() { ed.saveBrush(b); if (ed.cfg.brush != b.id) ed.chooseBrush(b); ed.editing = null; ed.panel = Panel.BRUSHES }
-    PanelCard(modifier, "Editor pennello", trailing = { PillButton(Icons.Close, "Chiudi senza salvare", size = 38.dp) { ed.editing = null; ed.panel = Panel.BRUSHES }; PillButton(Icons.Check, "Salva pennello", true, size = 38.dp) { done() } }) {
-        Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(20.dp)).background(skin.raised)) { StrokePreview(ed, b, Modifier.fillMaxSize().padding(8.dp)) }
+    PanelCard(modifier, "Editor pennello", trailing = { PillButton(Icons.Close, "Chiudi senza salvare", size = 38.dp) { ed.endStudio(false) }; PillButton(Icons.Check, "Salva pennello", true, size = 38.dp) { ed.endStudio(true) } }) {
+        BrushPad(ed, b)
         if (b.dual != null) Chips(listOf(false, true), two, { if (it) "Seconda punta" else "Punta principale" }) { second = it; if (it && (group in whole)) group = Group.SHAPE }
         Chips(if (two) Group.entries - whole else Group.entries, group, { it.label }) { group = it }
         Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp)) {
@@ -285,13 +287,14 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             }
             if (group == Group.MATTER && t.on(P.MATTER)) { Label("Grana del materiale"); TipChips(Textures.grains, t.sheen, { set(sheened(t, it)) }) { tip = 2; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (t.sheen.isEmpty()) Text("Se non ne scegli una vale quella del tratto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
             if (group == Group.WET) Text("Attacco: quanto colore resta sulla tela a ogni passaggio. Grado: fa risaltare la trama della punta. Grado e sfocatura valgono anche per lo sfumino; la sfocatura scioglie il colore già steso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.TAPER && t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f) Text("Pressione in punta: agli estremi è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.STABLE) Text("Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PEN) Text("Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
                 Chip("Duplica", icon = Icons.Copy) { ed.editing = ed.twin(b) }
                 if (builtIn) Chip("Ripristina", icon = Icons.Reset) { ed.removeBrush(b); ed.editing = Defaults.brushes.first { it.id == b.id } }
-                else if (ed.library.any { it.id == b.id }) Chip("Elimina", icon = Icons.Trash, danger = true) { ed.removeBrush(b); ed.editing = null; ed.panel = Panel.BRUSHES } }
+                else if (ed.library.any { it.id == b.id }) Chip("Elimina", icon = Icons.Trash, danger = true) { ed.endStudio(false); ed.removeBrush(b) } }
         }
     }
 }
@@ -299,8 +302,8 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
 /** I comandi che adesso non cambierebbero niente non si mostrano. */
 private fun useful(p: P, t: Brush) = when (p) {
     P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN -> t.on(P.GRAIN_MOVING); P.MOTION_EXPR -> t[P.MOTION] > 0f; P.COUNT_J -> t[P.COUNT] >= 2f; P.BLUR_J -> t[P.BLUR] > 0f
-    P.GRAIN_MIN -> t[P.GRAIN_J] + t[P.PRESS_BLEED] + t[P.TILT_BLEED] > 0f; P.TAPER_TIP -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f
-    P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_SIZE, P.TOUCH_OPACITY -> t.on(P.TOUCH_TAPER); P.TOUCH_TIP -> t.on(P.TOUCH_TAPER) && t[P.TOUCH_IN] + t[P.TOUCH_OUT] > 0f
+    P.GRAIN_MIN -> t[P.GRAIN_J] + t[P.PRESS_BLEED] + t[P.TILT_BLEED] > 0f; P.TAPER_TIP, P.TAPER_PRESS -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f
+    P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_SIZE, P.TOUCH_OPACITY -> t.on(P.TOUCH_TAPER); P.TOUCH_TIP, P.TOUCH_PRESS -> t.on(P.TOUCH_TAPER) && t[P.TOUCH_IN] + t[P.TOUCH_OUT] > 0f
     P.DILUTION, P.PULL, P.CHARGE, P.ATTACK, P.WET_J -> t.on(P.WET)
     else -> p.group != Group.MATTER || p == P.MATTER || t.on(P.MATTER) }
 

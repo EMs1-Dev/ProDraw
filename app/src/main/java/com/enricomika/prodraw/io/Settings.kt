@@ -85,6 +85,8 @@ data class Prefs(
     val cropSnap: Boolean = true,
     /** Il contagocce guarda solo il livello attivo, non l'immagine intera. */
     val pickLayer: Boolean = false,
+    /** Le tavolozze a schede, con il nome di ogni colore. */
+    val swatchNames: Boolean = false,
 ) {
     companion object { const val SNAP_ALWAYS = 1500f }
     private val table by lazy { curve?.let(Curve::eval) }
@@ -94,8 +96,6 @@ data class Prefs(
     val handles get() = curve ?: (if (pressure in .97f..1.03f) listOf(0f, .5f, 1f) else listOf(0f, .25f, .5f, .75f, 1f)).map { it to it.pow(pressure) }
 }
 
-/** [main]: si vede sotto tutte le schede del colore, non solo nelle tavolozze. */
-data class Palette(val name: String, val colors: List<Int>, val main: Boolean = false)
 
 /** Colori (ARGB) e il loro posto fra le ombre, 0, e le luci, 1. */
 data class Gradient(val name: String, val stops: List<Pair<Float, Int>>) { companion object { fun even(name: String, vararg c: Long) = Gradient(name, c.mapIndexed { i, x -> i / (c.size - 1f) to x.toInt() }) } }
@@ -119,11 +119,11 @@ class Settings(ctx: Context) {
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
             getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f),
             getFloat("snapSpeed", Prefs.SNAP_ALWAYS), getFloat("undoRate", 9f), getFloat("undoWait", .62f), runCatching { PdfQuality.valueOf(getString("pdfQuality", "BEST")!!) }.getOrDefault(PdfQuality.BEST), getBoolean("dither", true), getBoolean("colorFree", false),
-            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), getBoolean("hoverTune", true), getBoolean("cropSnap", true), getBoolean("pickLayer", false)) }
+            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), getBoolean("hoverTune", true), getBoolean("cropSnap", true), getBoolean("pickLayer", false), getBoolean("swatchNames", false)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
             .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil)
             .putFloat("snapSpeed", p.snapSpeed).putFloat("undoRate", p.undoRate).putFloat("undoWait", p.undoWait).putString("pdfQuality", p.pdf.name).putBoolean("dither", p.dither).putBoolean("colorFree", p.colorFree)
-            .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).putBoolean("pickLayer", p.pickLayer).apply() }
+            .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).putBoolean("pickLayer", p.pickLayer).putBoolean("swatchNames", p.swatchNames).apply() }
 
     private fun points(s: String?) = runCatching { s!!.split(" ").map { it.split(",").let { (x, y) -> x.toFloat() to y.toFloat() } }.takeIf { it.size > 1 } }.getOrNull()
 
@@ -135,8 +135,8 @@ class Settings(ctx: Context) {
     private fun ints(s: String?) = if (s == null) emptyList() else JSONArray(s).let { a -> List(a.length()) { a.getInt(it) } }
 
     var palettes: List<Palette>
-        get() = sp.getString("palettes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { val o = a.getJSONObject(it); Palette(o.getString("n"), ints(o.getString("c")), o.optBoolean("main")) } } } ?: defaultPalettes
-        set(v) = sp.edit().putString("palettes", JSONArray().apply { v.forEach { put(JSONObject().put("n", it.name).put("c", JSONArray(it.colors).toString()).apply { if (it.main) put("main", true) }) } }.toString()).apply()
+        get() = sp.getString("palettes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { val o = a.getJSONObject(it); Palette(o.getString("n"), ints(o.getString("c")), o.optBoolean("main"), o.optJSONArray("k")?.let { k -> List(k.length()) { i -> k.optString(i) } } ?: emptyList()) } } } ?: defaultPalettes
+        set(v) = sp.edit().putString("palettes", JSONArray().apply { v.forEach { put(JSONObject().put("n", it.name).put("c", JSONArray(it.colors).toString()).apply { if (it.main) put("main", true); if (it.names.isNotEmpty()) put("k", JSONArray(it.names)) }) } }.toString()).apply()
 
     /** Pennelli dell'utente e modifiche a quelli di serie (stesso id). */
     var brushes: List<Brush>

@@ -148,6 +148,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var tune by mutableStateOf<Tune?>(null)
     /** Il cartellino sotto il dito mentre si trascina qualcosa dentro un pannello. */
     var ghost by mutableStateOf<Pair<V, String>?>(null)
+    /** Il colore che si sta spostando, accanto al suo nome. */
+    var ghostTint by mutableStateOf<Int?>(null)
 
     /** L'interfaccia è sparita perché si sta disegnando. */
     var tucked by mutableStateOf(false); private set
@@ -179,26 +181,36 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var colorSpot by mutableStateOf(settings.colorSpot); private set
     fun freeColor(at: Pair<Float, Float>?) { colorSpot = at ?: colorSpot; if (at != null) settings.colorSpot = at; if (!prefs.colorFree) { prefs = prefs.copy(colorFree = true); colorOpen = true; if (panel == Panel.COLOR) panel = null } }
     fun dockColor() { prefs = prefs.copy(colorFree = false); panel = Panel.COLOR }
-    fun toggleColor() { if (prefs.colorFree) colorOpen = !colorOpen else panel = if (panel == Panel.COLOR) null else Panel.COLOR }
+    fun toggleColor() { if (prefs.colorFree) colorOpen = !colorOpen else if (panel == Panel.COLOR) shutPanel() else panel = Panel.COLOR }
     val colorShown get() = if (prefs.colorFree) colorOpen else panel == Panel.COLOR
     fun swapTints() { val c = color; chooseColor(second); second = c; settings.second = toShared(c) }
     var history by mutableStateOf(settings.history); private set
     var palettes by mutableStateOf(settings.palettes); private set
     var picking by mutableStateOf(false)
     var loupe by mutableStateOf<Loupe?>(null); private set
-    var editing by mutableStateOf<Brush?>(null)
+    private var editNow by mutableStateOf<Brush?>(null); private var studioTool = Tool.BRUSH; private var trialCfg by mutableStateOf<ToolCfg?>(null)
+    /** Il pennello aperto nell'editor, con i ritocchi non ancora salvati. */
+    var editing: Brush? get() = editNow; set(b) { editNow = b; if (b != null) studioTool = tool else scrawls = emptyList()
+        trialCfg = if (b == null || tools.getValue(tool).brush == b.id) null else trialCfg?.takeIf { it.brush == b.id } ?: ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity) }
+    /** I tratti sul foglio di prova: restano finché l'editor non si chiude, anche passando dai colori. */
+    var scrawls by mutableStateOf(emptyList<com.enricomika.prodraw.engine.Scrawl>()); var padTall by mutableStateOf(false)
+    /** Finché l'editor è aperto si disegna con il pennello che si sta ritoccando: i ritocchi si provano prima di salvarli. */
+    val trying: Brush? get() = editNow?.takeIf { panel == Panel.STUDIO && tool == studioTool }
+    fun endStudio(save: Boolean) { val b = editNow; val c = trialCfg; editing = null; panel = Panel.BRUSHES; if (!save || b == null) return; saveBrush(b); if (c != null) { chooseBrush(b); setCfg(tool, c) } }
+    /** Chiude il pannello aperto; se copriva l'editor dei pennelli con dei ritocchi in corso, quello torna. */
+    fun shutPanel() { panel = if (editNow != null && studioTool == tool && panel != Panel.BRUSHES && panel != Panel.STUDIO) Panel.STUDIO else null }
     var filling by mutableStateOf(false); private set
     val smudging get() = tool == Tool.SMUDGE
 
     private fun applyTheme() { engine.background = if (prefs.light) floatArrayOf(.84f, .84f, .86f) else floatArrayOf(.082f, .082f, .094f); engine.veil = prefs.veil; engine.requestFrame() }
 
-    val cfg get() = tools.getValue(tool)
-    val brush get() = brushOf(cfg.brush)
+    val cfg get() = trialCfg?.takeIf { trying != null } ?: tools.getValue(tool)
+    val brush get() = trying ?: brushOf(cfg.brush)
     fun brushOf(id: String) = library.firstOrNull { it.id == id } ?: Defaults.brush
     /** Ultimi pennelli usati davvero, dal più recente. */
     var recent by mutableStateOf(settings.recent); private set
     private fun useBrush(id: String) { if (recent.firstOrNull() == id) return; recent = (listOf(id) + recent.filter { it != id }).take(16); settings.recent = recent }
-    fun setCfg(t: Tool, c: ToolCfg) { tools[t] = c; settings.setTool(t.name, c.brush, c.size, c.opacity) }
+    fun setCfg(t: Tool, c: ToolCfg) { if (t == tool && trying != null && trialCfg?.brush == c.brush) { trialCfg = c; return }; tools[t] = c; settings.setTool(t.name, c.brush, c.size, c.opacity) }
     fun chooseBrush(b: Brush) { setCfg(tool, ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity)); if (tool == Tool.BRUSH && b.on(com.enricomika.prodraw.brush.P.MATTER)) lights() }
     fun newBrush(set: String = MINE) = Brush(newBrushId(0), "Nuovo pennello", if (set in Defaults.sets && shelf.isEmpty()) MINE else set, custom = true, shelf = shelf, photo = myPhoto, values = mapOf(com.enricomika.prodraw.brush.P.PRESS_SIZE to .5f), author = author, made = System.currentTimeMillis())
     /** Mette sul pennello il nome e la firma di chi usa l'app. */
@@ -207,7 +219,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun signImage(s: String): Bitmap? = if (s.startsWith("file:")) runCatching { android.graphics.BitmapFactory.decodeFile(File(a.filesDir, s.removePrefix("file:")).path) }.getOrNull() else com.enricomika.prodraw.io.Signature.parse(s)?.draw(600, 0xFF000000.toInt())
     fun pickTool(t: Tool) { if (fxPaint && t == Tool.SMUDGE) { message = "Gli effetti si dipingono con il pennello o si tolgono con la gomma"; return }
         if (fxPaint && tool != t) { tool = t; panel = null; return }
-        if (tool == t && (mode == Mode.DRAW || painting)) panel = if (panel == Panel.BRUSHES) null else Panel.BRUSHES else { leaveMode(); tool = t; panel = null } }
+        if (tool == t && (mode == Mode.DRAW || painting)) { if (panel == Panel.BRUSHES) panel = null else if (panel == Panel.STUDIO) endStudio(false) else panel = if (editNow != null && studioTool == t) Panel.STUDIO else Panel.BRUSHES } else { leaveMode(); tool = t; panel = null } }
 
     /** Come [pickTool] ma non apre mai il pannello: per i tasti. */
     fun switchTool(t: Tool) { if (tool != t || mode != Mode.DRAW && !painting) pickTool(t) }
@@ -442,6 +454,11 @@ class Editor(app: Application) : AndroidViewModel(app) {
     val palette get() = palettes.firstOrNull { it.main }
     /** Sceglie la tavolozza al posto [i], o la toglie se era già lei. */
     fun choosePalette(i: Int) = updatePalettes(palettes.mapIndexed { k, p -> p.copy(main = k == i && !p.main) })
+    fun movePalette(from: Int, before: Int) = updatePalettes(Palette.shift(palettes, from, before))
+    fun copyPalette(i: Int) { val p = palettes[i]; val names = palettes.map { it.name }.toSet(); var n = "${p.name} copia"; var k = 2; while (n in names) n = "${p.name} copia ${k++}"; updatePalettes(palettes.toMutableList().apply { add(i + 1, p.copy(name = n, main = false)) }) }
+    /** Porta un colore dentro la stessa tavolozza o in un'altra. */
+    fun moveSwatch(from: Int, i: Int, to: Int, before: Int) { val c = palettes[from].colors.getOrNull(i) ?: return; if (from != to && c in palettes[to].colors) message = "“${palettes[to].name}” aveva già questo colore"
+        updatePalettes(Palette.carry(palettes, from, i, to, before)) }
     fun updatePalettes(p: List<Palette>) { palettes = p; settings.palettes = p }
     private fun useColor() { if (usedColor == color) return; if (usedColor != 0) previousColor = usedColor; usedColor = color; history = (listOf(color) + history.filter { it != color }).take(10); settings.history = history.map(::toShared) }
 
@@ -648,7 +665,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     /** Chiude ciò che è aperto, una cosa alla volta. Falso se non c'era niente da chiudere. */
     fun back(leave: Boolean): Boolean { when {
-        lapseOpen -> lapseOpen = false; quickAt != null -> quickAt = null; panel == Panel.STUDIO -> { editing = null; panel = Panel.BRUSHES }; panel != null -> panel = null; fullscreen -> fullscreen = false; filling -> fillEnd(false); layerChoice != null -> layerChoice = null; finding -> finding = false; picking -> picking = false
+        lapseOpen -> lapseOpen = false; quickAt != null -> quickAt = null; panel == Panel.STUDIO -> endStudio(false); panel != null -> shutPanel(); fullscreen -> fullscreen = false; filling -> fillEnd(false); layerChoice != null -> layerChoice = null; finding -> finding = false; picking -> picking = false
         mode == Mode.TRANSFORM -> endTransform(false); mode == Mode.FILTER -> endFilter(false); mode == Mode.CROP -> endCrop(false); mode == Mode.SHAPE -> endShape(false); mode != Mode.DRAW -> leaveMode(); leave -> close(); else -> return false }; return true }
     fun confirm() { if (mode == Mode.CROP) endCrop(true) else if (mode != Mode.DRAW || filling) leaveMode() }
 
@@ -835,9 +852,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     // ---- tratto ----
     fun penSeen() { if (!prefs.penSeen) prefs = prefs.copy(penSeen = true) }
-    fun diameter(t: Tool = tool, on: Doc? = engine.state.value.doc) = tools.getValue(t).let { brushOf(it.brush).diameter(it.size) }.let { d -> val k = zoomScale(on); if (k == 1f) d else max(d * k, min(d, 1f)) } * inkScale(on)
+    fun diameter(t: Tool = tool, on: Doc? = engine.state.value.doc) = (if (t == tool) brush.diameter(cfg.size) else tools.getValue(t).let { brushOf(it.brush).diameter(it.size) }).let { d -> val k = zoomScale(on); if (k == 1f) d else max(d * k, min(d, 1f)) } * inkScale(on)
     /** Larghezza del pennello in uso, come se la vista non contasse. */
-    var brushWidth: Float get() = brushOf(cfg.brush).diameter(cfg.size); set(d) = setCfg(tool, cfg.copy(size = brushOf(cfg.brush).sizeFor(d)))
+    var brushWidth: Float get() = brush.diameter(cfg.size); set(d) = setCfg(tool, cfg.copy(size = brush.sizeFor(d)))
     /** Con la dimensione legata allo schermo il pennello è quello di sempre a tela intera, e si stringe ingrandendo la vista. */
     private fun zoomScale(d: Doc?): Float = if (!prefs.screenSize || d == null) 1f else (if (solid) 1f / cam.zoom else View2D.fit(d.w, d.h, screen.first, screen.second, inset.first, inset.second).scale / view.scale).coerceAtMost(2f)
     /** Sul modello un pennello copre, in media, gli stessi pixel di texture che coprirebbe in piano. */
@@ -845,10 +862,10 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun snapper(threshold: Float): Snapper? { val g = engine.guide; return if (!solid && guided && g.type != GuideType.NONE && g.type != GuideType.SYMMETRY) Snapper(g, threshold) else null }
     fun strokeBegin(p: Pt, pen: Boolean, eraser: Boolean) {
         stop()
-        fillEnd(true); if (panel != null && panel != Panel.STUDIO) panel = null; drawn = null; quickAt = null; worked(false)
+        fillEnd(true); if (panel != null && panel != Panel.STUDIO) shutPanel(); drawn = null; quickAt = null; worked(false)
         if (cloning) { val c = tools.getValue(Tool.BRUSH); cloneHome = cloneAt; cloneShift = cloneAt - V(p.x, p.y); engine.strokeBegin(Tool.CLONE, brushOf(c.brush), diameter(Tool.BRUSH), c.opacity, color, pen, prefs.smooth, p, cloneAt); return }
-        val t = if (eraser) Tool.ERASER else tool; val c = tools.getValue(t); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); useBrush(c.brush)
-        engine.strokeBegin(t, brushOf(c.brush), diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second)
+        val t = if (eraser) Tool.ERASER else tool; val c = if (t == tool) cfg else tools.getValue(t); val b = if (t == tool) brush else brushOf(c.brush); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); if (library.any { it.id == c.brush }) useBrush(c.brush)
+        engine.strokeBegin(t, b, diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second)
     }
     fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
     fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
@@ -1224,7 +1241,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { val r = withContext(Dispatchers.IO) { runCatching { store.load(id) to store.model(id).takeIf { it.exists() }?.let { Models.load(it) } } }; busy = null
             r.onSuccess { (o, m) -> val (d, g, n, st) = o; val deep = d.depth == 16 && !engine.deepSupported; if (deep) message = "Questo disegno è a 16 bit per canale e la GPU del dispositivo non li gestisce" else openDoc(id, d, g, n, false, st, m) { if (drop) dropCarried(true) } }.onFailure { message = "Non riesco ad aprire il disegno: ${it.message}" } } }
 
-    fun close(then: () -> Unit = {}) { stop(); leaveMode(); panel = null; lapseOpen = false
+    fun close(then: () -> Unit = {}) { stop(); leaveMode(); editing = null; panel = null; lapseOpen = false
         // whenIdle: la conferma di una trasformazione aperta deve entrare nel salvataggio.
         engine.whenIdle { viewModelScope.launch { save { openId = null; engine.close(); applySpace(Space.SRGB); refresh(); then() } } } }
 

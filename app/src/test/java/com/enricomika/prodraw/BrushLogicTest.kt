@@ -40,6 +40,12 @@ class BrushLogicTest {
         // La punta tozza torna piena prima di quella sottile.
         val t = plain.with(P.TAPER_IN, 1f); val at = 12; val r = listOf(0f, .5f, 1f).map { run(t.with(P.TAPER_TIP, it))[at][0] to run(t.with(P.TAPER_TIP, it)).minBy { d -> abs(d[0] - 200f) }[2] }.map { it.second }; assertTrue("$r", r[0] < r[1] && r[1] < r[2]) }
 
+    @Test fun taperCanWorkThroughPressure() { val b = plain.with(P.TAPER_IN, .5f).with(P.TAPER_OUT, .5f).with(P.TAPER_SIZE, 1f); val k = b.with(P.TAPER_PRESS, 1f)
+        assertTrue("senza legami con la pressione non cambia niente", run(k, total = 1000f).all { abs(it[2] - 20f) < .01f })
+        val r = run(k.with(P.PRESS_SIZE, 1f), total = 1000f); assertTrue("${r[1][2]}", r[1][2] < 5f && r[r.size - 2][2] < 5f); assertEquals(20f, r[r.size / 2][2], .01f)
+        assertTrue("a metà strada", run(b.with(P.PRESS_SIZE, 1f).with(P.TAPER_PRESS, .5f), total = 1000f)[0][2] in 9f..12f); assertEquals("a zero non c'è", 20f, run(b.with(P.PRESS_SIZE, 1f), total = 1000f)[0][2], .01f)
+        assertEquals(.7f, plain.with(P.TOUCH_TAPER, 1f).with(P.TOUCH_PRESS, .7f).forFinger()[P.TAPER_PRESS]) }
+
     /** Quanto copre il tratto in un punto, sommando i timbri che ci passano sopra. */
     private fun cover(l: List<FloatArray>, x: Float = 495f) = 1f - l.filter { abs(it[0] - x) < it[2] }.fold(1f) { a, d -> a * (1f - d[5]) }
 
