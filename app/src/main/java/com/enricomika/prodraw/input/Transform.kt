@@ -40,8 +40,12 @@ data class View2D(val scale: Float = 1f, val rot: Float = 0f, val tx: Float = 0f
 
 enum class TMode(val label: String) { FREE("Libera"), UNIFORM("Uniforme"), DISTORT("Distorci"), WARP("Altera") }
 
-/** Riquadro in trasformazione: quattro angoli (alto sx, alto dx, basso dx, basso sx) e, per Altera, una maglia quadrata di punti di controllo. */
-data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: List<V>, val warp: List<V>? = null) {
+/**
+ * Riquadro in trasformazione: quattro angoli (alto sx, alto dx, basso dx, basso sx) e, per Altera, una maglia quadrata di punti di controllo.
+ * [tex]: a quali punti dell'originale corrispondono gli angoli, se il riquadro è stato girato attorno al contenuto. [hull]: il contorno del contenuto, nell'originale.
+ * [depth]: per ogni punto della maglia, se dove si ripiega sta dietro (-1), in mezzo o davanti (1).
+ */
+data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: List<V>, val warp: List<V>? = null, val tex: List<V>? = null, val hull: List<V> = rect(src), val depth: List<Int>? = null) {
     val center get() = quad.reduce(V::plus) * .25f
     val rotateHandle: V get() { val top = mid(0); val out = top - center; val l = max(out.len, 1f); return top + out * (1f / l) }
     fun mid(i: Int) = (quad[i] + quad[(i + 1) % 4]) * .5f
@@ -82,7 +86,9 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
     /** Punti di controllo per lato della maglia; 0 se non c'è. */
     val side get() = warp?.let { sqrt(it.size.toFloat()).roundToInt() } ?: 0
     /** La maglia di [n] punti per lato. Se ce n'era già una resta la sua forma, ripresa con i punti nuovi. */
-    fun startWarp(n: Int = side.coerceAtLeast(4)): TransformBox = if (side == n) this else copy(warp = List(n * n) { val u = it % n / (n - 1f); val v = it / n / (n - 1f); if (warp == null) bil(u, v) else surface(warp, side, u, v) })
+    fun startWarp(n: Int = side.coerceAtLeast(4)): TransformBox = if (side == n) this else copy(warp = List(n * n) { val u = it % n / (n - 1f); val v = it / n / (n - 1f); if (warp == null) bil(u, v) else surface(warp, side, u, v) }, depth = depth?.let { d -> val m = side; List(n * n) { d[(it / n / (n - 1f) * (m - 1)).roundToInt() * m + (it % n / (n - 1f) * (m - 1)).roundToInt()] } })
+    /** Il punto [i] della maglia davanti (1), in mezzo (0) o dietro (-1). */
+    fun layer(i: Int, z: Int) = copy(depth = List(side * side) { if (it == i) z else depth?.get(it) ?: 0 }.takeIf { l -> l.any { it != 0 } })
     fun dragWarp(i: Int, to: V): TransformBox { val b = startWarp(); val n = b.side; val w = b.warp!!.toMutableList(); val d = to - w[i]; w[i] = to
         // Muovendo un angolo i punti vicini lo seguono, così la maglia non si accartoccia.
         val x = i % n; val y = i / n; if (x % (n - 1) == 0 && y % (n - 1) == 0) { val p = if (x == 0) 1 else x - 1; val q = if (y == 0) 1 else y - 1; for (k in listOf(y * n + p, q * n + x, q * n + p)) w[k] = w[k] + d * .66f }
@@ -90,25 +96,43 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
 
     private fun bil(u: Float, v: Float) = (quad[0] * (1 - u) + quad[1] * u) * (1 - v) + (quad[3] * (1 - u) + quad[2] * u) * v
 
+    // Capovolgendo cambia quale punto dell'originale finisce dove; la profondità segue i suoi punti.
     fun flip(horizontal: Boolean) = if (horizontal) copy(quad = listOf(quad[1], quad[0], quad[3], quad[2]), warp = warp?.let { w -> val n = side; List(n * n) { w[it / n * n + n - 1 - it % n] } })
         else copy(quad = listOf(quad[3], quad[2], quad[1], quad[0]), warp = warp?.let { w -> val n = side; List(n * n) { w[(n - 1 - it / n) * n + it % n] } })
 
+    private val pins get() = tex ?: rect(src)
+    /** Largo [w] e alto [h], fermo al centro. */
+    fun sized(w: Float, h: Float): TransformBox = if (width < .01f || height < .01f) this else scaleAxes(w / width, h / height, center)
+    /** Il riquadro girato fino a [a] attorno al contenuto, che resta dov'è. Nullo se è deformato. */
+    fun framed(a: Float): TransformBox? { val m = affine() ?: return null; val det = m[0] * m[3] - m[2] * m[1]; if (abs(det) < 1e-9f) return null
+        val e = V(cos(a), sin(a)); val n = V(-e.y, e.x); val p = hull.map { V(m[0] * it.x + m[2] * it.y + m[4], m[1] * it.x + m[3] * it.y + m[5]) }
+        val x = p.map { it.x * e.x + it.y * e.y }; val y = p.map { it.x * n.x + it.y * n.y }; val l = x.min(); val r = max(x.max(), l + 1f); val t = y.min(); val b = max(y.max(), t + 1f)
+        val q = listOf(e * l + n * t, e * r + n * t, e * r + n * b, e * l + n * b)
+        return copy(quad = q, tex = q.map { val dx = it.x - m[4]; val dy = it.y - m[5]; V((dx * m[3] - dy * m[2]) / det, (dy * m[0] - dx * m[1]) / det) }) }
+
     /** La stessa trasformazione come [a, b, c, d, tx, ty] sulla tela; nulla se deforma (distorsione, prospettiva, maglia). */
     fun affine(): FloatArray? { if (warp != null) return null; val e = quad[0] - quad[1] + quad[2] - quad[3]; if (e.len > .5f) return null
-        val u = (quad[1] - quad[0]) * (1f / src.w); val v = (quad[3] - quad[0]) * (1f / src.h); val t = quad[0] - u * src.l.toFloat() - v * src.t.toFloat(); return floatArrayOf(u.x, u.y, v.x, v.y, t.x, t.y) }
+        val p = quad[1] - quad[0]; val q = quad[3] - quad[0]; val a = pins[1] - pins[0]; val b = pins[3] - pins[0]; val k = a.x * b.y - a.y * b.x; if (abs(k) < 1e-9f) return null
+        val u = (p * b.y - q * a.y) * (1f / k); val v = (q * a.x - p * b.x) * (1f / k); val t = quad[0] - u * pins[0].x - v * pins[0].y; return floatArrayOf(u.x, u.y, v.x, v.y, t.x, t.y) }
 
-    fun reset() = copy(quad = rect(src), warp = null)
+    fun reset() = copy(quad = rect(src), warp = null, tex = null, depth = null)
     fun fitTo(w: Int, h: Int): TransformBox { val k = min(w / width, h / height); val r = reset(); val c = r.center; return r.scale(k * width / max(1f, r.width), c).move(V(w / 2f, h / 2f) - c) }
 
     /** Triangoli per il motore: x·w, y·w, w, u, v. */
     fun mesh(): FloatArray {
-        val u0 = src.l.toFloat() / texW; val v0 = src.t.toFloat() / texH; val du = src.w.toFloat() / texW; val dv = src.h.toFloat() / texH
+        val t0 = pins[0]; val ta = pins[1] - t0; val tb = pins[3] - t0
+        fun tu(u: Float, v: Float) = (t0.x + ta.x * u + tb.x * v) / texW
+        fun tv(u: Float, v: Float) = (t0.y + ta.y * u + tb.y * v) / texH
         val w = warp
         if (w != null) {
             val m = side; val n = (m - 1) * 8; val o = FloatArray(n * n * 30); var k = 0
             val g = Array(n + 1) { y -> Array(n + 1) { x -> surface(w, m, x / n.toFloat(), y / n.toFloat()) } }
-            fun put(x: Int, y: Int) { val p = g[y][x]; o[k++] = p.x; o[k++] = p.y; o[k++] = 1f; o[k++] = u0 + du * x / n; o[k++] = v0 + dv * y / n }
-            for (y in 0 until n) for (x in 0 until n) { put(x, y); put(x + 1, y); put(x, y + 1); put(x + 1, y); put(x + 1, y + 1); put(x, y + 1) }
+            fun put(x: Int, y: Int) { val p = g[y][x]; o[k++] = p.x; o[k++] = p.y; o[k++] = 1f; o[k++] = tu(x.toFloat() / n, y.toFloat() / n); o[k++] = tv(x.toFloat() / n, y.toFloat() / n) }
+            // Chi si disegna dopo copre: le caselle vicine ai punti portati davanti vanno per ultime.
+            val z = depth; val cells = (0 until n * n).toMutableList(); if (z != null) {
+                fun deep(i: Int): Float { val fx = (i % n + .5f) / 8; val fy = (i / n + .5f) / 8; val x = fx.toInt(); val y = fy.toInt(); val a = fx - x; val b = fy - y; val d = { q: Int, r: Int -> z[r * m + q].toFloat() }; return (d(x, y) * (1 - a) + d(x + 1, y) * a) * (1 - b) + (d(x, y + 1) * (1 - a) + d(x + 1, y + 1) * a) * b }
+                val key = FloatArray(n * n, ::deep); cells.sortBy { key[it] } }
+            for (i in cells) { val x = i % n; val y = i / n; put(x, y); put(x + 1, y); put(x, y + 1); put(x + 1, y); put(x + 1, y + 1); put(x, y + 1) }
             return o
         }
         val (a, b, c, d) = quad
@@ -118,7 +142,7 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         if (min(1 + g, min(1 + h, 1 + g + h)) <= .02f) { g = 0f; h = 0f } // quadrilatero non convesso
         val ws = floatArrayOf(1f, 1 + g, 1 + g + h, 1 + h); val us = floatArrayOf(0f, 1f, 1f, 0f); val vs = floatArrayOf(0f, 0f, 1f, 1f)
         val o = FloatArray(30); var k = 0
-        for (i in intArrayOf(0, 1, 2, 0, 2, 3)) { o[k++] = quad[i].x * ws[i]; o[k++] = quad[i].y * ws[i]; o[k++] = ws[i]; o[k++] = u0 + du * us[i]; o[k++] = v0 + dv * vs[i] }
+        for (i in intArrayOf(0, 1, 2, 0, 2, 3)) { o[k++] = quad[i].x * ws[i]; o[k++] = quad[i].y * ws[i]; o[k++] = ws[i]; o[k++] = tu(us[i], vs[i]); o[k++] = tv(us[i], vs[i]) }
         return o
     }
 
@@ -134,7 +158,11 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
 
     companion object {
         fun rect(r: IRect) = listOf(V(r.l.toFloat(), r.t.toFloat()), V(r.r.toFloat(), r.t.toFloat()), V(r.r.toFloat(), r.b.toFloat()), V(r.l.toFloat(), r.b.toFloat()))
-        fun of(b: IRect, tw: Int, th: Int) = TransformBox(b, tw, th, rect(b))
+        fun of(b: IRect, tw: Int, th: Int, hull: List<V> = rect(b)) = TransformBox(b, tw, th, rect(b), hull = hull)
+        /** Il contorno convesso di [p]. */
+        fun hull(p: List<V>): List<V> { val s = p.distinct().sortedWith(compareBy({ it.x }, { it.y })); if (s.size < 3) return s
+            fun half(l: List<V>): List<V> { val o = ArrayList<V>(); for (q in l) { while (o.size > 1 && (o[o.size - 1] - o[o.size - 2]).let { a -> val b = q - o[o.size - 2]; a.x * b.y - a.y * b.x } <= 0) o.removeAt(o.size - 1); o += q }; return o.dropLast(1) }
+            return half(s) + half(s.asReversed()) }
         fun snapAngle(a: Float): Float { val s = (PI / 12).toFloat(); return round(a / s) * s }
     }
 }

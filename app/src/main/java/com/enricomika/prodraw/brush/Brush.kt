@@ -128,15 +128,17 @@ data class Brush(
     val sign: String = "",
     /** Com'era quando si è creato il punto di ripristino. */
     val back: Brush? = null,
+    /** La libreria in cui sta; vuoto per quella principale. */
+    val shelf: String = "",
 ) {
     /** Solo ciò che cambia il tratto. */
-    val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null)
+    val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null, shelf = "")
     /** Le immagini che usa, con quelle della seconda punta e del punto di ripristino. */
     val files: List<String> get() = (listOf(shape, grain, sheen, sign) + dual?.files.orEmpty() + back?.files.orEmpty()).filter { it.startsWith("file:") }
     /** Metallo e ruvidità scritti come un colore, se il pennello li dipinge. */
     val finish: Int? get() = if (!on(P.MATTER)) null else (255 shl 24) or ((this[P.METAL] * 255 + .5f).toInt() shl 16) or ((this[P.ROUGH] * 255 + .5f).toInt() shl 8)
     /** Dove compare nell'elenco: i pennelli di serie ritoccati e copiati stanno tra i personali. */
-    val category get() = if (custom && set in Defaults.sets) MINE else set
+    val category get() = if (custom && shelf.isEmpty() && set in Defaults.sets) MINE else set
     operator fun get(p: P) = values[p] ?: p.def
     fun on(p: P) = get(p) > .5f
     fun with(p: P, v: Float) = copy(values = values + (p to v))

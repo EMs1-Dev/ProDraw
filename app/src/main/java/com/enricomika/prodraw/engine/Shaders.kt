@@ -176,7 +176,7 @@ vec2 here(){ vec2 s=vE.xy/vE.w/uScreen; if(any(lessThan(s,vec2(0.)))||any(greate
  if(P[4]>.5) a*=smoothstep(0.,1.,dot(d,vec2(cos(P[1]),sin(P[1])))/(length(uScreen)*.35)); float len=length(d)*a; if(len<.5){ o=L; return; }
  float z=max(log2(len/40.*float(textureSize(uShot,0).x)/uScreen.x),0.),w=0.; vec4 S=vec4(0.); for(float i=0.;i<48.;i++){ vec2 u=(c+d*(1.-a*((i+.5)/48.-.5)))/uScreen; if(on(u)){ S+=textureLod(uShot,u,z); w+=1.; } }
  vec4 r=mix(L,w>0.?S/w:L,smoothstep(.5,2.5,len)); o=uHasSel?mix(L,r,texelFetch(uSel,q,0).r):r; }"""
-    const val CAST_WARP_FS = CAST + """void main(){ vec2 s=here(); ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uLayer,q,0); vec2 d=texture(uDisp,s).xy,u=s+d/uScreen; vec4 r=on(u)?mix(L,textureLod(uShot,u,0.),smoothstep(.1,1.2,length(d))):L; o=uHasSel?mix(L,r,texelFetch(uSel,q,0).r):r; }"""
+    const val CAST_WARP_FS = CAST + """uniform float uAmount; void main(){ vec2 s=here(); ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uLayer,q,0); vec2 d=texture(uDisp,s).xy*uAmount,u=s+d/uScreen; vec4 r=on(u)?mix(L,textureLod(uShot,u,0.),smoothstep(.1,1.2,length(d))):L; o=uHasSel?mix(L,r,texelFetch(uSel,q,0).r):r; }"""
 
     /** Il modello steso sulla texture: ogni pixel sa dove cade sullo schermo. */
     const val UNFOLD_VS = "#version 300 es\n" + """
@@ -244,7 +244,7 @@ layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform vec2 uSize; 
     const val MESH_FS = HEAD + """
 in vec2 vUv; uniform sampler2D uTex; uniform int uInterp; out vec4 o;
 vec4 cub(float v){ vec4 n=vec4(1.,2.,3.,4.)-v; vec4 s=n*n*n; float x=s.x,y=s.y-4.*s.x,z=s.z-4.*s.y+6.*s.x,w=6.-x-y-z; return vec4(x,y,z,w)/6.; }
-void main(){ vec2 z=vec2(textureSize(uTex,0)); if(uInterp==0){ o=texelFetch(uTex,ivec2(clamp(vUv*z,vec2(0.),z-1.)),0); return; }
+void main(){ if(any(lessThan(vUv,vec2(0.)))||any(greaterThan(vUv,vec2(1.)))){ o=vec4(0.); return; } vec2 z=vec2(textureSize(uTex,0)); if(uInterp==0){ o=texelFetch(uTex,ivec2(clamp(vUv*z,vec2(0.),z-1.)),0); return; }
  if(uInterp==2){ vec2 c=vUv*z-.5,f=fract(c); c-=f; vec4 x=cub(f.x),y=cub(f.y); vec4 k=c.xxyy+vec2(-.5,1.5).xyxy; vec4 s=vec4(x.xz+x.yw,y.xz+y.yw); vec4 u=(k+vec4(x.yw,y.yw)/s)/z.xxyy;
   vec4 a=texture(uTex,u.xz),b=texture(uTex,u.yz),e=texture(uTex,u.xw),g=texture(uTex,u.yw); float sx=s.x/(s.x+s.y),sy=s.z/(s.z+s.w); o=mix(mix(g,e,sx),mix(b,a,sx),sy); return; }
  o=texture(uTex,vUv); }"""
@@ -273,6 +273,8 @@ void main(){ vec2 p=gl_FragCoord.xy*uCanvasScale; vec2 r=p-uC; float t=clamp(1.-
  else if(uKind==6){ vec2 n=vec2(-uV.y,uV.x); q=p+n*dot(r,n)*m*.1; }
  // Distorsione: la spinta cambia direzione e lunghezza da un punto all'altro, come in un liquido mosso.
  if(uWild>0.&&uKind!=7){ vec2 n=(vn2(p/max(uR*.22,3.))+vn2(p/max(uR*.09,2.)+31.)*.5)/1.5-.5; float a=n.x*uWild*7.,c=cos(a),s=sin(a); vec2 e=q-p; q=p+vec2(e.x*c-e.y*s,e.x*s+e.y*c)*max(1.+n.y*uWild*2.5,0.); }
+ // 8: solo la quantità di tutto ciò che si è già spostato.
+ if(uKind==8){ o=texture(uDisp,p/uCanvasScale/uDispSize).xy*uS; return; }
  vec2 d=texture(uDisp,q/uCanvasScale/uDispSize).xy; o=uKind==7?d*(1.-m*.2):q-p+d; }"""
 
     private const val FILTER = HEAD + BLEND + """
@@ -310,5 +312,5 @@ for(int j=0;j<(P[3]<.5?1:3);j++){ float a=0.,g=.5,t=0.; vec2 z=w+float(j)*vec2(3
 vec3 res=vec3(0.); for(int i=0;i<3;i++){ float a=P[1]+radians(float(i)*30.+15.); mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 g=m*uv/s; vec2 ce=(floor(g)+.5)*s*m; float r=sqrt(1.-un(at(ce))[i])*.72; res[i]=smoothstep(-.06,.06,length(fract(g)-.5)-r);} return vec4(res*c.a,c.a);""")
     val CHROMA = fx("""vec2 d=P[1]<.5?(uv/sz-.5)*2.*P[0]:vec2(cos(P[2]),sin(P[2]))*P[0]; vec4 a=at(uv+d),b=at(uv),c=at(uv-d); return vec4(a.r,b.g,c.b,max(b.a,max(a.a,c.a)));""")
     val GLITCH = fx("""float bs=max(P[1],2.); float row=floor(uv.y/bs); float n=h21(vec2(row,floor(P[2]*50.))); float n2=h21(vec2(row,7.+floor(P[2]*50.))); float s=n2>.55?(n-.5)*2.*P[0]:0.; float k=P[0]*.12; vec4 a=at(uv+vec2(s+k,0.)),b=at(uv+vec2(s,0.)),c=at(uv+vec2(s-k,0.)); vec4 r=vec4(a.r,b.g,c.b,max(b.a,max(a.a,c.a))); return r*(1.-P[3]*.4*step(.5,fract(uv.y/4.)));""")
-    val WARP = fx("""vec2 d=texture(uAux,uv/sz).xy; return at(uv+d);""")
+    val WARP = fx("""vec2 d=texture(uAux,uv/sz).xy*P[0]; return at(uv+d);""")
 }

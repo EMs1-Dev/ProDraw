@@ -2,6 +2,27 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.8 - 2026-12-27
+
+### Novità
+- **Trasforma a numeri**: larghezza, altezza e angolo si scrivono, con le proporzioni legate o libere. Si apre dal righello o toccando una maniglia.
+- **Annulla in Trasforma** un passo alla volta, con i pulsanti o con i soliti gesti, senza uscire.
+- **Riquadro da girare da solo** in Trasforma, per allinearlo a un contenuto inclinato, e da raddrizzare.
+- **Altera**: quando la griglia si ripiega si sceglie, punto per punto, se quella parte sta davanti, in mezzo o dietro.
+- **Livello dal tocco**: un tocco sulla tela sceglie il livello che c'è in quel punto, con un elenco se sono più di uno. È anche un'azione per i gesti e il menu rapido.
+- **Contagocce** su tutta l'immagine o solo sul livello attivo. Un secondo dito passa dall'uno all'altro.
+- **Ultima selezione** da riprendere, tenendo premuto Selezione o dalla sua barra.
+- **Librerie di pennelli**: se ne creano altre oltre a quella di ProDraw, e pennelli e raccolte si spostano o si copiano dall'una all'altra.
+- **Cestino dei pennelli**: quelli eliminati si recuperano entro 30 giorni.
+- **Recenti**: i pennelli si fissano in cima, si tolgono uno a uno o si svuotano tutti.
+- **Stesso pennello** su pennello, sfumino e gomma, tenendo premuta l'icona dello strumento.
+- **Colori da trascinare** dal pannello alla tela per riempire, da cronologia, tavolozze e armonie. La cronologia si può svuotare.
+- **Fluidifica**: un cursore riduce tutta la deformazione fatta, e un pulsante la azzera.
+
+### Problemi risolti
+- In Trasforma, un secondo dito appoggiato durante il trascinamento lasciava il riquadro spostato a metà.
+- Aprire e chiudere Trasforma senza muovere nulla lasciava un passo vuoto da annullare e toglieva la selezione.
+
 ## 0.7 - 2026-12-27
 
 ### Novità

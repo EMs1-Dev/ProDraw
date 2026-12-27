@@ -58,6 +58,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -102,9 +106,9 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
     // Il pannello ancorato si stacca trascinandolo per il titolo, e resta dove lo si lascia.
     val dens = androidx.compose.ui.platform.LocalDensity.current; var pull by remember { mutableStateOf(Offset.Zero) }; val spot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }; val home = { spot[0]?.takeIf { it.isAttached }?.positionInParentBox() ?: Offset.Zero }
     val grip = if (free) handle else Modifier.pointerInput(Unit) { detectDragGestures(onDragCancel = { pull = Offset.Zero }, onDragEnd = { val p = pull; pull = Offset.Zero; val o = home() + p; if (p.getDistance() > 32.dp.toPx()) with(dens) { ed.freeColor(o.x.toDp().value to o.y.toDp().value) } }) { c, d -> c.consume(); pull += d } }.semantics { contentDescription = "Trascina per staccare il pannello dei colori" }
-    PanelCard(if (free) modifier else modifier.onGloballyPositioned { spot[0] = it }.graphicsLayer { translationX = pull.x; translationY = pull.y }, "Colore", handle = grip, trailing = {
+    PanelCard((if (free) modifier else modifier).onGloballyPositioned { val r = it.boundsInRoot(); ed.colorArea = floatArrayOf(r.left, r.top, r.right, r.bottom) }.let { m -> if (free) m else m.onGloballyPositioned { spot[0] = it }.graphicsLayer { translationX = pull.x; translationY = pull.y } }, "Colore", handle = grip, trailing = {
         if (!ed.onSecond) Row(Modifier.clip(CircleShape).border(1.dp, skin.line, CircleShape)) {
-            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.tint)).semantics { contentDescription = "Colore attuale" })
+            Box(Modifier.swatch(ed, ed.tint).size(44.dp, 30.dp).background(paint(ed.tint)).semantics { contentDescription = "Colore attuale" })
             Box(Modifier.size(44.dp, 30.dp).background(paint(ed.previousColor)).clickable { ed.swapColor() }.semantics { contentDescription = "Colore precedente" }) }
         Box(Modifier.size(4.dp)); if (free) { PillButton(Icons.Pin, "Riattacca il pannello dei colori", true, size = 34.dp) { ed.dockColor() }; PillButton(Icons.Close, "Chiudi i colori", size = 34.dp) { ed.toggleColor() } } else PillButton(Icons.Pin, "Stacca il pannello dei colori", size = 34.dp) { val o = home(); with(dens) { ed.freeColor(ed.colorSpot ?: (o.x.toDp().value - 24 to o.y.toDp().value + 24)) } }
     }) {
@@ -136,9 +140,17 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
                 CTab.PALETTES -> Palettes(ed, share)
             }
         }
-        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { for (c in ed.history) Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) } }
+        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (c in ed.history) Box(Modifier.swatch(ed, c, true).weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) }; PillButton(Icons.Trash, "Svuota la cronologia dei colori", size = 32.dp, tint = skin.dim) { ed.clearHistory() } }
     }
 }
+
+/** Un campione che si può trascinare sulla tela per riempire. Dentro un elenco che scorre si parte di lato; [any]: da ogni parte. */
+private fun Modifier.swatch(ed: Editor, c: Int, any: Boolean = false) = composed { var at by remember { mutableStateOf(Offset.Zero) }
+    onGloballyPositioned { at = it.positionInRoot() }.pointerInput(c, any) { awaitEachGesture { val d = awaitFirstDown(false); var on = false
+        try { while (true) { val e = awaitPointerEvent(if (on) PointerEventPass.Main else PointerEventPass.Initial).changes.firstOrNull { it.id == d.id } ?: break; val m = e.position - d.position
+            if (!on && m.getDistance() > viewConfiguration.touchSlop && e.pressed) { if (any || kotlin.math.abs(m.x) > kotlin.math.abs(m.y)) on = true else break }
+            if (!e.pressed) { if (on) { e.consume(); ed.tintDrop() }; break }
+            if (on) { val p = at + e.position; ed.tintDrag = com.enricomika.prodraw.engine.V(p.x, p.y) to c; e.consume() } } } finally { ed.tintDrag = null } } } }
 
 /** Posto nella pagina dell'editor, tolto il margine che la circonda. */
 private fun androidx.compose.ui.layout.LayoutCoordinates.positionInParentBox(): Offset { var p: androidx.compose.ui.layout.LayoutCoordinates = this; while (true) { val q = p.parentLayoutCoordinates ?: break
@@ -204,7 +216,7 @@ private fun HarmonyTab(ed: Editor, hsv: List<Float>, set: (Float, Float, Float) 
         val r = size.width * .48f; drawCircle(sweep, r); drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = r), r); drawCircle(Color.Black.copy(alpha = 1 - hsv[2]), r)
         for (t in listOf(0f) + kind.turns) { val a = (hsv[0] + t) * 2 * PI.toFloat(); knob(center + Offset(cos(a), sin(a)) * (r * hsv[1]), paint(hsvToRgb(hsv[0] + t, hsv[1], hsv[2])), (if (t == 0f) 15 else 11).dp.toPx()) } }
     Bar("L", hsv[2], "${(hsv[2] * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(hsv[0], hsv[1], 1f)))) { set(hsv[0], hsv[1], it) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf(0f) + kind.turns) { val c = hsvToRgb(hsv[0] + t, hsv[1], hsv[2]); Box(Modifier.size(44.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf(0f) + kind.turns) { val c = hsvToRgb(hsv[0] + t, hsv[1], hsv[2]); Box(Modifier.swatch(ed, c).size(44.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }) } }
     Chips(Harmony.entries, kind, { it.label }) { kind = it }
 }
 
@@ -228,8 +240,8 @@ private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
                 PillButton(Icons.Share, "Condividi tavolozza", size = 34.dp) { ed.exportPalette(p, share) }
                 PillButton(Icons.Trash, "Elimina tavolozza", size = 34.dp) { upd(i, null) } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (c in p.colors) Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseTint(ed.fromShared(c)) }) }
+                for (c in p.colors) Box(Modifier.swatch(ed, ed.fromShared(c)).size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseTint(ed.fromShared(c)) }) }
         }
     } }
-    Text("Tieni premuto un colore per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
+    Text("Trascina un colore di lato, fino al disegno, per riempire. Tienilo premuto per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
 }

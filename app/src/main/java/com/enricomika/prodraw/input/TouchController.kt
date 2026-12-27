@@ -120,14 +120,16 @@ class TouchController(private val view: View, private val ed: Editor) {
             begin(e, i, id, !mouse)
             return
         }
+        // Mentre si sceglie un colore un altro dito cambia dove lo si legge.
+        if (state == S.PICK && drawId >= 0) { if (now - lastPen >= PALM_MS || drawPen && e.getTouchMajor(i) <= PALM_MM * mm) { ed.haptic(); ed.pickFrom(!ed.prefs.pickLayer) }; return }
         if (drawPen && drawId >= 0) { if (e.getTouchMajor(i) <= PALM_MM * mm) shapeModifier(true); return }
         if ((state == S.IDLE || state == S.TUNE) && overhead(now)) { tuneDown(e, i, id, now); return }
         if (now - lastPen < PALM_MS || e.getTouchMajor(i) > PALM_MM * mm) return
         fingers[id] = Finger(x, y, x, y, now)
-        if (fingers.size == 1 && state == S.IDLE && ed.panel != null && ed.panel != Panel.STUDIO && ed.prefs.tapOutside && !ed.picking) { outside = true; gestureStart = now; maxFingers = 1; gestureMoved = false; return }
+        if (fingers.size == 1 && state == S.IDLE && ed.panel != null && ed.panel != Panel.STUDIO && ed.prefs.tapOutside && !ed.picking && !ed.finding) { outside = true; gestureStart = now; maxFingers = 1; gestureMoved = false; return }
         when {
             fingers.size == 1 && state == S.IDLE -> {
-                if (ed.picking || (ed.mode != Mode.DRAW && (!ed.painting || ed.onHandle(V(x, y)))) || fingerDraws()) begin(e, i, id, false)
+                if (ed.picking || ed.finding || (ed.mode != Mode.DRAW && (!ed.painting || ed.onHandle(V(x, y)))) || fingerDraws()) begin(e, i, id, false)
                 else if (ed.solid) { ed.untuck(); state = S.PAN; drawId = id; drawPen = false; camWas = ed.cam; lastScreen = V(x, y) }
                 else { ed.untuck(); gestureStart = now; maxFingers = 1; gestureMoved = false }
             }
@@ -173,6 +175,7 @@ class TouchController(private val view: View, private val ed: Editor) {
         if (ed.solid && !pen && ed.mode == Mode.DRAW && !ed.picking && !ed.onModel(s)) { state = S.PAN; return } // fuori dal modello il dito lo gira
         if (ed.panning || e.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { state = S.PAN; return }
         if (button && ed.prefs.penButton == 3) { state = S.DEAD; ed.run(Act.QUICK, s); return }
+        if (ed.finding) { state = S.DEAD; ed.findLayer(s); return }
         if (ed.picking || (button && ed.prefs.penButton == 0)) { state = S.PICK; ed.pickAt(s, c); return }
         val paint = ed.painting && !ed.onHandle(s); clone = paint && ed.cloning
         if (ed.mode != Mode.DRAW && !paint) { state = S.TOOL; ed.toolDown(c, s, pen); return }
@@ -240,7 +243,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     private val pickTimer = Runnable {
         if (state != S.STROKE || moved) return@Runnable
         ed.engine.strokeCancel(); inked(); ed.haptic(); val a = ed.gestures[Gesture.HOLD1] ?: Act.PICK
-        if (a != Act.PICK) { state = S.DEAD; ed.run(a, anchor); return@Runnable }
+        if (a != Act.PICK) { state = S.DEAD; ed.run(a, anchor, true); return@Runnable }
         state = S.PICK; ed.pickAt(anchor, ed.view.toCanvas(anchor.x, anchor.y))
     }
 
@@ -278,7 +281,7 @@ class TouchController(private val view: View, private val ed: Editor) {
         if (state == S.GESTURE) {
             if (fingers.isEmpty()) endGesture(e.eventTime) else if (gestureMoved && maxFingers == 2) { if (!gestureDone) quickPinch(e.eventTime); gestureDone = true } else if (gestureMoved) gestureDone = true
         } else if (state == S.IDLE && f.t0 == gestureStart) { maxFingers = 0
-            if (!canceled && ed.mode == Mode.DRAW && hypot(f.x - f.x0, f.y - f.y0) < slop && e.eventTime - f.t0 < 300 && now(e)) ed.run(ed.gestures[Gesture.TAP1] ?: Act.NONE, V(f.x, f.y)) }
+            if (!canceled && ed.mode == Mode.DRAW && hypot(f.x - f.x0, f.y - f.y0) < slop && e.eventTime - f.t0 < 300 && now(e)) ed.run(ed.gestures[Gesture.TAP1] ?: Act.NONE, V(f.x, f.y), true) }
     }
 
     /** Vero se la penna non era vicina: altrimenti il tocco è del palmo. */

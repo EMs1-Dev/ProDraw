@@ -119,6 +119,7 @@ fun LayersPanel(ed: Editor, modifier: Modifier) {
     PanelCard(modifier, "Livelli", trailing = {
         Text("${doc.layers.size}/${remember(doc.w, doc.h, doc.depth) { e.maxLayers(doc.w, doc.h) }}", color = skin.dim, fontSize = 13.sp)
         PillButton(Icons.Pick, "Scegli più livelli", picking, size = 38.dp) { if (picking) { multi = false; ed.picked = emptySet() } else { multi = true; open = null } }
+        PillButton(Icons.Find, "Scegli un livello toccando la tela", size = 38.dp) { ed.run(com.enricomika.prodraw.Act.FIND_LAYER) }
         if (ed.hasModel) PillButton(Icons.Shine, "Nuovo livello di materiale", size = 38.dp) { e.addMaterial() }
         PillButton(Icons.Plus, "Nuovo livello", size = 38.dp) { e.addLayer() }
     }) {
@@ -199,7 +200,7 @@ private fun LayerRow(ed: Editor, l: Layer, active: Boolean, maskActive: Boolean,
 }
 
 @Composable
-private fun Thumb(b: Bitmap?, ring: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFBFBFC6)).border(if (ring) 2.dp else 0.dp, if (ring) skin.accent else Color.Transparent, RoundedCornerShape(12.dp)).clickable(onClick = onClick), Alignment.Center) { if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Fit) }
+internal fun Thumb(b: Bitmap?, ring: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFBFBFC6)).border(if (ring) 2.dp else 0.dp, if (ring) skin.accent else Color.Transparent, RoundedCornerShape(12.dp)).clickable(onClick = onClick), Alignment.Center) { if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Fit) }
 
 @Composable
 private fun LayerOptions(ed: Editor, l: Layer, below: Node?) {
@@ -251,39 +252,6 @@ fun StrokePreview(ed: Editor, b: Brush, modifier: Modifier) {
 }
 
 @Composable
-fun BrushPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> Unit) {
-    val cur = ed.brush; val sets = listOf("Recenti") + ed.brushSets; var asking by remember { mutableStateOf(0) }; var query by remember { mutableStateOf<String?>(null) }
-    var set by rememberSaveable(ed.tool) { mutableStateOf(cur.category) }; if (set !in sets) set = MINE; val mine = set !in Defaults.sets && set != "Recenti"
-    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { ed.importBrushes(it) { n -> set = n } }
-    PanelCard(modifier, if (ed.cloning) "Clona con" else when (ed.tool) { com.enricomika.prodraw.engine.Tool.BRUSH -> "Pennelli"; com.enricomika.prodraw.engine.Tool.SMUDGE -> "Sfuma con"; else -> "Cancella con" }, trailing = {
-        PillButton(Icons.Search, "Cerca un pennello", query != null, size = 38.dp) { query = if (query == null) "" else null }
-        PillButton(Icons.Save, "Importa pennelli da file", size = 38.dp) { files.launch(arrayOf("*/*")) }
-        PillButton(Icons.Plus, "Nuovo pennello", size = 38.dp) { ed.editing = ed.newBrush(); ed.panel = Panel.STUDIO }
-        PillButton(Icons.Pencil, "Modifica pennello", size = 38.dp) { ed.editing = cur; ed.panel = Panel.STUDIO } }) {
-        val find = remember { androidx.compose.ui.focus.FocusRequester() }
-        if (query != null) { OutlinedTextField(query!!, { query = it }, Modifier.fillMaxWidth().focusRequester(find), placeholder = { Text("Nome o categoria") }, singleLine = true, shape = CircleShape, leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp)) }); LaunchedEffect(Unit) { runCatching { find.requestFocus() } } }
-        val search = query?.trim().orEmpty()
-        Row(Modifier.weight(1f, false), Arrangement.spacedBy(10.dp)) {
-            if (search.isEmpty()) LazyColumn(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { items(sets) { s ->
-                Box(Modifier.fillMaxWidth().height(40.dp).clip(CircleShape).background(if (s == set) skin.accent.copy(alpha = .24f) else Color.Transparent).clickable { set = s }.padding(horizontal = 12.dp), Alignment.CenterStart) { Text(s, fontSize = 13.sp, maxLines = 1, color = if (s == set) skin.accent else skin.text) } } }
-            val list = if (search.isNotEmpty()) ed.findBrushes(search) else if (set == "Recenti") ed.recent.mapNotNull { id -> ed.library.firstOrNull { it.id == id } } else ed.library.filter { it.category == set }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(list, key = { it.id }) { b -> val on = b.id == cur.id
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (on) skin.accent.copy(alpha = .22f) else skin.raised).border(if (on) 1.5.dp else 0.dp, if (on) skin.accent else Color.Transparent, RoundedCornerShape(18.dp))
-                        .combinedClickable(onLongClick = { ed.editing = b; ed.panel = Panel.STUDIO }) { if (on) { ed.editing = b; ed.panel = Panel.STUDIO } else ed.chooseBrush(b) }.padding(horizontal = 12.dp, vertical = 7.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Text(b.name, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); val note = if (search.isNotEmpty() || set == "Recenti") b.category else if (b.dual != null) "doppio" else ""; if (note.isNotEmpty()) Text(note, fontSize = 11.sp, color = skin.dim, maxLines = 1) }; StrokePreview(ed, b, Modifier.fillMaxWidth().height(46.dp)) } }
-                if (search.isEmpty() && mine && list.isNotEmpty()) item { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Condividi tutti", icon = Icons.Share) { ed.exportBrushes(list, if (set == MINE) "Pennelli ProDraw" else set, share) }
-                    if (set != MINE) { Chip("Rinomina", icon = Icons.Pencil) { asking = 1 }; Chip("Elimina la raccolta", icon = Icons.Trash, danger = true) { asking = 2 } } } }
-                if (list.isEmpty()) item { Text(if (search.isNotEmpty()) "Nessun pennello con questo nome." else if (set == "Recenti") "Qui compaiono gli ultimi pennelli usati." else "Qui trovi i pennelli creati da te. Usa + per farne uno, duplica un pennello esistente dall'editor, oppure importane da file: .abr di Photoshop, .brush e .brushset, .probrush di ProDraw, o un'immagine da usare come punta.", Modifier.padding(8.dp), fontSize = 13.sp, color = skin.dim) }
-            }
-        }
-        Text("Tocca di nuovo il pennello scelto per modificarlo.", fontSize = 12.sp, color = skin.dim)
-        if (asking == 1) NameDialog("Nome della raccolta", set, { asking = 0 }) { n -> ed.renameSet(set, n); set = n.trim().ifEmpty { set } }
-        if (asking == 2) androidx.compose.material3.AlertDialog({ asking = 0 }, { TextButton({ asking = 0; ed.removeSet(set); set = MINE }) { Text("Elimina", color = skin.danger) } }, dismissButton = { TextButton({ asking = 0 }) { Text("Annulla") } }, title = { Text("Eliminare “$set”?") }, text = { Text("Spariscono tutti i pennelli della raccolta. I disegni già fatti non cambiano.") })
-    }
-}
-
-@Composable
 fun StudioPanel(ed: Editor, modifier: Modifier) {
     val b = ed.editing ?: return; var group by rememberSaveable { mutableStateOf(Group.STROKE) }; val builtIn = Defaults.brushes.any { it.id == b.id }
     var tip by remember { mutableStateOf(0) }; var second by remember { mutableStateOf(false) }
@@ -315,7 +283,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             if (group == Group.PEN) Text("Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
-                Chip("Duplica", icon = Icons.Copy) { ed.editing = b.copy(id = "p" + System.currentTimeMillis(), name = b.name + " copia", set = "Personali", custom = true, made = System.currentTimeMillis(), back = null) }
+                Chip("Duplica", icon = Icons.Copy) { ed.editing = ed.twin(b) }
                 if (builtIn) Chip("Ripristina", icon = Icons.Reset) { ed.removeBrush(b); ed.editing = Defaults.brushes.first { it.id == b.id } }
                 else if (ed.library.any { it.id == b.id }) Chip("Elimina", icon = Icons.Trash, danger = true) { ed.removeBrush(b); ed.editing = null; ed.panel = Panel.BRUSHES } }
         }

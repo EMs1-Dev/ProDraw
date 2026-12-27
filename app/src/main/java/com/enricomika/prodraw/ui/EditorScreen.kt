@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -119,15 +120,15 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 PillButton(Icons.Gallery, "Galleria") { ed.close() }
                 PillButton(Icons.Actions, "Azioni", ed.panel == Panel.ACTIONS) { ed.panel = if (ed.panel == Panel.ACTIONS) null else Panel.ACTIONS }
                 PillButton(Icons.Adjust, "Regolazioni", ed.panel == Panel.ADJUST || ed.mode == Mode.FILTER) { ed.panel = if (ed.panel == Panel.ADJUST) null else Panel.ADJUST }
-                PillButton(Icons.Select, "Selezione", ed.mode == Mode.SELECT, tint = if (st.doc?.selection != null) skin.accent else null) { ed.startSelect() }
+                PillButton(Icons.Select, "Selezione", ed.mode == Mode.SELECT, tint = if (st.doc?.selection != null) skin.accent else null, onLong = { ed.haptic(); ed.reselect() }) { ed.startSelect() }
                 PillButton(Icons.Transform, "Trasforma", ed.mode == Mode.TRANSFORM) { ed.startTransform() }
             }
             // Pillola degli strumenti
             PillRow(Modifier.align(if (wide) Alignment.TopEnd else Alignment.BottomCenter)) {
                 val drawing = ed.mode == Mode.DRAW || ed.painting
-                PillButton(Icons.Brush, "Pennello", drawing && ed.tool == Tool.BRUSH) { ed.pickTool(Tool.BRUSH) }
-                PillButton(Icons.Smudge, "Sfumino", drawing && ed.tool == Tool.SMUDGE) { ed.pickTool(Tool.SMUDGE) }
-                PillButton(Icons.Eraser, "Gomma", drawing && ed.tool == Tool.ERASER) { ed.pickTool(Tool.ERASER) }
+                PillButton(Icons.Brush, "Pennello", drawing && ed.tool == Tool.BRUSH, onLong = { ed.carryBrush(Tool.BRUSH) }) { ed.pickTool(Tool.BRUSH) }
+                PillButton(Icons.Smudge, "Sfumino", drawing && ed.tool == Tool.SMUDGE, onLong = { ed.carryBrush(Tool.SMUDGE) }) { ed.pickTool(Tool.SMUDGE) }
+                PillButton(Icons.Eraser, "Gomma", drawing && ed.tool == Tool.ERASER, onLong = { ed.carryBrush(Tool.ERASER) }) { ed.pickTool(Tool.ERASER) }
                 PillButton(Icons.Layers, "Livelli", ed.panel == Panel.LAYERS) { ed.panel = if (ed.panel == Panel.LAYERS) null else Panel.LAYERS }
                 ColorButton(ed) { drop = it }
             }
@@ -145,13 +146,16 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 SideSlider("Dimensione", c.size, sl, { sizing = it; if (it) note = true }, ed.marksOf(true)) { ed.setCfg(ed.tool, ed.cfg.copy(size = it)) }
                 PillButton(Icons.Dropper, "Contagocce", ed.picking) { ed.picking = !ed.picking }
                 SideSlider(if (ed.tool == Tool.SMUDGE) "Forza" else "Opacità", c.opacity, sl, { sizing = it; if (it) note = false }, ed.marksOf(false)) { ed.setCfg(ed.tool, ed.cfg.copy(opacity = it.coerceAtLeast(.01f))) }
-                PillButton(Icons.Undo, "Annulla", enabled = st.canUndo) { ed.undo() }
-                PillButton(Icons.Redo, "Ripeti", enabled = st.canRedo) { ed.redo() }
+                PillButton(Icons.Undo, "Annulla", enabled = if (ed.mode == Mode.TRANSFORM) ed.boxUndo else st.canUndo) { ed.undo() }
+                PillButton(Icons.Redo, "Ripeti", enabled = if (ed.mode == Mode.TRANSFORM) ed.boxRedo else st.canRedo) { ed.redo() }
                 if (more) PillButton(Icons.Quick, "Menu rapido", ed.quickAt != null) { ed.run(com.enricomika.prodraw.Act.QUICK) }
             }
             // Barra della modalità in corso, e sotto i fotogrammi
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 66.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                when { ed.filling -> FillBar(ed); ed.mode == Mode.SELECT -> SelectBar(ed, st.doc?.selection != null); ed.mode == Mode.TRANSFORM -> TransformBar(ed); ed.mode == Mode.FILTER -> FilterBar(ed); ed.mode == Mode.GUIDE -> GuideBar(ed); ed.mode == Mode.CROP -> CropBar(ed); ed.mode == Mode.SHAPE -> ShapeBar(ed); ed.mode == Mode.RECOLOR -> RecolorBar(ed)
+                when { ed.filling -> FillBar(ed)
+                    ed.picking || ed.loupe != null -> PillRow { PillButton(Icons.Dropper, "Chiudi il contagocce", ed.picking, size = 38.dp) { ed.picking = false }; Chips(listOf(false, true), ed.prefs.pickLayer, { if (it) "Solo “${st.doc?.active?.name}”" else "Tutta l'immagine" }) { ed.pickFrom(it) } }
+                    ed.finding -> PillRow { Text("Tocca un punto della tela per sceglierne il livello", Modifier.padding(start = 14.dp, end = 6.dp), fontSize = 14.sp); PillButton(Icons.Close, "Lascia stare", size = 38.dp) { ed.finding = false } }
+                     ed.mode == Mode.SELECT -> SelectBar(ed, st.doc?.selection != null); ed.mode == Mode.TRANSFORM -> TransformBar(ed); ed.mode == Mode.FILTER -> FilterBar(ed); ed.mode == Mode.GUIDE -> GuideBar(ed); ed.mode == Mode.CROP -> CropBar(ed); ed.mode == Mode.SHAPE -> ShapeBar(ed); ed.mode == Mode.RECOLOR -> RecolorBar(ed)
                     ed.shapeLabel != null -> PillRow { Text(ed.shapeLabel ?: "", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 14.sp) }
                     ed.drawn != null && ed.panel == null && ed.mode == Mode.DRAW -> PillRow { Text(ed.drawn?.shape?.label ?: "", Modifier.padding(start = 14.dp, end = 6.dp), fontSize = 14.sp); Chip("Modifica", true, Icons.Pencil) { ed.startShape() } }
                     ed.carried != null && ed.panel == null && ed.mode == Mode.DRAW -> CarriedPill(ed, false) { ed.dropCarried(true) } }
@@ -177,10 +181,10 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
             Toast(ed.message, (if (wide) 72.dp else 130.dp) + if (animated) 34.dp else if (ed.hasModel) 10.dp else 0.dp)
         }
-        drop?.let { p -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(ed.color)).border(3.dp, Color.White, CircleShape)) }
+        (drop?.let { it to ed.color } ?: ed.tintDrag?.let { it.first.o() to it.second })?.let { (p, c) -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(c)).border(3.dp, Color.White, CircleShape)) }
         ed.tune?.let { t -> val r = ed.diameter() / 2 * ed.view.scale
             PillRow(Modifier.offset { val x = t.at.x.roundToInt() - 40.dp.roundToPx(); val y = (t.at.y - r).roundToInt() - 64.dp.roundToPx(); IntOffset(x.coerceIn(0, max(0, area.maxWidth - 90.dp.roundToPx())), y.coerceIn(0, area.maxHeight)) }) { Text(measure(ed, t.size), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), fontSize = 14.sp) } }
-        QuickMenu(ed)
+        QuickMenu(ed); LayerMenu(ed)
         HintLayer()
     }
 }
@@ -227,10 +231,10 @@ private fun Overlay(ed: Editor, sizing: Boolean) {
         ed.box?.takeIf { ed.mode == Mode.TRANSFORM }?.let { b ->
             val q = b.quad.map(view::toScreen); val p = Path()
             if (ed.tMode == TMode.WARP && b.warp != null) { val w = b.warp.map(view::toScreen)
-                val n = b.side; for ((k, lw) in listOf(dark.copy(alpha = .45f) to 3.dp, white.copy(alpha = .85f) to 1.4.dp)) for (r in 0 until n) for (c in 0 until n) { val o = w[r * n + c].o(); if (c < n - 1) drawLine(k, o, w[r * n + c + 1].o(), lw.toPx()); if (r < n - 1) drawLine(k, o, w[r * n + c + n].o(), lw.toPx()) }; w.forEach { handle(it, r = if (n > 4) 5.5.dp else 7.dp) } }
+                val n = b.side; for ((k, lw) in listOf(dark.copy(alpha = .45f) to 3.dp, white.copy(alpha = .85f) to 1.4.dp)) for (r in 0 until n) for (c in 0 until n) { val o = w[r * n + c].o(); if (c < n - 1) drawLine(k, o, w[r * n + c + 1].o(), lw.toPx()); if (r < n - 1) drawLine(k, o, w[r * n + c + n].o(), lw.toPx()) }; w.forEachIndexed { i, v -> handle(v, if (i == ed.warpNode) Color(0xFFFFCF4D) else acc, if (n > 4) 5.5.dp else 7.dp) } }
             else { q.forEachIndexed { i, v -> if (i == 0) p.moveTo(v.x, v.y) else p.lineTo(v.x, v.y) }; p.close(); outline(p)
                 val top = view.toScreen(b.mid(0)); val out = top - view.toScreen(b.center); val rh = top + out * (Editor.HANDLE.dp.toPx() / max(1f, out.len)); drawLine(white, top.o(), rh.o(), 1.6.dp.toPx())
-                handle(rh, Color(0xFF7FD1C7)); q.forEach { handle(it) }; for (i in 0..3) handle(view.toScreen(b.mid(i)), r = 6.dp) } }
+                handle(rh, if (ed.frameOnly) Color(0xFFFFCF4D) else Color(0xFF7FD1C7)); q.forEach { handle(it) }; for (i in 0..3) handle(view.toScreen(b.mid(i)), r = 6.dp) } }
         ed.shape?.takeIf { ed.mode == Mode.SHAPE }?.nodes()?.forEach { handle(view.toScreen(it), r = 9.dp) }
         if (ed.mode == Mode.CROP) { val q = ed.crop.corners.map(view::toScreen); val p = Path().apply { q.forEachIndexed { i, v -> if (i == 0) moveTo(v.x, v.y) else lineTo(v.x, v.y) }; close() }
             val o = Path().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd; addRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size)); addPath(p) }; drawPath(o, Color(0x99000000)); outline(p)
@@ -290,17 +294,28 @@ private fun SelectBar(ed: Editor, has: Boolean) = Bar(null, null, {}) { val e = 
         Chip("Aggiungi", ed.selOp == Masks.Op.ADD, Icons.Plus) { ed.selOp = Masks.Op.ADD }; Chip("Togli", ed.selOp == Masks.Op.SUBTRACT, Icons.Minus) { ed.selOp = Masks.Op.SUBTRACT }
         Chip("Inverti", icon = Icons.Invert, enabled = has) { e.selectInvert() }; Chip("Sfuma", feather != null, enabled = has) { feather = if (feather == null) 0f else null }; Chip("Velo", veil, Icons.Mask) { veil = !veil }
         Chip("Salva", icon = Icons.Save, enabled = has) { ed.saveSelection() }; Chip("Salvate", ed.panel == Panel.SAVED, Icons.Folder) { ed.panel = if (ed.panel == Panel.SAVED) null else Panel.SAVED }
-        Chip("Copia su livello", icon = Icons.Copy, enabled = has) { e.copy(false); e.paste() }; Chip("Riempi", icon = Icons.Bucket, enabled = has) { e.fillLayer(ed.ink) }; Chip("Cancella", icon = Icons.Clear, enabled = has) { e.clearLayer() }; Chip("Tutto") { e.selectAll() }; Chip("Deseleziona", icon = Icons.Close, enabled = has) { feather = null; e.selectNone() } }
+        Chip("Copia su livello", icon = Icons.Copy, enabled = has) { e.copy(false); e.paste() }; Chip("Riempi", icon = Icons.Bucket, enabled = has) { e.fillLayer(ed.ink) }; Chip("Cancella", icon = Icons.Clear, enabled = has) { e.clearLayer() }; Chip("Tutto") { e.selectAll() }; Chip("Riprendi l'ultima", icon = Icons.Reset, enabled = !has) { ed.reselect() }; Chip("Deseleziona", icon = Icons.Close, enabled = has) { feather = null; e.selectNone() } }
 }
 
 @Composable
-private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${(it.angle * 180 / PI).roundToInt()}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) { val p = ed.prefs; var snap by rememberSaveable { mutableStateOf(false) }
+private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${degrees(it.angle)}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) { val p = ed.prefs; var snap by rememberSaveable { mutableStateOf(false) }
+    // Un riquadro deformato non ha una larghezza sola: lì i numeri non servono.
+    val b = ed.box; val straight = ed.tMode == TMode.FREE || ed.tMode == TMode.UNIFORM; if (ed.boxNumbers && straight && b != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        MeasureField("Larghezza", b.width, Modifier.weight(1f), ed::boxTyped) { if (it >= 1f) ed.boxSize(w = it) }
+        PillButton(Icons.Link, "Mantieni le proporzioni", ed.boxLink, size = 40.dp) { ed.boxLink = !ed.boxLink }
+        MeasureField("Altezza", b.height, Modifier.weight(1f), ed::boxTyped) { if (it >= 1f) ed.boxSize(h = it) }
+        MeasureField("Angolo", degrees(b.angle).replace(',', '.').toFloat(), Modifier.weight(1f), ed::boxTyped, true) { ed.boxAngle(it) } }
+    // Con la tastiera aperta restano solo i numeri, così si vede il disegno mentre cambia.
+    if (ed.boxNumbers && straight && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) return@Bar
     Chips(TMode.entries, ed.tMode, { it.label }) { ed.chooseTMode(it) }
     if (ed.tMode == TMode.WARP) Chips(listOf(4, 6, 8), ed.box?.side, { "Griglia ${(it ?: 4) - 1} × ${(it ?: 4) - 1}" }) { n -> ed.edit { it.startWarp(n ?: 4) } }
+    if (ed.tMode == TMode.WARP && b != null) ed.warpNode?.let { i -> val z = b.depth?.getOrNull(i) ?: 0; Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text("Dove si ripiega", Modifier.padding(horizontal = 8.dp), fontSize = 13.sp, color = skin.dim); for ((n, v) in listOf("Davanti" to 1, "In mezzo" to 0, "Dietro" to -1)) Chip(n, z == v) { ed.nodeDepth(v) } } }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        if (straight) PillButton(Icons.Ruler, "Scrivi le misure", ed.boxNumbers, size = 40.dp) { ed.boxNumbers = !ed.boxNumbers }
         PillButton(Icons.FlipH, "Capovolgi in orizzontale", size = 40.dp) { ed.edit { it.flip(true) } }; PillButton(Icons.FlipV, "Capovolgi in verticale", size = 40.dp) { ed.edit { it.flip(false) } }
         PillButton(Icons.Rotate, "Ruota di 45°", size = 40.dp) { ed.edit { it.rotate((PI / 4).toFloat()) } }; PillButton(Icons.Fit, "Adatta alla tela", size = 40.dp) { val (w, h) = ed.desk(); ed.edit { it.fitTo(w, h) } }
-        PillButton(Icons.Magnet, "Aggancio", p.snap || p.snapTurn, size = 40.dp) { snap = !snap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { it.reset() }; if (ed.tMode == TMode.WARP) ed.chooseTMode(TMode.WARP) }
+        PillButton(Icons.Magnet, "Aggancio", p.snap || p.snapTurn, size = 40.dp) { snap = !snap }; PillButton(Icons.Reset, "Ripristina", size = 40.dp) { ed.edit { b -> b.reset().let { if (ed.tMode == TMode.WARP) it.startWarp() else it } } }
+        if (straight) { PillButton(Icons.Frame, "Gira solo il riquadro", ed.frameOnly, size = 40.dp) { ed.frameOnly = !ed.frameOnly }; if (b != null && degrees(b.angle) != "0") Chip("Raddrizza il riquadro") { ed.straighten() } }
         listOf("Netto", "Lineare", "Bicubico").forEachIndexed { i, n -> Chip(n, ed.interp == i) { ed.chooseInterp(i) } } }
     if (snap) { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (ed.solid) "Allinea allo schermo" else "Allinea a tela e livelli", p.snap) { ed.prefs = p.copy(snap = !p.snap) }; Chip("Ruota a scatti di 15°", p.snapTurn) { ed.prefs = p.copy(snapTurn = !p.snapTurn) } }
         if (p.snap) PillSlider("Distanza di aggancio", p.snapReach, 4f, 100f, text = "${p.snapReach.roundToInt()} px") { ed.prefs = ed.prefs.copy(snapReach = it) }
@@ -317,6 +332,7 @@ private fun FilterBar(ed: Editor) { val f = ed.filter ?: return
         if (f.modes.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.modes.forEachIndexed { i, n -> Chip(n, ed.filterMode == i) { ed.chooseFilterMode(i) } }
             // Gli interruttori stanno qui e non fra i cursori, dove potrebbero restare sotto il bordo.
             f.knobs.forEachIndexed { i, k -> if (k.toggle) { val on = ed.knobs.getOrElse(i) { k.def } > .5f; Chip(k.label, on, Icons.Drop) { ed.knob(i, if (on) 0f else 1f) } } } }
+        if (f == Filter.LIQUIFY && ed.liquid) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { PillSlider("Quantità di tutto l'effetto", ed.liqAmount, 0f, 1f) { ed.reduceLiquid(it) } }; PillButton(Icons.Reset, "Togli tutto e ricomincia", size = 38.dp) { ed.resetLiquid() } }
         if (f == Filter.CURVES) CurveEditor(ed)
         if (f == Filter.GRADIENT) GradientEditor(ed)
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> val now = ed.knobs.getOrElse(i) { k.def }
@@ -360,6 +376,20 @@ private fun CropBar(ed: Editor) { val c = ed.crop; val d = ed.engine.state.value
                 if (c.turn != 0f) { if (!c.fits(d.w.toFloat(), d.h.toFloat())) Chip("Togli gli angoli vuoti") { ed.cropInside() }; PillButton(Icons.Reset, "Raddrizza", size = 40.dp) { ed.turnCrop(0f) } } } }
         SwitchRow("Ridimensiona anche il disegno", scale, "Tiene le proporzioni e ricalcola i pixel") { ed.scaleCrop(it) }
     } }
+
+/** In gradi, con un decimale se serve. */
+private fun degrees(a: Float): String { val d = (a * 1800 / PI).roundToInt(); return if (d % 10 == 0) "${d / 10}" else "%.1f".format(java.util.Locale.ITALY, d / 10f) }
+
+/** Un numero con la virgola: mentre si scrive vale ciò che è scritto, poi torna a seguire [value]. */
+@Composable
+private fun MeasureField(label: String, value: Float, modifier: Modifier, done: () -> Unit, signed: Boolean = false, on: (Float) -> Unit) {
+    var t by remember { mutableStateOf<androidx.compose.ui.text.input.TextFieldValue?>(null) }; val s = ((value * 10).roundToInt() / 10f).let { if (it == it.toInt().toFloat()) "${it.toInt()}" else "$it".replace('.', ',') }
+    // Il tocco che apre la casella metterebbe il cursore in mezzo al numero: meglio averlo tutto scelto, pronto da riscrivere.
+    var fresh by remember { mutableStateOf(false) }; val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    OutlinedTextField(t ?: androidx.compose.ui.text.input.TextFieldValue(s), { n -> val o = t?.text; if (fresh && n.text == o) { fresh = false; return@OutlinedTextField }; fresh = false; val c = n.text.filter { it.isDigit() || it == ',' || it == '.' || signed && it == '-' }.take(8); t = n.copy(text = c); if (o != null && c != o) c.replace(',', '.').toFloatOrNull()?.let(on) },
+        modifier.onFocusChanged { if (it.isFocused) fresh = true; if (it.isFocused) t = androidx.compose.ui.text.input.TextFieldValue(s, androidx.compose.ui.text.TextRange(0, s.length)) else if (t != null) { t = null; done() } }, label = { Text(label, maxLines = 1) }, suffix = if (signed) { { Text("°") } } else null, singleLine = true, shape = CircleShape,
+        keyboardOptions = KeyboardOptions(keyboardType = if (signed) KeyboardType.Text else KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { focus.clearFocus() })
+}
 
 @Composable
 fun NumField(label: String, value: Int, modifier: Modifier, on: (Int) -> Unit) {

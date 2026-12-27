@@ -96,6 +96,10 @@ object Masks {
         }
     }
 
+    /** I punti estremi di ogni riga: bastano per il contorno convesso. */
+    fun rims(m: ByteArray, w: Int, h: Int, b: IRect): List<V> { val o = ArrayList<V>(); for (y in b.t until b.b) { val a = y * w; var l = b.l; while (l < b.r && m[a + l] == 0.toByte()) l++; if (l == b.r) continue; var r = b.r; while (m[a + r - 1] == 0.toByte()) r--
+        for (x in intArrayOf(l, r)) { o += V(x.toFloat(), y.toFloat()); o += V(x.toFloat(), y + 1f) } }; return o }
+
     fun bounds(m: ByteArray, w: Int, h: Int): IRect {
         var l = w; var t = h; var r = 0; var b = 0
         for (y in 0 until h) { val o = y * w; for (x in 0 until w) if (m[o + x] != 0.toByte()) { if (x < l) l = x; if (x >= r) r = x + 1; if (y < t) t = y; b = y + 1 } }

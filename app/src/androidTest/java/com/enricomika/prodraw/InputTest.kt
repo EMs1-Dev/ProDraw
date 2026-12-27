@@ -113,7 +113,7 @@ class InputTest {
             ui { ed.message = null; ed.importBrushes(listOf(file("rotto.abr", ByteArray(50) { 7 }))) {} }; until { ed.message?.contains("rotto.abr") == true }
             // Su una tela P3 i colori delle tavolozze restano quelli.
             ui { app.engine.changeSpace(com.enricomika.prodraw.engine.Space.P3) }; until { ed.space.p3 }; val r = 0xFF20A040.toInt(); val back = ed.toShared(ed.fromShared(r)); for (k in listOf(0, 8, 16)) assertTrue("%08X".format(back), Math.abs((back shr k and 255) - (r shr k and 255)) <= 3)
-        } finally { ui { ed.library.filter { it.id !in old }.forEach(ed::removeBrush); ed.updatePalettes(pal) }; dir.deleteRecursively() } }
+        } finally { ui { ed.library.filter { it.id !in old }.let { l -> l.forEach(ed::removeBrush); ed.shred(l) }; ed.updatePalettes(pal) }; dir.deleteRecursively() } }
 
     // ---- funzioni aggiunte ----
 

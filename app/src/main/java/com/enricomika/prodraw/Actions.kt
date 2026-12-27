@@ -10,7 +10,7 @@ enum class Act(val label: String) {
     ERASER("Pennello o gomma"), LAST_BRUSH("Pennello precedente"), BRUSHES("Pennelli"), COLORS("Colori"), LAYERS("Livelli"),
     NEW_LAYER("Nuovo livello"), DUPLICATE("Duplica il livello"), MERGE_DOWN("Unisci giù"), ALPHA_LOCK("Blocca alfa"), CLEAR("Svuota il livello"),
     CLIPBOARD("Pannello copia e incolla"), COPY("Copia"), CUT("Taglia"), PASTE("Incolla"), SELECT("Selezione"), DESELECT("Deseleziona"), TRANSFORM("Trasforma"),
-    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto"), NEXT_QUICK("Menu rapido successivo");
+    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto"), NEXT_QUICK("Menu rapido successivo"), FIND_LAYER("Scegli un livello toccando"), RESELECT("Riprendi l'ultima selezione");
 
     companion object { val quickDefaults = listOf(NEW_LAYER, MIRROR, COPY, PASTE, CLEAR, MERGE_DOWN) }
 }
@@ -61,7 +61,7 @@ class Key(val group: String, val label: String, val code: Int, val ctrl: Boolean
             if (e.isAltPressed || e.isMetaPressed) return false
             // Con una trasformazione aperta le frecce spostano di un pixel, di dieci con Maiusc.
             val arrow = when (code) { KeyEvent.KEYCODE_DPAD_LEFT -> V(-1f, 0f); KeyEvent.KEYCODE_DPAD_RIGHT -> V(1f, 0f); KeyEvent.KEYCODE_DPAD_UP -> V(0f, -1f); KeyEvent.KEYCODE_DPAD_DOWN -> V(0f, 1f); else -> null }
-            if (arrow != null) { if (ed.mode != Mode.TRANSFORM) return false; ed.edit { it.move(arrow * if (e.isShiftPressed) 10f else 1f) }; return true }
+            if (arrow != null) { if (ed.mode != Mode.TRANSFORM) return false; ed.edit("frecce") { it.move(arrow * if (e.isShiftPressed) 10f else 1f) }; return true }
             val k = all.firstOrNull { it.code == code && it.ctrl == e.isCtrlPressed && it.shift == (e.isShiftPressed && code != KeyEvent.KEYCODE_EQUALS) } ?: return false
             if (e.repeatCount > 0 && code !in listOf(KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y, KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_MINUS)) return true
             k.run(ed); return true

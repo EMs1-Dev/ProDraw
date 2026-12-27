@@ -145,7 +145,7 @@ fun SavedPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.colle
 val Act.icon: ImageVector get() = when (this) {
     Act.NONE -> Icons.Close; Act.QUICK, Act.NEXT_QUICK -> Icons.Quick; Act.UNDO -> Icons.Undo; Act.REDO -> Icons.Redo; Act.PICK -> Icons.Dropper; Act.SWAP_COLOR -> Icons.Drop; Act.ERASER -> Icons.Eraser; Act.LAST_BRUSH, Act.BRUSHES -> Icons.Brush
     Act.COLORS -> Icons.Drop; Act.LAYERS -> Icons.Layers; Act.NEW_LAYER -> Icons.Plus; Act.DUPLICATE, Act.COPY -> Icons.Copy; Act.MERGE_DOWN -> Icons.Merge; Act.ALPHA_LOCK -> Icons.Lock; Act.CLEAR -> Icons.Clear; Act.CLIPBOARD, Act.PASTE -> Icons.Paste; Act.CUT -> Icons.Cut
-    Act.SELECT -> Icons.Select; Act.DESELECT -> Icons.Close; Act.TRANSFORM -> Icons.Transform; Act.FIT, Act.FULLSCREEN -> Icons.Fit; Act.MIRROR -> Icons.FlipH; Act.REFERENCE -> Icons.Image; Act.SAVE -> Icons.Save; Act.RECOLOR -> Icons.Bucket; Act.PHOTO -> Icons.Camera }
+    Act.SELECT -> Icons.Select; Act.DESELECT -> Icons.Close; Act.TRANSFORM -> Icons.Transform; Act.FIT, Act.FULLSCREEN -> Icons.Fit; Act.MIRROR -> Icons.FlipH; Act.REFERENCE -> Icons.Image; Act.SAVE -> Icons.Save; Act.RECOLOR -> Icons.Bucket; Act.PHOTO -> Icons.Camera; Act.FIND_LAYER -> Icons.Find; Act.RESELECT -> Icons.Select }
 
 @Composable
 fun ActDialog(title: String, cur: Act, close: () -> Unit, on: (Act) -> Unit) = AlertDialog(close, { TextButton(close) { Text("Annulla") } }, title = { Text(title) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -186,6 +186,17 @@ fun QuickMenu(ed: Editor) { val at = ed.quickAt ?: return; var change by remembe
             val far = up + p[3].height / 2 + 10.dp.roundToPx() + p[7].height / 2; put(7, (x - p[7].width / 2).coerceIn(edge, max(edge, c.maxWidth - edge - p[7].width)), if (y + far + p[7].height / 2 + edge <= c.maxHeight) y + far else y - far) }
     }
     change?.let { i -> ActDialog("Voce del menu rapido", ed.quick[i], { change = null }) { ed.assignQuick(i, it) } }
+}
+
+/** I livelli uno sopra l'altro nel punto toccato: si sceglie quello che si voleva. */
+@Composable
+fun LayerMenu(ed: Editor) { val c = ed.layerChoice ?: return; val st by ed.engine.state.collectAsState(); val thumbs by ed.engine.thumbs.collectAsState(); val close by rememberUpdatedState { ed.layerChoice = null }
+    Layout({ Column(Modifier.pillSurface(RoundedCornerShape(26.dp)).widthIn(min = 180.dp, max = 260.dp).heightIn(max = 330.dp).verticalScroll(rememberScrollState()).padding(8.dp), Arrangement.spacedBy(3.dp)) {
+        for (l in c.ids.mapNotNull { id -> st.doc?.layers?.firstOrNull { it.id == id } }) { val on = l.id == st.doc?.activeId
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) skin.accent.copy(alpha = .22f) else Color.Transparent).clickable { ed.takeLayer(l.id) }.padding(6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Thumb(thumbs[l.id], false) { ed.takeLayer(l.id) }; Text(l.name, Modifier.weight(1f, false), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } } }
+    }, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } }) { m, k -> val p = m[0].measure(Constraints(maxWidth = k.maxWidth, maxHeight = k.maxHeight)); val e = 10.dp.roundToPx(); val gap = 26.dp.roundToPx()
+        val x = c.at.x.roundToInt(); val left = if (x + gap + p.width + e <= k.maxWidth) x + gap else x - gap - p.width
+        layout(k.maxWidth, k.maxHeight) { p.place(left.coerceIn(e, max(e, k.maxWidth - p.width - e)), (c.at.y.roundToInt() - p.height / 2).coerceIn(e, max(e, k.maxHeight - p.height - e))) } }
 }
 
 /** Passa da un menu rapido all'altro, ne aggiunge e ne toglie. */

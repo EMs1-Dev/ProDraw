@@ -95,7 +95,7 @@ class StudioTest {
             // Un'immagine come firma viaggia nel file; il punto di ripristino resta a casa.
             val png = ByteArrayOutputStream().also { Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray(); val x = b.copy(sign = "file:tips/x.png", sheen = "file:tips/y.png"); val f = Import.brushes(Import.export(listOf(x)) { png }, "a").single()
             assertEquals("Zoë Prova", f.brush.author); assertEquals(b.made, f.brush.made); assertNull(f.brush.back); assertArrayEquals(png, f.sign!!.png); assertArrayEquals(png, f.sheen!!.png); assertEquals("", f.brush.sign)
-            ui { ed.saveBrush(b) }; assertEquals(b, Settings(app).brushes.first { it.id == b.id }); ui { ed.removeBrush(b) }; assertTrue(Settings(app).brushes.none { it.id == b.id })
+            ui { ed.saveBrush(b) }; assertEquals(b, Settings(app).brushes.first { it.id == b.id }); ui { ed.removeBrush(b); ed.shred(listOf(b)) }; assertTrue(Settings(app).brushes.none { it.id == b.id })
         } finally { ui { ed.authorIs(was); ed.sign(sig) } } }
 
     @Test fun pdfQuality() { e.fillStart(500f, 500f, 0xFF3060A0.toInt(), .2f); e.fillEnd(true); for (i in 0..9) line(hard.with(P.GRAIN_DEPTH, 1f).copy(grain = com.enricomika.prodraw.engine.Textures.grains.keys.first { it.isNotEmpty() }), 60f + i * 95, if (i % 2 == 0) red else green, 60f); val img = image()

@@ -63,7 +63,7 @@ object Import {
 
     // ---- formato di ProDraw: uno zip con brushes.json e le immagini usate ----
 
-    fun export(all: List<Brush>, image: (String) -> ByteArray?): ByteArray { val list = all.map { it.copy(back = null) } // il punto di ripristino resta a chi l'ha creato
+    fun export(all: List<Brush>, image: (String) -> ByteArray?): ByteArray { val list = all.map { it.copy(back = null, shelf = "") } // il punto di ripristino e la libreria restano a chi li ha creati
         val o = ByteArrayOutputStream(); val z = ZipOutputStream(o); fun put(n: String, b: ByteArray) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() }
         for (n in list.flatMap { it.files }.distinct()) image(n)?.let { put(n.removePrefix("file:"), it) }
         put("brushes.json", JSONArray().apply { list.forEach { put(Settings.json(it)) } }.toString().toByteArray()); z.finish(); return o.toByteArray()

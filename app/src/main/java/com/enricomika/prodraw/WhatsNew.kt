@@ -2,18 +2,19 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.7"
+    const val VERSION = "0.8"
     val news = listOf(
-        "Ritaglio: ruota il disegno, blocca le proporzioni e si aggancia ai bordi della tela e dei contenuti.",
-        "Il pennello può restare grande uguale sullo schermo quando ingrandisci la vista. Si sceglie nelle Preferenze.",
-        "L'interfaccia può sparire mentre disegni e tornare da sola. Anche questo si accende nelle Preferenze.",
-        "Con la penna sospesa, due dita dell'altra mano cambiano il pennello: allargale per la dimensione, scorri per l'opacità.",
-        "Si regolano l'attesa del tocco prolungato e quella delle forme automatiche.",
-        "Il contorno del pennello può avere il colore scelto e seguire anche il tratto.",
+        "Trasforma: scrivi larghezza, altezza e angolo a numeri, e annulla un passo alla volta. In Altera scegli quale parte sta davanti quando ripieghi.",
+        "Tocca un punto della tela per scegliere il livello che c'è lì. Il pulsante è nel pannello Livelli.",
+        "Il contagocce può leggere solo il livello attivo. Per riprendere l'ultima selezione, tieni premuto Selezione.",
+        "Pennelli: più librerie, un cestino da cui recuperarli e i preferiti fissati in cima ai recenti.",
+        "Tieni premuto Sfumino o Gomma per usarci il pennello che hai in mano.",
+        "Trascina un colore dal pannello alla tela per riempire. La cronologia dei colori si può svuotare.",
+        "Fluidifica: alla fine riduci tutto l'effetto con un cursore.",
     )
     val fixes = listOf(
-        "In Ritaglia, con la tastiera, Invio tagliava anche quando avevi scelto di ridimensionare il disegno.",
-        "Una misura non valida chiudeva il ritaglio e faceva perdere il riquadro.",
+        "In Trasforma, un secondo dito appoggiato mentre trascinavi lasciava il riquadro spostato a metà.",
+        "Aprire e chiudere Trasforma senza muovere nulla lasciava un passo vuoto da annullare.",
     )
 
     enum class Intro { None, Welcome, News }

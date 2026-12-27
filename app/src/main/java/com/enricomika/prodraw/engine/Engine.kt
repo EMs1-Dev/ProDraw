@@ -38,7 +38,8 @@ enum class Tool { BRUSH, SMUDGE, ERASER, CLONE }
 /** Quello che l'interfaccia vede: istantanea immutabile più ciò che si può annullare. */
 class EngineState(val doc: Doc?, val canUndo: Boolean, val canRedo: Boolean, val rev: Long)
 
-class FloatInfo(val bounds: IRect)
+/** Dove sta il contenuto staccato e i punti che ne fanno il contorno. */
+class FloatInfo(val bounds: IRect, val rims: List<V> = emptyList())
 
 /**
  * Motore raster. Tutto lo stato OpenGL vive su un solo thread; i metodi pubblici si possono chiamare
@@ -515,7 +516,7 @@ class Engine(private val app: Context) {
         }
         coalesceKey = key
         redo.clear(); trim()
-        doc = new
+        doc = new; new.selection?.let { lastSel = new.part to it }
         if (!uploaded) sync(old, new)
         publish()
     }
@@ -601,7 +602,7 @@ class Engine(private val app: Context) {
     // ==== documento ====
 
     fun open(d: Doc, g: Guide = Guide(), done: () -> Unit = {}) = post {
-        undo.clear(); redo.clear(); swap.reset(); coalesceKey = null; live = null; again = null; filter?.mask?.release(); filter = null; freeFloat(); showing = -1; stepNo = 0; solid?.release(); solid = null; cam = null; lapse?.close(); lapse = null; worn.clear(); freeFilms()
+        undo.clear(); redo.clear(); swap.reset(); coalesceKey = null; lastSel = d.selection?.let { d.part to it }; live = null; again = null; filter?.mask?.release(); filter = null; freeFloat(); showing = -1; stepNo = 0; solid?.release(); solid = null; cam = null; lapse?.close(); lapse = null; worn.clear(); freeFilms()
         _thumbs.value = emptyMap(); thumbSource.clear()
         guide = g; doc = d; sync(null, d); rev = 0; publish(false); reply({ _: Unit -> done() }, Unit)
     }
@@ -657,6 +658,18 @@ class Engine(private val app: Context) {
     fun fillLayer(color: Int) = post { val d = doc; if (d != null && !busy() && !locked(listOf(d.active))) fillWhole(color, 1) }
 
     // ---- testo ----
+    /** I livelli visibili che hanno qualcosa nel punto toccato, dal più alto. Se lì non c'è niente cerca intorno, fino a [reach] pixel. */
+    fun layersAt(x: Float, y: Float, reach: Int, cb: (List<Int>) -> Unit) = post {
+        val d = doc ?: return@post; val at = onCanvas(x, y) ?: return@post reply(cb, emptyList()); val xi = at.x.toInt(); val yi = at.y.toInt()
+        val near = IRect(xi - reach, yi - reach, xi + reach + 1, yi + reach + 1).clip(d.w, d.h); if (near.isEmpty) return@post reply(cb, emptyList())
+        val here = ArrayList<Int>(); val round = ArrayList<Int>()
+        for (l in d.layers.asReversed()) { if (!d.shown(l) || l.opacity <= 0f || l.material != d.active.material) continue; val g = gpu[l.id] ?: continue
+            val c = read8(g.color, near); val m = if (l.maskOn) g.mask?.let { readPixels(it, near) } else null
+            fun on(i: Int) = (c[i * 4 + 3].toInt() and 255) * (m?.let { it[i].toInt() and 255 } ?: 255) > 10 * 255
+            if (xi in near.l until near.r && yi in near.t until near.b && on((yi - near.t) * near.w + xi - near.l)) here += l.id else if ((0 until near.w * near.h).any(::on)) round += l.id }
+        reply(cb, here.ifEmpty { round })
+    }
+
     fun addText(s: TextSpec, cb: (Int?) -> Unit) = post {
         val d = doc ?: return@post; if (busy() || !room(d)) return@post reply(cb, null)
         val id = nextId(d); push(d.insertAbove(Layer(id, s.title, textTiles(d, s), text = s)), "text$id"); reply(cb, id)
@@ -1142,6 +1155,10 @@ class Engine(private val app: Context) {
 
     fun selectInvert() = post { val d = doc ?: return@post; if (!busy()) select(d, d.selection?.let { Masks.invert(it.raw()) }) }
     fun selectNone() = post { val d = doc ?: return@post; if (!busy() && d.selection != null) push(d.copy(selection = null)) }
+    /** L'ultima selezione di questo disegno, con la parte del modello su cui stava. */
+    private var lastSel: Pair<Int, Tile>? = null
+    /** Riprende l'ultima selezione tolta; [cb] riceve falso se non ce n'è una. */
+    fun reselect(cb: (Boolean) -> Unit) = post { val d = doc ?: return@post; if (busy()) return@post; val s = lastSel?.takeIf { it.first == d.part && d.selection == null }?.second; if (s != null && s.raw().size == d.w * d.h) { push(d.copy(selection = s)); reply(cb, true) } else reply(cb, d.selection != null) }
     fun selectAll() = post { val d = doc ?: return@post; if (!busy()) select(d, ByteArray(d.w * d.h) { -1 }) }
     fun selectLayer(id: Int) = post { val d = doc ?: return@post; if (!busy()) { val p = read8(gpu[id]!!.color, IRect(0, 0, d.w, d.h)); select(d, ByteArray(d.w * d.h) { p[it * 4 + 3] }) } }
     fun selectFeather(radius: Int) = post {
@@ -1205,13 +1222,13 @@ class Engine(private val app: Context) {
         floatCam = on3d?.let { cam }; val w = if (floatCam != null) sw else d.w; val h = if (floatCam != null) sh else d.h
         if (floatCam == null) floatTex = Tex(d.w, d.h, cf, mips = true); cutTex = Tex(d.w, d.h, cf); floatNewLayer = false
         fun alpha(): ByteArray { val f = floatTex!!; if (floatCam == null) return read8(f, all); val q = Tex(w, h, Fmt.RGBA8); q.bindFbo(); glDisable(GL_BLEND); rect(prog(Shaders.SCALE_FS).tex("uTex", 0, f).f("uOutSize", w.toFloat(), h.toFloat()).f("uBg", 0f, 0f, 0f, 0f), IRect(0, 0, w, h), w, h); return readPixels(q, IRect(0, 0, w, h)).also { q.release() } }
-        var b = IRect.EMPTY; val used = ArrayList<Layer>()
+        var b = IRect.EMPTY; val rims = ArrayList<V>(); val used = ArrayList<Layer>()
         for (l in ls) { if (ls.size > 1 && l.tiles.all { it == null }) continue
-            cutOut(l.id, ls.size == 1); val px = alpha(); val k = Masks.bounds(ByteArray(w * h) { px[it * 4 + 3] }, w, h); if (!k.isEmpty) { b = b.union(k); used += l } }
+            cutOut(l.id, ls.size == 1); val px = alpha(); val m = ByteArray(w * h) { px[it * 4 + 3] }; val k = Masks.bounds(m, w, h); if (!k.isEmpty) { b = b.union(k); rims += Masks.rims(m, w, h, k); used += l } }
         if (b.isEmpty) { freeFloat(); return@post reply(cb, null) }
         for (l in used) { val g = gpu[l.id]!!; over[l.id] = GpuLayer(Tex(d.w, d.h, cf).also { it.copyFrom(g.color) }, g.mask?.takeIf { sel == null && floatCam == null }?.let { m -> Tex(d.w, d.h, Fmt.R8).also { it.copyFrom(m) } }) }
         if (used.size == 1 && ls.size > 1) cutOut(used[0].id, true)
-        reply(cb, FloatInfo(b))
+        reply(cb, FloatInfo(b, rims))
     }
 
     /** Inserisce un'immagine in un livello nuovo, già in trasformazione. */
@@ -1290,7 +1307,7 @@ class Engine(private val app: Context) {
         filter = Fx(kind); overId = d.activeId
         over[overId] = GpuLayer(Tex(d.w, d.h, cf).also { it.copyFrom(gpu[d.activeId]!!.color) })
         val so = on3d?.takeIf { kind == Filter.PERSPECTIVE || kind == Filter.LIQUIFY }; if (so != null) { aim(so); fxShot = so.shot(gpu[d.activeId]!!.color, sharp(), true) }
-        if (kind == Filter.LIQUIFY) disp = shifts(d)
+        if (kind == Filter.LIQUIFY) { disp = shifts(d); liqAmount = 1f }
         reply(cb, true)
     }
 
@@ -1305,7 +1322,7 @@ class Engine(private val app: Context) {
     private fun castFilter(k: Filter, v: FloatArray, mode: Int) { val so = on3d ?: return; val out = over[overId]!!.color; val d = doc!!; aim(so)
         if (fxStale) { fxStale = false; if (k == Filter.LIQUIFY) { fxBase = (fxBase ?: Tex(d.w, d.h, cf)).also { it.copyFrom(out) }; disp?.forEach { it.release() }; disp = shifts(d) }; fxShot!!.release(); fxShot = so.shot(fxBase ?: gpu[overId]!!.color, sharp(), true) }
         val src = fxBase ?: gpu[overId]!!.color; out.copyFrom(src)
-        so.cast(if (k == Filter.LIQUIFY) Shaders.CAST_WARP_FS else Shaders.CAST_BLUR_FS, out, false) { p -> p.tex("uShot", 0, fxShot).tex("uLayer", 2, src).tex("uSel", 3, sel).tex("uDisp", 4, disp?.get(0)).i("uHasSel", sel != null); if (k != Filter.LIQUIFY) p.fv("P[0]", floatArrayOf(v[0], v[1], v[2], v[3], mode.toFloat())) } }
+        so.cast(if (k == Filter.LIQUIFY) Shaders.CAST_WARP_FS else Shaders.CAST_BLUR_FS, out, false) { p -> p.tex("uShot", 0, fxShot).tex("uLayer", 2, src).tex("uSel", 3, sel).tex("uDisp", 4, disp?.get(0)).i("uHasSel", sel != null); if (k == Filter.LIQUIFY) p.f("uAmount", liqAmount) else p.fv("P[0]", floatArrayOf(v[0], v[1], v[2], v[3], mode.toFloat())) } }
 
     /** Come sono distribuiti i colori del livello attivo, o della sua parte selezionata. */
     fun histogram(cb: (Histogram?) -> Unit) = post {
@@ -1353,18 +1370,28 @@ class Engine(private val app: Context) {
             Filter.HALFTONE -> pass(Shaders.HALFTONE, src, src, out, floatArrayOf(v[0], v[1], mode.toFloat()), true)
             Filter.CHROMA -> pass(Shaders.CHROMA, src, src, out, floatArrayOf(v[0], mode.toFloat(), v[1]), true)
             Filter.GLITCH -> pass(Shaders.GLITCH, src, src, out, v, true)
-            Filter.LIQUIFY -> pass(Shaders.WARP, src, src, out, v, true, aux = disp!![0])
+            Filter.LIQUIFY -> pass(Shaders.WARP, src, src, out, floatArrayOf(liqAmount), true, aux = disp!![0])
         }
     }
 
     /** Un movimento del pennello di fluidificazione; [kind] è il posto del modo in [Filter.LIQUIFY]. Per "Bordo" (6) [dx] e [dy] sono la direzione della linea, lunga 1. [wild]: quanto è irregolare la spinta. */
     fun liquify(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float, wild: Float = 0f) = post {
-        val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null); val dd = disp!!
-        val dst = dd[1]; dst.bindFbo(); glDisable(GL_BLEND)
-        val p = prog(Shaders.LIQ_FS).tex("uDisp", 0, dd[0]).f("uC", x, y).f("uV", dx, dy).f("uDispSize", dst.w.toFloat(), dst.h.toFloat()).f("uR", size / 2f).f("uS", strength).f("uCanvasScale", 2f).f("uWild", wild).i("uKind", kind)
-        rect(p, IRect(0, 0, dst.w, dst.h), dst.w, dst.h)
-        disp = arrayOf(dd[1], dd[0]); runFilter(f.kind, FloatArray(0), 0, null); invalidateAll()
+        val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null)
+        // Ciò che si era ridotto resta com'è: la spinta nuova arriva intera.
+        if (liqAmount != 1f) { shift(8, 0f, 0f, 0f, 0f, 1f, liqAmount, 0f); liqAmount = 1f }
+        shift(kind, x, y, dx, dy, size, strength, wild); runFilter(f.kind, FloatArray(0), 0, null); invalidateAll()
     }
+    private fun shift(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float, wild: Float) { val dd = disp!!; val dst = dd[1]; dst.bindFbo(); glDisable(GL_BLEND)
+        val p = prog(Shaders.LIQ_FS).tex("uDisp", 0, dd[0]).f("uC", x, y).f("uV", dx, dy).f("uDispSize", dst.w.toFloat(), dst.h.toFloat()).f("uR", size / 2f).f("uS", strength).f("uCanvasScale", 2f).f("uWild", wild).i("uKind", kind)
+        rect(p, IRect(0, 0, dst.w, dst.h), dst.w, dst.h); disp = arrayOf(dd[1], dd[0]) }
+
+    /** Quanto conta tutto ciò che si è spinto finora, da 0 a 1. */
+    private var liqAmount = 1f
+    fun liquifyAmount(v: Float) = post { val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null); liqAmount = v; runFilter(f.kind, FloatArray(0), 0, null); invalidateAll() }
+    /** Toglie ogni spinta senza chiudere Fluidifica. */
+    fun liquifyReset() = post { val f = filter ?: return@post; val d = doc ?: return@post; if (disp == null) return@post; disp?.forEach { it.release() }; disp = shifts(d); liqAmount = 1f
+        val so = on3d; if (fxShot != null && so != null) { fxStale = false; fxBase?.release(); fxBase = null; fxShot!!.release(); aim(so); fxShot = so.shot(gpu[overId]!!.color, sharp(), true) }
+        runFilter(f.kind, FloatArray(0), 0, null); invalidateAll() }
 
     fun filterEnd(keep: Boolean) = post {
         val d = doc ?: return@post; val f = filter ?: return@post; if (live != null) return@post

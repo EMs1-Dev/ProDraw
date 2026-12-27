@@ -99,6 +99,8 @@ enum class SelTool(val label: String) { AUTO("Automatica"), FREE("Mano libera"),
 
 data class ToolCfg(val brush: String, val size: Float, val opacity: Float)
 class Loupe(val at: V, val color: Int)
+/** I livelli sotto il punto [at] dello schermo, dal più alto: si sceglie da un elenco. */
+class LayerChoice(val at: V, val ids: List<Int>)
 /** Una forma automatica appena disegnata, con la pressione media del tratto. */
 class Drawn(val shape: Shape, val pressure: Float)
 
@@ -196,7 +198,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private fun useBrush(id: String) { if (recent.firstOrNull() == id) return; recent = (listOf(id) + recent.filter { it != id }).take(16); settings.recent = recent }
     fun setCfg(t: Tool, c: ToolCfg) { tools[t] = c; settings.setTool(t.name, c.brush, c.size, c.opacity) }
     fun chooseBrush(b: Brush) { setCfg(tool, ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity)); if (tool == Tool.BRUSH && b.on(com.enricomika.prodraw.brush.P.MATTER)) lights() }
-    fun newBrush() = Brush(newBrushId(0), "Nuovo pennello", "Personali", custom = true, values = mapOf(com.enricomika.prodraw.brush.P.PRESS_SIZE to .5f), author = author, made = System.currentTimeMillis())
+    fun newBrush(set: String = MINE) = Brush(newBrushId(0), "Nuovo pennello", if (set in Defaults.sets && shelf.isEmpty()) MINE else set, custom = true, shelf = shelf, values = mapOf(com.enricomika.prodraw.brush.P.PRESS_SIZE to .5f), author = author, made = System.currentTimeMillis())
     /** Mette sul pennello il nome e la firma di chi usa l'app. */
     fun signBrush(b: Brush) = b.copy(author = author.ifBlank { b.author }, sign = signature?.json() ?: "", made = if (b.made > 0) b.made else System.currentTimeMillis())
     /** L'immagine di una firma, scura su trasparente: quelle dei file si tingono quando si mostrano. */
@@ -228,18 +230,62 @@ class Editor(app: Application) : AndroidViewModel(app) {
         library = if (library.any { it.id == b.id }) library.map { if (it.id == b.id) b else it } else library + b
         persistBrushes()
     }
-    fun removeBrush(b: Brush) { // un pennello di serie torna com'era, uno personale sparisce
-        val def = Defaults.brushes.firstOrNull { it.id == b.id }
-        library = if (def != null) library.map { if (it.id == b.id) def else it } else library.filter { it.id != b.id }
-        if (def == null) for ((t, c) in tools.toMap()) if (c.brush == b.id) setCfg(t, c.copy(brush = Defaults.brush.id))
-        persistBrushes()
-    }
-    /** Categorie dell'elenco: quelle di serie, poi i pennelli personali e le raccolte importate. */
-    val brushSets get() = Defaults.sets + MINE + library.map { it.category }.distinct().filter { it != MINE && it !in Defaults.sets }
-    fun renameSet(from: String, to: String) { val n = to.trim(); if (n.isEmpty()) return; library = library.map { if (it.custom && it.set == from) it.copy(set = n) else it }; persistBrushes() }
-    fun removeSet(set: String) { val gone = library.filter { it.custom && it.category == set }; library = library - gone.toSet(); for ((t, c) in tools.toMap()) if (gone.any { it.id == c.brush }) setCfg(t, c.copy(brush = Defaults.brush.id)); persistBrushes(); cleanTips() }
-    /** Toglie le immagini che nessun pennello usa più. */
-    private fun cleanTips() { val used = (library + listOfNotNull(editing)).flatMap { it.files }.toSet(); viewModelScope.launch(Dispatchers.IO) { File(a.filesDir, "tips").listFiles().orEmpty().forEach { f -> val n = "file:tips/${f.name}"; if (n !in used && System.currentTimeMillis() - f.lastModified() > 60_000) { f.delete(); engine.forgetTip(n) } } } }
+    /** Un pennello di serie torna com'era, uno personale va nel cestino. */
+    fun removeBrush(b: Brush) { val def = Defaults.brushes.firstOrNull { it.id == b.id }
+        if (def != null) { library = library.map { if (it.id == b.id) def else it }; persistBrushes() } else discard(library.filter { it.id == b.id }) }
+    private fun discard(gone: List<Brush>) { if (gone.isEmpty()) return; val ids = gone.map { it.id }.toSet(); val now = System.currentTimeMillis()
+        library = library.filter { it.id !in ids }; for ((t, c) in tools.toMap()) if (c.brush in ids) setCfg(t, c.copy(brush = Defaults.brush.id))
+        bin = gone.map { com.enricomika.prodraw.io.Binned(it, now) } + bin; settings.bin = bin; persistBrushes() }
+
+    // cestino dei pennelli
+    var bin by mutableStateOf(settings.bin); private set
+    fun restore(l: List<Brush>) { val ids = l.map { it.id }.toSet(); library = library + l.filter { b -> library.none { it.id == b.id } }.map { if (it.shelf.isEmpty() || it.shelf in shelves) it else it.copy(shelf = "") }
+        bin = bin.filter { it.brush.id !in ids }; settings.bin = bin; persistBrushes(); message = l.singleOrNull()?.let { "Recuperato “${it.name}” in “${it.category}”" } ?: "Recuperati ${l.size} pennelli" }
+    /** Per sempre, con le immagini che nessun altro usa. */
+    fun shred(l: List<Brush>) { val ids = l.map { it.id }.toSet(); bin = bin.filter { it.brush.id !in ids }; settings.bin = bin; cleanTips() }
+
+    // librerie: quella principale non ha nome e contiene i pennelli di serie
+    var shelves by mutableStateOf(settings.shelves); private set
+    var shelf by mutableStateOf("")
+    /** Raccolte vuote create a mano, con la loro libreria. */
+    private var spare by mutableStateOf(settings.spareSets)
+    private fun keepSpare(l: List<Pair<String, String>>) { spare = l.distinct(); settings.spareSets = spare }
+    private fun keepShelves(l: List<String>) { shelves = l; settings.shelves = l }
+    private fun fresh(name: String, taken: Collection<String>): String { val t = name.trim().ifEmpty { "Libreria" }.take(40); if (t !in taken) return t; var n = 2; while ("$t $n" in taken) n++; return "$t $n" }
+    /** Categorie di una libreria: nella principale quelle di serie, poi i pennelli personali e le raccolte. */
+    fun setsOf(s: String): List<String> { val own = library.filter { it.shelf == s }.map { it.category } + spare.filter { it.first == s }.map { it.second }; return if (s.isEmpty()) (Defaults.sets + MINE + own).distinct() else own.distinct() }
+    val brushSets get() = setsOf(shelf)
+    fun brushesOf(set: String, s: String = shelf) = library.filter { it.shelf == s && it.category == set }
+    fun addShelf(name: String) { val n = fresh(name, shelves); keepShelves(shelves + n); keepSpare(spare + (n to MINE)); shelf = n }
+    fun renameShelf(to: String) { val from = shelf; if (from.isEmpty() || to.trim() == from || to.isBlank()) return; val n = fresh(to, shelves - from); keepShelves(shelves.map { if (it == from) n else it }); keepSpare(spare.map { if (it.first == from) n to it.second else it })
+        library = library.map { if (it.shelf == from) it.copy(shelf = n) else it }; shelf = n; persistBrushes() }
+    /** Una copia di tutta la libreria aperta; dalla principale prende anche i pennelli di serie. */
+    fun copyShelf() { val from = shelf; val n = fresh(from.ifEmpty { "Pennelli" } + " copia", shelves); keepShelves(shelves + n); keepSpare(spare + spare.filter { it.first == from }.map { n to it.second })
+        library = library + library.filter { it.shelf == from }.mapIndexed { i, b -> b.copy(id = newBrushId(i), shelf = n, set = b.category, custom = true) }; shelf = n; persistBrushes() }
+    fun dropShelf() { val s = shelf; if (s.isEmpty()) return; discard(library.filter { it.shelf == s }); keepShelves(shelves - s); keepSpare(spare.filter { it.first != s }); shelf = "" }
+    fun addSet(name: String): String { val n = fresh(name.ifBlank { "Raccolta" }, brushSets); keepSpare(spare + (shelf to n)); return n }
+    fun renameSet(from: String, to: String) { val n = to.trim(); if (n.isEmpty()) return; library = library.map { if (it.custom && it.shelf == shelf && it.category == from) it.copy(set = n) else it }; keepSpare(spare.map { if (it == shelf to from) shelf to n else it }); persistBrushes() }
+    fun removeSet(set: String) { discard(library.filter { it.custom && it.shelf == shelf && it.category == set }); keepSpare(spare - (shelf to set)) }
+    /** Porta dei pennelli in un'altra raccolta, o ne fa una copia lì. Quelli di serie si possono solo copiare. */
+    fun placeBrushes(l: List<Brush>, to: String, set: String?, copy: Boolean) { val move = if (copy) emptySet() else l.filter { it.custom }.map { it.id }.toSet(); fun there(b: Brush) = b.copy(shelf = to, set = set?.trim()?.ifEmpty { null } ?: b.category, custom = true)
+        library = library.map { if (it.id in move) there(it) else it } + l.filter { it.id !in move }.mapIndexed { i, b -> there(b).copy(id = newBrushId(i)) }; persistBrushes()
+        val n = l.singleOrNull()?.let { "“${it.name}”" } ?: "${l.size} pennelli"; message = "$n in “${set?.trim()?.ifEmpty { null } ?: to.ifEmpty { "ProDraw" }}”" }
+    fun twin(b: Brush) = b.copy(id = newBrushId(0), name = b.name + " copia", set = b.category.takeIf { it !in Defaults.sets || b.shelf.isNotEmpty() } ?: MINE, custom = true, made = System.currentTimeMillis(), back = null)
+
+    // recenti
+    var pinned by mutableStateOf(settings.pinned); private set
+    /** Prima quelli fissati, poi gli ultimi usati. */
+    val lately get() = (pinned + recent).distinct().mapNotNull { id -> library.firstOrNull { it.id == id } }
+    fun pin(id: String) { pinned = if (id in pinned) pinned - id else pinned + id; settings.pinned = pinned }
+    fun forget(id: String) { pinned = pinned - id; settings.pinned = pinned; recent = recent - id; settings.recent = recent }
+    /** Restano quelli fissati. */
+    fun clearRecent() { recent = emptyList(); settings.recent = recent }
+    /** Lo stesso pennello su un altro strumento, con la sua misura. */
+    fun carryBrush(t: Tool) { if (t == tool || fxPaint) { pickTool(t); return }; val c = cfg; val n = brush.name; setCfg(t, ToolCfg(c.brush, c.size, if (t == Tool.ERASER) 1f else tools.getValue(t).opacity)); switchTool(t); haptic()
+        message = when (t) { Tool.ERASER -> "La gomma usa “$n”"; Tool.SMUDGE -> "Lo sfumino usa “$n”"; else -> "Il pennello è “$n”" } }
+
+    /** Toglie le immagini che nessun pennello usa più, neanche nel cestino. */
+    private fun cleanTips() { val used = (library + bin.map { it.brush } + listOfNotNull(editing)).flatMap { it.files }.toSet(); viewModelScope.launch(Dispatchers.IO) { File(a.filesDir, "tips").listFiles().orEmpty().forEach { f -> val n = "file:tips/${f.name}"; if (n !in used && System.currentTimeMillis() - f.lastModified() > 60_000) { f.delete(); engine.forgetTip(n) } } } }
     private fun persistBrushes() { settings.brushes = library.filter { b -> Defaults.brushes.none { it == b } } }
 
     private fun name(uri: Uri): String = runCatching { a.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment ?: "file"
@@ -252,10 +298,10 @@ class Editor(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { for (u in uris) runCatching {
                 val n = name(u); val base = n.substringBeforeLast('.').ifBlank { "Pennello" }; val head = head(u)
                 fun add(l: List<BrushFile>) { val saved = java.util.IdentityHashMap<Tip, String>(); var shown = 0L; l.forEachIndexed { i, x -> val now = System.currentTimeMillis(); if (l.size > 20 && now - shown > 300) { shown = now; busy = "Importo i pennelli… ${i + 1} di ${l.size}" }
-                    got += withTips(x, saved).let { it.copy(id = newBrushId(got.size), custom = true, set = it.set.ifBlank { MINE }).run { copy(set = category) } } } }
+                    got += withTips(x, saved).let { it.copy(id = newBrushId(got.size), custom = true, set = it.set.ifBlank { MINE }).run { copy(set = category, shelf = this@Editor.shelf) } } } }
                 if (Import.isBrush(head) && head[0] == 0.toByte()) mapped(u, ".abr") { add(Import.abr(it, base)) }
                 else if (Import.isBrush(head)) add(Import.brushes(bytes(u), base))
-                else { val f = tipFile(got.size); val img = decode(u, 1024); f.outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }; got += Brush(newBrushId(got.size), base, "Personali", shape = "file:tips/${f.name}", custom = true, values = mapOf(com.enricomika.prodraw.brush.P.SPACING to .15f)) }
+                else { val f = tipFile(got.size); val img = decode(u, 1024); f.outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }; got += Brush(newBrushId(got.size), base, "Personali", shape = "file:tips/${f.name}", custom = true, shelf = shelf, values = mapOf(com.enricomika.prodraw.brush.P.SPACING to .15f)) }
             }.onFailure { bad = "${name(u)}: ${it.message ?: "file non leggibile"}" } }
             busy = null; if (got.isNotEmpty()) { library = library + got; persistBrushes(); done(got[0].set) }
             message = listOfNotNull(when (got.size) { 0 -> null; 1 -> "Aggiunto “${got[0].name}”"; else -> "Aggiunti ${got.size} pennelli in " + got.map { it.set }.distinct().let { s -> s.singleOrNull()?.let { "“$it”" } ?: "${s.size} raccolte" } }, bad).joinToString(". ").ifEmpty { "Nessun pennello trovato" }
@@ -326,14 +372,29 @@ class Editor(app: Application) : AndroidViewModel(app) {
     }
     fun importProfile(uri: Uri, done: (String) -> Unit) = viewModelScope.launch { withContext(Dispatchers.IO) { runCatching { profiles.add(bytes(uri)) } }.onSuccess(done).onFailure { message = it.message ?: "Profilo non leggibile" } }
 
+    fun clearHistory() { history = emptyList(); settings.history = history }
+    /** Un colore preso da un pannello e trascinato verso la tela: dov'è e qual è. */
+    var tintDrag by mutableStateOf<Pair<V, Int>?>(null)
+    /** Quale riquadro dello schermo occupa il pannello dei colori: lì il colore non cade sulla tela. */
+    var colorArea = floatArrayOf(0f, 0f, 0f, 0f)
+    fun tintDrop() { val (at, c) = tintDrag ?: return; tintDrag = null; val r = colorArea; if (at.x in r[0]..r[2] && at.y in r[1]..r[3]) return; if (!onMaterial) chooseColor(c); fillDrop(at) }
     fun chooseColor(c: Int) { color = c or (255 shl 24); settings.color = toShared(color) }
     fun swapColor() { val p = previousColor; previousColor = color; chooseColor(p) }
     fun updatePalettes(p: List<Palette>) { palettes = p; settings.palettes = p }
     private fun useColor() { if (usedColor == color) return; if (usedColor != 0) previousColor = usedColor; usedColor = color; history = (listOf(color) + history.filter { it != color }).take(10); settings.history = history.map(::toShared) }
 
-    fun pickAt(s: V, c: V) {  loupe = Loupe(s, loupe?.color ?: color); engine.pick(c.x, c.y, false) { if (loupe != null || picking) loupe = Loupe(s, it) } }
+    fun pickAt(s: V, c: V) {  loupe = Loupe(s, loupe?.color ?: color); engine.pick(c.x, c.y, prefs.pickLayer) { if (loupe != null || picking) loupe = Loupe(s, it) } }
     fun pickEnd() { loupe?.let { if (onMaterial) setFinish((it.color shr 16 and 255) / 255f, (it.color shr 8 and 255) / 255f) else chooseColor(it.color) }; loupe = null; picking = false }
     fun pickCancel() { loupe = null }
+    /** Dal colore dell'immagine a quello del livello attivo e viceversa, anche con la lente aperta. */
+    fun pickFrom(layer: Boolean) { prefs = prefs.copy(pickLayer = layer); loupe?.let { pickAt(it.at, view.toCanvas(it.at.x, it.at.y)) } }
+
+    /** Il prossimo tocco sulla tela sceglie il livello. */
+    var finding by mutableStateOf(false)
+    var layerChoice by mutableStateOf<LayerChoice?>(null)
+    fun findLayer(s: V) { finding = false; val c = view.toCanvas(s.x, s.y); aim(c.x, c.y); engine.layersAt(c.x, c.y, (10 * px / view.scale).toInt().coerceIn(1, 60)) { l -> if (l.isEmpty()) message = "Qui non c'è nessun livello" else if (l.size == 1) takeLayer(l[0]) else layerChoice = LayerChoice(s, l) } }
+    fun takeLayer(id: Int) { layerChoice = null; val l = engine.state.value.doc?.layers?.firstOrNull { it.id == id } ?: return; picked = emptySet(); engine.touch { d -> if (d.activeId == id || d.layers.none { it.id == id }) d else d.copy(activeId = id, editMask = false) }; message = l.name }
+    fun reselect() { if (mode != Mode.SELECT) leaveMode(); engine.reselect { message = if (it) "Selezione ripresa" else "Non c'è una selezione da riprendere" } }
 
     fun fillDrop(s: V) { val c = view.toCanvas(s.x, s.y); val d = engine.state.value.doc ?: return; if ((if (solid) !onModel(s) else c.x < 0 || c.y < 0 || c.x >= d.w || c.y >= d.h)) return; leaveMode(); val on = aim(c.x, c.y) ?: d; if (blocked(on = on)) return; if (!on.active.material) useColor(); panel = null; filling = true; engine.fillStart(c.x, c.y, inkOf(on), prefs.fillTolerance) }
     fun fillTolerance(t: Float) { prefs = prefs.copy(fillTolerance = t); engine.fillUpdate(t) }
@@ -499,7 +560,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var quickAt by mutableStateOf<V?>(null)
     private var lastBrush: String? = null
 
-    fun run(a: Act, at: V? = null) {
+    /** [direct]: il gesto è un tocco sulla tela, e [at] il punto che si voleva indicare. */
+    fun run(a: Act, at: V? = null, direct: Boolean = false) {
         fun toggle(p: Panel) { panel = if (panel == p) null else p }
         when (a) {
             Act.NONE -> {}; Act.QUICK -> { panel = null; quickAt = if (quickAt == null) at ?: V(screen.first / 2f, screen.second / 2f) else null }
@@ -511,7 +573,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Act.MERGE_DOWN -> { leaveMode(); engine.state.value.doc?.let { if (it.below(it.activeId) == null) message = "Sotto non c'è nessun livello" else engine.mergeDown(it.activeId) } }
             Act.ALPHA_LOCK -> { leaveMode(); engine.edit { d -> message(if (d.active.alphaLock) "Alfa sbloccato" else "Alfa bloccato"); d.update(d.activeId) { it.copy(alphaLock = !it.alphaLock) } } }
             Act.CLEAR -> engine.clearLayer(); Act.CLIPBOARD -> showClipboard(); Act.COPY -> { engine.copy(false); message = "Copiato" }; Act.CUT -> engine.copy(true); Act.PASTE -> { leaveMode(); engine.paste() }
-            Act.SELECT -> startSelect(); Act.DESELECT -> engine.selectNone(); Act.TRANSFORM -> startTransform(); Act.FIT -> fitView(); Act.MIRROR -> if (keepsShape()) { leaveMode(); engine.flipCanvas(true) }
+            Act.SELECT -> startSelect(); Act.DESELECT -> engine.selectNone(); Act.RESELECT -> reselect(); Act.FIND_LAYER -> { leaveMode(); panel = null; picking = false; if (direct && at != null) findLayer(at) else finding = !finding } Act.TRANSFORM -> startTransform(); Act.FIT -> fitView(); Act.MIRROR -> if (keepsShape()) { leaveMode(); engine.flipCanvas(true) }
             Act.FULLSCREEN -> fullscreen = !fullscreen; Act.REFERENCE -> showReference(!reference); Act.SAVE -> save { message = "Salvato" }; Act.RECOLOR -> startRecolor(); Act.PHOTO -> { panel = null; takePhoto(false) }
             Act.NEXT_QUICK -> { chooseQuick(quickNow + 1); panel = null; quickAt = at ?: V(screen.first / 2f, screen.second / 2f) }
         }
@@ -522,7 +584,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     /** Chiude ciò che è aperto, una cosa alla volta. Falso se non c'era niente da chiudere. */
     fun back(leave: Boolean): Boolean { when {
-        lapseOpen -> lapseOpen = false; quickAt != null -> quickAt = null; panel == Panel.STUDIO -> { editing = null; panel = Panel.BRUSHES }; panel != null -> panel = null; fullscreen -> fullscreen = false; filling -> fillEnd(false); picking -> picking = false
+        lapseOpen -> lapseOpen = false; quickAt != null -> quickAt = null; panel == Panel.STUDIO -> { editing = null; panel = Panel.BRUSHES }; panel != null -> panel = null; fullscreen -> fullscreen = false; filling -> fillEnd(false); layerChoice != null -> layerChoice = null; finding -> finding = false; picking -> picking = false
         mode == Mode.TRANSFORM -> endTransform(false); mode == Mode.FILTER -> endFilter(false); mode == Mode.CROP -> endCrop(false); mode == Mode.SHAPE -> endShape(false); mode != Mode.DRAW -> leaveMode(); leave -> close(); else -> return false }; return true }
     fun confirm() { if (mode == Mode.CROP) endCrop(true) else if (mode != Mode.DRAW || filling) leaveMode() }
 
@@ -724,8 +786,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
         val t = if (eraser) Tool.ERASER else tool; val c = tools.getValue(t); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); useBrush(c.brush)
         engine.strokeBegin(t, brushOf(c.brush), diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second)
     }
-    fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM || mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
-    fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM || mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
+    fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
+    fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
     fun showClipboard() { if (mode == Mode.DRAW || mode == Mode.SELECT) panel = Panel.CLIPBOARD }
 
     // clona: il disco segna da dove si copia e segue il tratto
@@ -784,9 +846,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun startTransform(ids: Collection<Int> = picked) {
         if (mode == Mode.TRANSFORM) { endTransform(true); return }
         leaveMode(); panel = null; if (blocked(ids)) return
-        engine.transformStart(ids) { i -> if (i == null) message = "Non c'è niente da trasformare su questo livello" else desk().let { (w, h) -> begin(TransformBox.of(i.bounds, w, h), ids) } }
+        engine.transformStart(ids) { i -> if (i == null) message = "Non c'è niente da trasformare su questo livello" else desk().let { (w, h) -> begin(TransformBox.of(i.bounds, w, h, TransformBox.hull(i.rims)), ids); still = box } }
     }
-    private fun begin(b: TransformBox, ids: Collection<Int> = emptyList()) { box = b; mode = Mode.TRANSFORM; engine.state.value.doc?.let { d -> lookAround(d.roots(ids).flatMap { it.leaves() }.map { it.id }.ifEmpty { listOf(d.activeId) }) }; if (tMode == TMode.WARP) tMode = TMode.UNIFORM; push() }
+    private fun begin(b: TransformBox, ids: Collection<Int> = emptyList()) { box = b; still = null; steps.clear(); stepped(); boxLink = true; frameOnly = false; warpNode = null; mode = Mode.TRANSFORM; engine.state.value.doc?.let { d -> lookAround(d.roots(ids).flatMap { it.leaves() }.map { it.id }.ifEmpty { listOf(d.activeId) }) }; if (tMode == TMode.WARP) tMode = TMode.UNIFORM; push() }
     fun insert(b: Bitmap, name: String) { leaveMode(); panel = null
         engine.insertBitmap(b, name) { i -> val (w, h) = desk(); val room = if (solid) .4f else .9f; if (i != null) { val t = TransformBox.of(i.bounds, b.width, b.height); val k = min(1f, min(w * room / b.width, h * room / b.height)); begin(t.scale(k).let { it.move(V(w / 2f, h / 2f) - it.center) }) } } }
 
@@ -805,21 +867,51 @@ class Editor(app: Application) : AndroidViewModel(app) {
             if (!solid) { val over = view.toScreen(V(w / 2f, h.toFloat())).y - (screen.second - 170 * px); if (over > 0) moveView(view.copy(ty = view.ty - over)) } } } }
     fun insertImage(uri: Uri) = viewModelScope.launch { val b = withContext(Dispatchers.IO) { runCatching { decode(uri, engine.maxTexture) }.getOrNull() }; if (b == null) message = "Immagine non leggibile" else insert(b, "Immagine") }
     private fun push() { box?.let { engine.transformUpdate(it.mesh(), interp) } }
-    fun edit(f: (TransformBox) -> TransformBox) { box = box?.let(f); push() }
-    fun chooseTMode(m: TMode) { tMode = m; if (m == TMode.WARP) edit { it.startWarp() } }
+    private fun shape(f: (TransformBox) -> TransformBox) { box = box?.let(f); push() }
+    /** Un passo della trasformazione. Con la stessa [key] più modifiche di fila sono un passo solo. */
+    fun edit(key: String? = null, f: (TransformBox) -> TransformBox) { val o = box ?: return; val n = f(o); if (n == o) return; steps.mark(o to tMode, key); stepped(); box = n; push() }
+
+    // I passi della trasformazione aperta: annulla e ripeti valgono per loro finché non si conferma.
+    private val steps = com.enricomika.prodraw.input.Steps<Pair<TransformBox, TMode>>()
+    private var held: Pair<TransformBox, TMode>? = null
+    var boxUndo by mutableStateOf(false); private set
+    var boxRedo by mutableStateOf(false); private set
+    private fun stepped() { boxUndo = steps.canUndo; boxRedo = steps.canRedo }
+    private fun boxTravel(back: Boolean) { val now = (box ?: return) to tMode; grab = null; held = null; snapLines = emptyList(); (if (back) steps.undo(now) else steps.redo(now))?.let { (b, m) -> box = b; tMode = m; if (b.side == 0 || (warpNode ?: 0) >= b.side * b.side) warpNode = null; push() }; stepped() }
+    /** Larghezza e altezza cambiano insieme. */
+    var boxLink by mutableStateOf(true)
+    /** La maniglia gira il riquadro attorno al contenuto, che resta fermo. */
+    var frameOnly by mutableStateOf(false)
+    /** Il punto della maglia toccato per ultimo. */
+    var warpNode by mutableStateOf<Int?>(null); private set
+    /** Le caselle con le misure sono aperte: le apre anche un tocco su una maniglia. */
+    var boxNumbers by mutableStateOf(false); private var boxHit = false
+    /** Il numero che si sta scrivendo è finito. */
+    fun boxTyped() = steps.seal()
+    /** Le cifre si scrivono una alla volta: ognuna riparte dal riquadro di prima, senza accumulare arrotondamenti. */
+    fun boxSize(w: Float? = null, h: Float? = null) { val key = if (w != null) "w" else "h"; val o = steps.open(key)?.first ?: box ?: return; if (o.width < .01f || o.height < .01f) return
+        val k = (w ?: h!!).coerceIn(1f, 30000f) / (if (w != null) o.width else o.height); edit(key) { o.sized(o.width * (if (w != null || boxLink) k else 1f), o.height * (if (h != null || boxLink) k else 1f)) } }
+    /** In gradi, in senso orario. */
+    fun boxAngle(deg: Float) { val o = steps.open("a")?.first ?: box ?: return; val a = (deg * PI / 180).toFloat(); edit("a") { if (frameOnly) o.framed(a) ?: it else o.rotate(a - o.angle) } }
+    fun straighten() = edit { it.framed(0f) ?: it }
+    fun nodeDepth(z: Int) { val i = warpNode ?: return; edit { it.layer(i, z) } }
+
+    fun chooseTMode(m: TMode) { if (m == TMode.WARP) edit { it.startWarp() }; if (m == TMode.UNIFORM) boxLink = true else if (m == TMode.FREE) boxLink = false; tMode = m; warpNode = null; if (m == TMode.WARP || m == TMode.DISTORT) frameOnly = false }
     fun chooseInterp(i: Int) { interp = i; push() }
-    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val t = box?.affine(); mode = Mode.DRAW; box = null; grab = null; snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok, t) }
+    /** Il riquadro appena aperto: chiudendo senza averlo cambiato non resta un passo vuoto da annullare. */
+    private var still: TransformBox? = null
+    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val moved = still == null || box != still; still = null; val t = box?.affine(); mode = Mode.DRAW; box = null; grab = null; held = null; steps.clear(); stepped(); snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok && moved, t) }
 
     private fun grabBox(c: V, s: V): (V) -> Unit {
-        val b = box!!; val r = 30 * a.resources.displayMetrics.density
+        val b = box!!; val r = 30 * a.resources.displayMetrics.density; boxHit = false
         fun near(p: V, rr: Float = r) = (view.toScreen(p) - s).len < rr
         val top = view.toScreen(b.mid(0)); val out = top - view.toScreen(b.center); val rh = top + out * (HANDLE * a.resources.displayMetrics.density / max(1f, out.len))
         val (w, h) = desk(); fun aligner() = if (prefs.snap && !rushing) Aligner(w.toFloat(), h.toFloat(), others, prefs.snapReach / view.scale) else null
-        fun put(n: TransformBox, al: Aligner?) { edit { n }; snapLines = al?.lines(n).orEmpty() }
-        if (tMode == TMode.WARP && b.warp != null) { val i = b.warp.indices.minBy { (view.toScreen(b.warp[it]) - s).len }; if (near(b.warp[i])) return { p -> edit { b.dragWarp(i, p) } } }
+        fun put(n: TransformBox, al: Aligner?) { shape { n }; snapLines = al?.lines(n).orEmpty() }
+        if (tMode == TMode.WARP && b.warp != null) { val i = b.warp.indices.minBy { (view.toScreen(b.warp[it]) - s).len }; if (near(b.warp[i])) { warpNode = i; return { p -> shape { b.dragWarp(i, p) } } }; warpNode = null }
         else {
-            if ((rh - s).len < r) { val a0 = (c - b.center).let { kotlin.math.atan2(it.y, it.x) }; return { p -> var d = (p - b.center).let { kotlin.math.atan2(it.y, it.x) } - a0; if (prefs.snapTurn) d = TransformBox.snapAngle(b.angle + d) - b.angle; edit { b.rotate(d) } } }
-            val i = b.quad.indices.minBy { (view.toScreen(b.quad[it]) - s).len }; if (near(b.quad[i])) return { p -> val al = aligner(); put(al?.corner(b, i, p, tMode) ?: b.dragCorner(i, p, tMode), al) }
+            if ((rh - s).len < r) { boxHit = true; val a0 = (c - b.center).let { kotlin.math.atan2(it.y, it.x) }; return { p -> var d = (p - b.center).let { kotlin.math.atan2(it.y, it.x) } - a0; if (prefs.snapTurn) d = TransformBox.snapAngle(b.angle + d) - b.angle; shape { if (frameOnly) b.framed(b.angle + d) ?: b else b.rotate(d) } } }
+            val i = b.quad.indices.minBy { (view.toScreen(b.quad[it]) - s).len }; if (near(b.quad[i])) { boxHit = true; return { p -> val al = aligner(); put(al?.corner(b, i, p, tMode) ?: b.dragCorner(i, p, tMode), al) } }
             for (k in 0..3) if (near(b.mid(k), r * .8f)) return { p -> val al = aligner(); put(al?.side(b, k, p, tMode) ?: b.dragSide(k, p, tMode), al) }
         }
         return { p -> val al = aligner(); val n = b.move(p - c); put(al?.moved(n) ?: n, al) }
@@ -844,7 +936,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun startFilter(f: Filter) { if (f == Filter.LIQUIFY && !engine.liquifySupported) { message = "Fluidifica richiede una GPU con texture a virgola mobile"; return }
         leaveMode(); panel = null; val d = engine.state.value.doc ?: return; focus = desk().let { (w, h) -> V(w / 2f, h / 2f) }; if (blocked()) return
         if (f == Filter.CLONE) { if (!d.shown(d.active)) { message = "Il livello attivo è nascosto"; return }; engine.edit { it.copy(editMask = false).takeIf { _ -> it.editMask } }; filter = f; knobs = FloatArray(0); filterMode = 0; tool = Tool.BRUSH; cloneAt = focus; cloneLock = false; mode = Mode.FILTER; return }
-        engine.filterStart(f) { ok -> if (ok) { filter = f; fxPaint = false; knobs = f.defaults(); filterMode = 0; curves = identity(); mode = Mode.FILTER; histogram = null; if (f == Filter.CURVES) engine.histogram { histogram = it }; runFilter() } } }
+        engine.filterStart(f) { ok -> if (ok) { filter = f; fxPaint = false; liqAmount = 1f; liquid = false; knobs = f.defaults(); filterMode = 0; curves = identity(); mode = Mode.FILTER; histogram = null; if (f == Filter.CURVES) engine.histogram { histogram = it }; runFilter() } } }
     fun knob(i: Int, v: Float) { knobs = knobs.copyOf().also { it[i] = v }; runFilter() }
     fun chooseFilterMode(m: Int) { filterMode = m; runFilter() }
     fun updateCurves(c: List<List<Pair<Float, Float>>>) { curves = c; runFilter() }
@@ -908,7 +1000,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
                 SelTool.FREE -> { if (draft.isNotEmpty() && (view.toScreen(draft[0]) - s).len < 24 * a.resources.displayMetrics.density && draft.size > 2) { commitDraft(); grab = {} } else { grab = null; draft = draft + c } }
                 else -> draft = listOf(c)
             }
-            Mode.TRANSFORM -> { rushing = false; paceAt = android.os.SystemClock.uptimeMillis(); paceFrom = s; grab = grabBox(c, s) }
+            Mode.TRANSFORM -> { rushing = false; paceAt = android.os.SystemClock.uptimeMillis(); paceFrom = s; steps.seal(); held = box?.let { it to tMode }; grab = grabBox(c, s) }
             Mode.FILTER -> { glide?.cancel(); drift = V(0f, 0f); driftAt = android.os.SystemClock.uptimeMillis(); knobStart = knobs.firstOrNull() ?: 0f; edgeDir = V(1f, 0f); edgeOn = false; val near = { v: V, r: Float -> (v - s).len < r * px }
                 grab = if (cloning) { val o = cloneAt; { p -> cloneAt = o + p - c } }
                     else if (filter == Filter.PERSPECTIVE && filterMode == 1 && near(focusArrow(), 28f)) { p -> knob(1, ((p - focus).let { kotlin.math.atan2(it.y, it.x) } + 2 * PI.toFloat()) % (2 * PI.toFloat())) }
@@ -924,7 +1016,13 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     /** Inerzia di Fluidifica: la spinta di un movimento, in pixel per millisecondo, e quando c'è stato. */
     private var drift = V(0f, 0f); private var driftAt = 0L; private var glide: Job? = null
-    private fun push(c: V, v: V) = engine.liquify(filterMode, c.x, c.y, v.x, v.y, knobs[0], knobs[1], knobs[2])
+    /** Quanto vale tutto ciò che si è spinto finora; una spinta nuova riparte da intero. */
+    var liqAmount by mutableStateOf(1f); private set
+    /** Si è già spinto qualcosa. */
+    var liquid by mutableStateOf(false); private set
+    fun reduceLiquid(v: Float) { glide?.cancel(); liqAmount = v; engine.liquifyAmount(v) }
+    fun resetLiquid() { glide?.cancel(); liqAmount = 1f; liquid = false; engine.liquifyReset() }
+    private fun push(c: V, v: V) { liqAmount = 1f; liquid = true; engine.liquify(filterMode, c.x, c.y, v.x, v.y, knobs[0], knobs[1], knobs[2]) }
     private fun follow(v: V) { val t = android.os.SystemClock.uptimeMillis(); val dt = t - driftAt; if (dt < 4) return; val now = if (filterMode == 6) v else v * (1f / dt.coerceAtMost(100)); drift = if (dt > 100) now else drift * .5f + now * .5f; driftAt = t }
     /** Alzata la penna il liquido continua per la sua strada, sempre più piano. */
     private fun coast(from: V) { val k = knobs.getOrElse(3) { 0f }; if (k < .01f || android.os.SystemClock.uptimeMillis() - driftAt > 80) return; var v = drift * 16f; if (filterMode != 6 && v.len * view.scale < 1f) return
@@ -972,14 +1070,16 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Mode.SHAPE -> if (tap && !shapeHit) endShape(true)
             Mode.RECOLOR -> recolorEnd(true)
             Mode.FILTER -> if (cloning && tap) { cloneLock = !cloneLock; haptic() } else if (filter == Filter.LIQUIFY && !tap && grab == null) coast(c)
-            Mode.TRANSFORM, Mode.CROP -> snapLines = emptyList()
+            // Un tocco fermo non deve spostare niente, neanche di un pixel.
+            Mode.TRANSFORM -> { snapLines = emptyList(); val h = held; held = null; if (tap && boxHit) boxNumbers = true; if (h != null && h.first != box) { if (tap) shape { h.first } else { steps.mark(h); stepped() } } }
+            Mode.CROP -> snapLines = emptyList()
             Mode.GUIDE -> if (tap && guide.type == GuideType.PERSPECTIVE && guideHit == null && guide.vps.size < 3) updateGuide(guide.copy(vps = guide.vps + (c.x to c.y)))
             else -> {}
         }
         grab = null
     }
 
-    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); else -> {} }; grab = null; snapLines = emptyList() }
+    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); Mode.TRANSFORM -> { settleJob?.cancel(); held?.let { h -> if (h.first != box) shape { h.first } }; held = null }; else -> {} }; grab = null; snapLines = emptyList() }
 
     private var shapeHit = false
     private var guideHit: Int? = null
@@ -1181,6 +1281,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     init {
         val lib = settings.brushes.associateBy { it.id }
         library = Defaults.brushes.map { lib[it.id] ?: it } + lib.values.filter { b -> Defaults.brushes.none { it.id == b.id } }
+        if (bin.any { it.left() <= 0 }) { bin = bin.filter { it.left() > 0 }; settings.bin = bin; cleanTips() }
         for ((t, d) in listOf(Tool.BRUSH to Defaults.brush, Tool.SMUDGE to Defaults.smudge, Tool.ERASER to Defaults.eraser)) {
             val s = settings.tool(t.name); tools[t] = if (s != null && library.any { it.id == s.first }) ToolCfg(s.first, s.second, s.third) else ToolCfg(d.id, d.size, if (t == Tool.ERASER) 1f else d.opacity)
         }

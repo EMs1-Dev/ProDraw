@@ -14,6 +14,13 @@ import org.json.JSONObject
 
 enum class FingerMode(val label: String) { AUTO("Automatico"), ALWAYS("Sempre"), NEVER("Mai") }
 
+/** Un pennello nel cestino, e quando ci è finito. */
+class Binned(val brush: Brush, val at: Long) {
+    companion object { const val DAYS = 30 }
+    /** Quanti giorni mancano prima che sparisca. */
+    fun left(now: Long = System.currentTimeMillis()) = DAYS - ((now - at) / 86_400_000L).toInt()
+}
+
 data class Prefs(
     /** AUTO: il dito disegna finché non si usa una penna, poi serve solo per i gesti. */
     val finger: FingerMode = FingerMode.AUTO,
@@ -73,6 +80,8 @@ data class Prefs(
     val hoverTune: Boolean = true,
     /** Il ritaglio si aggancia ai bordi della tela e dei contenuti. */
     val cropSnap: Boolean = true,
+    /** Il contagocce guarda solo il livello attivo, non l'immagine intera. */
+    val pickLayer: Boolean = false,
 ) {
     companion object { const val SNAP_ALWAYS = 1500f }
     private val table by lazy { curve?.let(Curve::eval) }
@@ -106,11 +115,11 @@ class Settings(ctx: Context) {
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
             getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f),
             getFloat("snapSpeed", Prefs.SNAP_ALWAYS), getFloat("undoRate", 9f), getFloat("undoWait", .62f), runCatching { PdfQuality.valueOf(getString("pdfQuality", "BEST")!!) }.getOrDefault(PdfQuality.BEST), getBoolean("dither", true), getBoolean("colorFree", false),
-            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), getBoolean("hoverTune", true), getBoolean("cropSnap", true)) }
+            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), getBoolean("hoverTune", true), getBoolean("cropSnap", true), getBoolean("pickLayer", false)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
             .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil)
             .putFloat("snapSpeed", p.snapSpeed).putFloat("undoRate", p.undoRate).putFloat("undoWait", p.undoWait).putString("pdfQuality", p.pdf.name).putBoolean("dither", p.dither).putBoolean("colorFree", p.colorFree)
-            .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).apply() }
+            .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).putBoolean("pickLayer", p.pickLayer).apply() }
 
     private fun points(s: String?) = runCatching { s!!.split(" ").map { it.split(",").let { (x, y) -> x.toFloat() to y.toFloat() } }.takeIf { it.size > 1 } }.getOrNull()
 
@@ -129,6 +138,23 @@ class Settings(ctx: Context) {
     var brushes: List<Brush>
         get() = runCatching { JSONArray(bp.getString("brushes", null) ?: sp.getString("brushes", "[]")).let { a -> List(a.length()) { brush(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
         set(v) { bp.edit().putString("brushes", JSONArray().apply { v.forEach { put(json(it)) } }.toString()).apply(); if (sp.contains("brushes")) sp.edit().remove("brushes").apply() }
+
+    /** I pennelli eliminati, dal più recente, e quando: si recuperano finché non scade il tempo. */
+    var bin: List<Binned>
+        get() = runCatching { JSONArray(bp.getString("bin", "[]")).let { a -> List(a.length()) { val o = a.getJSONObject(it); Binned(brush(o), o.optLong("gone")) } } }.getOrDefault(emptyList())
+        set(v) = bp.edit().putString("bin", JSONArray().apply { v.forEach { put(json(it.brush).put("gone", it.at)) } }.toString()).apply()
+    /** Le librerie oltre alla principale. */
+    var shelves: List<String>
+        get() = runCatching { JSONArray(bp.getString("shelves", "[]")).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList())
+        set(v) = bp.edit().putString("shelves", JSONArray(v).toString()).apply()
+    /** Raccolte create a mano, come libreria e nome: restano nell'elenco anche vuote. */
+    var spareSets: List<Pair<String, String>>
+        get() = runCatching { JSONArray(bp.getString("sets", "[]")).let { a -> List(a.length()) { a.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } } } }.getOrDefault(emptyList())
+        set(v) = bp.edit().putString("sets", JSONArray().apply { v.forEach { put(JSONArray(listOf(it.first, it.second))) } }.toString()).apply()
+    /** Pennelli fissati in cima ai recenti. */
+    var pinned: List<String>
+        get() = sp.getString("pinned", null)?.split("|")?.filter { it.isNotEmpty() } ?: emptyList()
+        set(v) = sp.edit().putString("pinned", v.joinToString("|")).apply()
 
     /** Il nome che va nei disegni nuovi e nei file esportati. */
     var author: String get() = sp.getString("author", "")!!; set(v) = sp.edit().putString("author", v).apply()
@@ -175,10 +201,10 @@ class Settings(ctx: Context) {
 
     companion object {
         fun json(b: Brush): JSONObject = JSONObject().put("id", b.id).put("name", b.name).put("set", b.set).put("shape", b.shape).put("grain", b.grain).put("custom", b.custom).put("size", b.size.toDouble()).put("opacity", b.opacity.toDouble())
-            .put("values", JSONObject().apply { b.values.forEach { (k, v) -> put(k.name, v.toDouble()) } }).apply { b.dual?.let { put("dual", json(it)) }; if (b.sheen.isNotEmpty()) put("sheen", b.sheen); if (b.author.isNotEmpty()) put("author", b.author); if (b.made > 0) put("made", b.made); if (b.sign.isNotEmpty()) put("sign", b.sign); b.back?.let { put("back", json(it)) } }
+            .put("values", JSONObject().apply { b.values.forEach { (k, v) -> put(k.name, v.toDouble()) } }).apply { b.dual?.let { put("dual", json(it)) }; if (b.sheen.isNotEmpty()) put("sheen", b.sheen); if (b.author.isNotEmpty()) put("author", b.author); if (b.made > 0) put("made", b.made); if (b.sign.isNotEmpty()) put("sign", b.sign); b.back?.let { put("back", json(it)) }; if (b.shelf.isNotEmpty()) put("shelf", b.shelf) }
 
         fun brush(j: JSONObject): Brush { val v = j.getJSONObject("values")
-            return Brush(j.getString("id"), j.getString("name"), j.getString("set"), j.optString("shape"), j.optString("grain"), P.entries.filter { v.has(it.name) }.associateWith { v.getDouble(it.name).toFloat() }, j.optBoolean("custom"), j.optDouble("size", .3).toFloat(), j.optDouble("opacity", 1.0).toFloat(), j.optJSONObject("dual")?.let { brush(it) }, j.optString("sheen"), j.optString("author"), j.optLong("made"), j.optString("sign"), j.optJSONObject("back")?.let { brush(it) }) }
+            return Brush(j.getString("id"), j.getString("name"), j.getString("set"), j.optString("shape"), j.optString("grain"), P.entries.filter { v.has(it.name) }.associateWith { v.getDouble(it.name).toFloat() }, j.optBoolean("custom"), j.optDouble("size", .3).toFloat(), j.optDouble("opacity", 1.0).toFloat(), j.optJSONObject("dual")?.let { brush(it) }, j.optString("sheen"), j.optString("author"), j.optLong("made"), j.optString("sign"), j.optJSONObject("back")?.let { brush(it) }, j.optString("shelf")) }
 
         private fun h(vararg s: String) = s.map { (0xFF000000 or it.toLong(16)).toInt() }
         val defaultPalettes = listOf(
