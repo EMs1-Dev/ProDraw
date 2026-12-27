@@ -257,7 +257,8 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
     var tip by remember { mutableStateOf(0) }; var second by remember { mutableStateOf(false) }
     // Di un pennello doppio si ritocca una punta alla volta, con gli stessi comandi.
     val two = second && b.dual != null; val t = if (two) b.dual else b; fun set(n: Brush) { ed.editing = if (two) b.copy(dual = n) else n }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
+    var loom by remember { mutableStateOf<String?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> if (tip == 1) loom = n; set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
     fun done() { ed.saveBrush(b); if (ed.cfg.brush != b.id) ed.chooseBrush(b); ed.editing = null; ed.panel = Panel.BRUSHES }
     PanelCard(modifier, "Editor pennello", trailing = { PillButton(Icons.Close, "Chiudi senza salvare", size = 38.dp) { ed.editing = null; ed.panel = Panel.BRUSHES }; PillButton(Icons.Check, "Salva pennello", true, size = 38.dp) { done() } }) {
         Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(20.dp)).background(skin.raised)) { StrokePreview(ed, b, Modifier.fillMaxSize().padding(8.dp)) }
@@ -265,21 +266,26 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
         Chips(if (two) Group.entries - whole else Group.entries, group, { it.label }) { group = it }
         Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(7.dp)) {
             if (group == Group.SHAPE) { Label("Punta"); TipChips(Textures.shapes, t.shape, { set(t.copy(shape = it)) }) { tip = 0; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
-            if (group == Group.GRAIN) { Label("Texture"); TipChips(Textures.grains, t.grain, { g -> set(t.copy(grain = g).let { if (g.isNotEmpty() && it[P.GRAIN_DEPTH] == 0f) it.with(P.GRAIN_DEPTH, .8f) else it }) }) { tip = 1; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+            if (group == Group.GRAIN) { Label("Texture"); TipChips(Textures.grains, t.grain, { g -> set(t.copy(grain = g).let { if (g.isNotEmpty() && it[P.GRAIN_DEPTH] == 0f) it.with(P.GRAIN_DEPTH, .8f) else it }) }) { tip = 1; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                if (t.grain.startsWith("file:")) Chip("Rendi ripetibile", icon = Icons.Adjust) { loom = t.grain } }
+            loom?.let { n -> LoomDialog(ed, n, { loom = null }) { set(t.copy(grain = it)) } }
             if (group == Group.MATTER) Text("Solo sui modelli 3D: insieme al colore il tratto lascia questo metallo e questa ruvidità, al posto di quelli del pannello Materiale. Si vedono con le luci accese.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.ABOUT) AboutBrush(ed, b)
             if (group == Group.PROPS) OutlinedTextField(b.name, { ed.editing = b.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true, shape = CircleShape)
             if (group == Group.DUAL) DualTab(ed, b) { second = true; group = Group.SHAPE }
-            else for (p in P.entries.filter { it.group == group && (group != Group.MATTER || it == P.MATTER || t.on(P.MATTER)) && (it != P.BURN_MODE || t[P.BURN] > 0f) && (it != P.GRAIN_TURN || t.on(P.GRAIN_MOVING)) }) {
+            else for (p in P.entries.filter { it.group == group && useful(it, t) }) {
                 colorParts[p]?.let { Label(it) }
                 if (p.toggle) SwitchRow(p.label, t.on(p)) { set(t.with(p, if (it) 1f else 0f)) }
                 else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(all, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
+                else if (p == P.OUTLINE) { Label("Contorno sotto la penna"); Chips(com.enricomika.prodraw.brush.outlines.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.outlines[it] }) { set(t.with(p, it.toFloat())) } }
                 else if (p == P.GRAIN_BLEND || p == P.BURN_MODE) { Label(p.label); Chips(tipBlends, com.enricomika.prodraw.engine.Blend.entries[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } }
                 // Dove i valori vanno dal minuscolo all'enorme il cursore è più fine in basso.
                 else if (p == P.JITTER || p == P.MIN_SIZE || p == P.MAX_SIZE) PillSlider(p.label, kotlin.math.sqrt(t[p]), kotlin.math.sqrt(p.min), kotlin.math.sqrt(p.max), text = if (p == P.JITTER) "${(t[p] * 100).roundToInt()}%" else "${t[p].roundToInt()} px") { v -> set(t.with(p, v * v)) }
-                else PillSlider(if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label, t[p], p.min, p.max, text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
+                else PillSlider(if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito"), t[p], p.min, p.max, text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
             }
             if (group == Group.MATTER && t.on(P.MATTER)) { Label("Grana del materiale"); TipChips(Textures.grains, t.sheen, { set(sheened(t, it)) }) { tip = 2; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (t.sheen.isEmpty()) Text("Se non ne scegli una vale quella del tratto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
+            if (group == Group.WET) Text("Attacco: quanto colore resta sulla tela a ogni passaggio. Grado: fa risaltare la trama della punta. Grado e sfocatura valgono anche per lo sfumino; la sfocatura scioglie il colore già steso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.STABLE) Text("Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PEN) Text("Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
@@ -289,6 +295,14 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
         }
     }
 }
+
+/** I comandi che adesso non cambierebbero niente non si mostrano. */
+private fun useful(p: P, t: Brush) = when (p) {
+    P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN -> t.on(P.GRAIN_MOVING); P.MOTION_EXPR -> t[P.MOTION] > 0f; P.COUNT_J -> t[P.COUNT] >= 2f; P.BLUR_J -> t[P.BLUR] > 0f
+    P.GRAIN_MIN -> t[P.GRAIN_J] + t[P.PRESS_BLEED] + t[P.TILT_BLEED] > 0f; P.TAPER_TIP -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f
+    P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_SIZE, P.TOUCH_OPACITY -> t.on(P.TOUCH_TAPER); P.TOUCH_TIP -> t.on(P.TOUCH_TAPER) && t[P.TOUCH_IN] + t[P.TOUCH_OUT] > 0f
+    P.DILUTION, P.PULL, P.CHARGE, P.ATTACK, P.WET_J -> t.on(P.WET)
+    else -> p.group != Group.MATTER || p == P.MATTER || t.on(P.MATTER) }
 
 /** Schede che riguardano il pennello intero e non una delle sue due punte. */
 private val whole = setOf(Group.DUAL, Group.MATTER, Group.PROPS, Group.ABOUT)
@@ -300,11 +314,11 @@ private fun sheened(b: Brush, n: String) = b.copy(sheen = n).let { if (n.isNotEm
 /** Chi ha fatto il pennello, quando, la sua firma, e il punto a cui si può tornare. */
 @Composable
 private fun AboutBrush(ed: Editor, b: Brush) { val dim = Modifier.padding(horizontal = 6.dp); fun day(t: Long) = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.LONG, java.text.DateFormat.SHORT).format(java.util.Date(t))
-    AuthorField(b.author, "Autore del pennello") { ed.editing = b.copy(author = it) }
+    AuthorCard(ed, faceOf(ed, b.photo), b.author, "Autore del pennello", { ed.editing = b.copy(author = it) }) { n -> ed.editing?.let { ed.editing = it.copy(photo = n) } }
     if (b.made > 0) Text("Creato il ${day(b.made)}", dim, fontSize = 13.sp, color = skin.dim)
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, b.sign) { value = if (b.sign.isEmpty()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ed.signImage(b.sign)?.asImageBitmap() } }
     img?.let { Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(20.dp)).background(skin.raised).padding(10.dp), Alignment.Center) { Image(it, "Firma dell'autore", Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(skin.text)) } }
-    val mine = ed.author.isNotBlank() || ed.signature != null
+    val mine = ed.author.isNotBlank() || ed.signature != null || ed.myPhoto.isNotEmpty()
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip("Firma questo pennello", icon = Icons.Pencil, enabled = mine) { ed.editing = ed.signBrush(b) }; if (b.sign.isNotEmpty()) Chip("Togli la firma", icon = Icons.Close) { ed.editing = b.copy(sign = "") } }
     if (!mine) { Text("Per firmare serve il tuo nome o la tua firma: li chiede una volta sola.", dim, fontSize = 12.sp, color = skin.dim); SignRow(ed) }
     Label("Punto di ripristino"); Text(if (b.back == null) "Conserva il pennello com'è adesso: dopo averlo ritoccato potrai tornarci." else if (b.back.look == b.look) "Il pennello è com'era quando l'hai conservato." else "Il pennello è cambiato da quando l'hai conservato.", dim, fontSize = 12.sp, color = skin.dim)
@@ -422,7 +436,7 @@ private fun CanvasInfo(ed: Editor, close: () -> Unit) { val st by ed.engine.stat
         Text("Dimensioni: ${d.w} × ${d.h} px\nRisoluzione: ${d.dpi} DPI (${"%.1f".format(d.w * 2.54f / d.dpi)} × ${"%.1f".format(d.h * 2.54f / d.dpi)} cm)\nLivelli: ${d.layers.size} su ${ed.engine.maxLayers(d.w, d.h)}\nColore: ${d.space.kind.label}, ${d.depth} bit per canale", fontSize = 14.sp)
         val s = ed.stats; val size by androidx.compose.runtime.produceState(0L, st.rev) { value = ed.diskSize() }
         Label("Statistiche"); Text(listOfNotNull("Tratti: ${s.strokes}", "Tempo di lavoro: ${duration(s.ms)}", "Creato il " + java.text.SimpleDateFormat("d MMMM yyyy, HH:mm", java.util.Locale.ITALIAN).format(java.util.Date(s.created)).takeIf { s.created > 0 }.orEmpty().ifEmpty { "—" }, "Spazio sul dispositivo: ${"%.1f".format(size / 1e6)} MB").joinToString("\n"), Modifier.padding(start = 6.dp), fontSize = 14.sp)
-        Label("Autore"); AuthorField(s.author, "Nome, finisce nei file esportati") { ed.credit(it) }
+        Label("Autore"); AuthorCard(ed, ed.portrait, s.author, "Nome, finisce nei file esportati", { ed.credit(it) }) { ed.portrait(it) }
         SpacePicker(ed, d.space) { ed.engine.changeSpace(it) }; DepthPicker(ed, d.depth) { ed.engine.changeDepth(it) } } })
 }
 
@@ -465,12 +479,12 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
         PillSlider("Annulla continuo, attesa", p.undoWait, .25f, 1.5f, text = "%.2f s".format(p.undoWait)) { ed.prefs = ed.prefs.copy(undoWait = it) }; PillSlider("Annulla continuo, velocità", p.undoRate, 2f, 25f, text = "${p.undoRate.roundToInt()} al secondo") { ed.prefs = ed.prefs.copy(undoRate = it.roundToInt().toFloat()) }
         Text("Tieni ferme due dita per annullare a raffica, tre per ripetere.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
         SwitchRow("Rotazione con due dita", p.rotate) { ed.prefs = p.copy(rotate = it) }
-        SwitchRow("Contorno del pennello", p.hover, "Un cerchio grande come il pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta") { ed.prefs = p.copy(hover = it) }
+        SwitchRow("Contorno del pennello", p.hover, "Un cerchio grande come il pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta. Ogni pennello può avere il suo, dalle Proprietà") { ed.prefs = p.copy(hover = it) }
         SwitchRow("Contorno mentre disegni", p.ringDraw, "Il cerchio segue anche la penna o il dito che disegna") { ed.prefs = p.copy(ringDraw = it) }
         if (p.hover || p.ringDraw) Chips(listOf(false, true), p.ringColor, { if (it) "Nel colore scelto" else "Bianco" }) { ed.prefs = p.copy(ringColor = it) }
         SwitchRow("Barra laterale a destra", p.sideRight) { ed.prefs = p.copy(sideRight = it) }
         SwitchRow("Interfaccia chiara", p.light) { ed.prefs = p.copy(light = it) }
         SwitchRow("Tela sullo schermo esterno", p.project, "Con un monitor o una TV collegati, lì si vede il disegno intero senza menu") { ed.prefs = p.copy(project = it) }
-        Label("Firma e autore"); SignRow(ed); AuthorField(ed.author, "Il tuo nome, per i disegni nuovi") { ed.authorIs(it) }
-        Text("Il nome entra nelle informazioni di PNG, JPEG, TIFF e PDF. Lascialo vuoto per non metterlo.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+        Label("Firma e autore"); SignRow(ed); AuthorCard(ed, faceOf(ed, ed.myPhoto), ed.author, "Il tuo nome, per i disegni nuovi", { ed.authorIs(it) }, mine = false) { ed.photoIs(it) }
+        Text("Il nome entra nelle informazioni di PNG, JPEG, TIFF e PDF. Lascialo vuoto per non metterlo. La foto va sui pennelli che firmi e nei disegni nuovi, e non entra nelle immagini esportate.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
     } }

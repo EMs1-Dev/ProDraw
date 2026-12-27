@@ -866,8 +866,8 @@ class Engine(private val app: Context) {
     @Volatile private var predicted: Pt? = null
     private var predRect = IRect.EMPTY
 
-    fun strokeBegin(tool: Tool, brush: Brush, diameter: Float, opacity: Float, color: Int, pen: Boolean, smooth: Float, first: Pt, source: V? = null, second: Int = color) {
-        moves.clear(); predicted = null
+    fun strokeBegin(tool: Tool, given: Brush, diameter: Float, opacity: Float, color: Int, pen: Boolean, smooth: Float, first: Pt, source: V? = null, second: Int = color) {
+        moves.clear(); predicted = null; val brush = (if (pen) given else given.forFinger()).let { if (tool == Tool.SMUDGE && it[P.ATTACK] < 1f) it.with(P.ATTACK, 1f) else it } // l'attacco è del colore: lo sfumino non ne mette
         post {
             val fx = filter?.paint == true
             val d = doc ?: return@post; if (live != null || floatTex != null || filter != null && !fx) return@post
@@ -908,7 +908,7 @@ class Engine(private val app: Context) {
     fun strokeReplace(points: List<Pt>) = post {
         val s = live ?: return@post; moves.clear(); predicted = null; clearPrediction()
         s.raw.clear(); s.raw.addAll(points); s.shaped = true
-        fun StrokeSpec.clean() = StrokeSpec(brush.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f), diameter, color, seed, true, syms, 0f, wetMinSpacing, second)
+        fun StrokeSpec.clean() = StrokeSpec(brush.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.MOTION, 0f), diameter, color, seed, true, syms, 0f, wetMinSpacing, second)
         val clean = s.spec!!.clean(); val two = s.spec2?.clean()
         rebuild(s, points, 0f, clean, two)
         if (clean.brush[P.TAPER_OUT] > 0f && s.mode != 3) rebuild(s, points, s.builder!!.length, clean, two)
@@ -1023,15 +1023,15 @@ class Engine(private val app: Context) {
             while (s.carry.size < copies * 2) s.carry += Tex(res, res, fmt).apply { clear() }
             if (r.isEmpty) continue
             if (so == null) { s.mark(d, r); invalidate(r) }
-            under.copyFrom(layer, r)
-            System.arraycopy(dabs.data, i * Dabs.STRIDE, one, 0, Dabs.STRIDE)
+            System.arraycopy(dabs.data, i * Dabs.STRIDE, one, 0, Dabs.STRIDE); val blur = one[14] * one[14] * one[2] * .5f
+            under.copyFrom(layer, if (blur > .3f) r.grow(ceil(blur).toInt() + 1).clip(w, h) else r)
             val a = s.carry[c * 2]; val z = s.carry[c * 2 + 1]
             if (!first) {
                 dabBuf.set(one, Dabs.STRIDE); layer.bindFbo(); glDisable(GL_BLEND)
                 val p = prog(Shaders.WET_FS, Shaders.DAB_VS); tipUniforms(p, b); val two = s.spec2 != null && s.dualMode < 5
                 p.tex("uDual", 5, if (two) twin else null).i("uDualMode", if (two) s.dualMode else 0)
                 p.tex("uUnder", 2, under).tex("uCarry", 3, a).tex("uSel", 4, if (so == null) sel else null).i("uHasSel", sel != null && so == null).i("uAlphaLock", s.alphaLock)
-                    .f("uCharge", s.charge * s.fade * (if (s.smudge) 0f else 1f)).f("uSize", w.toFloat(), h.toFloat())
+                    .f("uCharge", s.charge * s.fade * one[15] * (if (s.smudge) 0f else 1f)).f("uGrade", b[P.GRADE]).f("uBlur", blur).f("uMelt", (b[P.SPACING] * 3f).coerceIn(.12f, 1f)).f("uSize", w.toFloat(), h.toFloat())
                 // Per i pennelli bagnati l'opacità attenua il deposito, per lo sfumino la forza sta nel trascinamento.
                 one[5] = one[5] * (if (s.smudge) 1f else s.opacity); dabBuf.set(one, Dabs.STRIDE)
                 bindDabs(); glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 1); unbindDabs()
@@ -1050,9 +1050,9 @@ class Engine(private val app: Context) {
         val s = live ?: return; val p = predicted ?: return; val d = doc!!
         if (s.mode == 3 || s.builder == null || s.spec2 != null || s.solid != null) return
         val b = s.spec!!.brush
-        if (b[P.SCATTER] > 0f || b[P.JITTER] > 0f || b[P.SIZE_J] > 0f || b[P.ROUND_J] > 0f || b[P.HUE_J] > 0f || b[P.SAT_J] > 0f || b[P.VAL_J] > 0f || b[P.SEC_J] > 0f || b[P.TAPER_IN] > 0f && s.builder!!.length < b[P.TAPER_IN] * s.spec.diameter * 14f) return
+        if (b[P.SCATTER] > 0f || b[P.JITTER] > 0f || b[P.SIZE_J] > 0f || b[P.FLOW_J] > 0f || b.on(P.FLIP) || b.on(P.GRAIN_MOVING) && b[P.GRAIN_DEPTH] > 0f || b[P.ROUND_J] > 0f || b[P.HUE_J] > 0f || b[P.SAT_J] > 0f || b[P.VAL_J] > 0f || b[P.SEC_J] > 0f || b[P.SPACING_J] > 0f || b[P.COUNT_J] > 0f || b[P.GRAIN_J] > 0f || b[P.TAPER_IN] > 0f && s.builder!!.length < b[P.TAPER_IN] * s.spec.diameter * 14f) return
         val tail = s.builder!!.tail(p) ?: return
-        val tb = StrokeBuilder(StrokeSpec(b.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.TAPER_IN, 0f).with(P.HUE_S, 0f).with(P.SAT_S, 0f).with(P.VAL_S, 0f).with(P.SEC_S, 0f), s.spec.diameter, s.builder!!.tone, 1, true, s.spec.syms, second = s.spec.second))
+        val tb = StrokeBuilder(StrokeSpec(b.with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.MOTION, 0f).with(P.TAPER_IN, 0f).with(P.HUE_S, 0f).with(P.SAT_S, 0f).with(P.VAL_S, 0f).with(P.SEC_S, 0f), s.spec.diameter, s.builder!!.tone, 1, true, s.spec.syms, second = s.spec.second))
         tail.forEach { tb.add(it) }; tb.finish(); if (tb.out.n == 0) return
         var r = IRect.EMPTY; for (i in 0 until tb.out.n) r = r.union(dabRect(tb.out, i)); r = r.clip(d.w, d.h)
         if (r.isEmpty || r.w.toLong() * r.h > 1_500_000) return
@@ -1537,7 +1537,7 @@ class Engine(private val app: Context) {
         val st = Tex(w, h, if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8).apply { clear() }; val empty = Tex(w, h, Fmt.RGBA8).apply { clear() }; val out = Tex(w, h, Fmt.RGBA8).apply { clear() }; val two = b.dual?.let { Tex(w, h, st.fmt).apply { clear() } }
         val dia = (b.diameter(b.size) * .5f).coerceIn(h * .07f, h * .36f)
         // La grana resta proporzionata alla dimensione ridotta del campione.
-        fun Brush.small() = with(P.GRAIN_SCALE, (this[P.GRAIN_SCALE] * .5f).coerceAtLeast(.1f)).with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f)
+        fun Brush.small() = with(P.GRAIN_SCALE, (this[P.GRAIN_SCALE] * .5f).coerceAtLeast(.1f)).with(P.STREAMLINE, 0f).with(P.STABILIZE, 0f).with(P.MOTION, 0f)
         val k = b.small()
         val pts = (0..60).map { i -> val t = i / 60f; Pt(w * (.08f + .84f * t), h * .5f - sin(t * 6.283f) * h * .2f, sin(t * 3.1416f).coerceIn(.04f, 1f), t = i * 9L) }
         fun build(total: Float, k: Brush, dia: Float) = StrokeBuilder(StrokeSpec(k, dia, color, 7, true, second = second), total).apply { pts.forEach { add(it) }; finish() }

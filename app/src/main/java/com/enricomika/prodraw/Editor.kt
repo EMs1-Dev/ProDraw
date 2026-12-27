@@ -200,9 +200,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private fun useBrush(id: String) { if (recent.firstOrNull() == id) return; recent = (listOf(id) + recent.filter { it != id }).take(16); settings.recent = recent }
     fun setCfg(t: Tool, c: ToolCfg) { tools[t] = c; settings.setTool(t.name, c.brush, c.size, c.opacity) }
     fun chooseBrush(b: Brush) { setCfg(tool, ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity)); if (tool == Tool.BRUSH && b.on(com.enricomika.prodraw.brush.P.MATTER)) lights() }
-    fun newBrush(set: String = MINE) = Brush(newBrushId(0), "Nuovo pennello", if (set in Defaults.sets && shelf.isEmpty()) MINE else set, custom = true, shelf = shelf, values = mapOf(com.enricomika.prodraw.brush.P.PRESS_SIZE to .5f), author = author, made = System.currentTimeMillis())
+    fun newBrush(set: String = MINE) = Brush(newBrushId(0), "Nuovo pennello", if (set in Defaults.sets && shelf.isEmpty()) MINE else set, custom = true, shelf = shelf, photo = myPhoto, values = mapOf(com.enricomika.prodraw.brush.P.PRESS_SIZE to .5f), author = author, made = System.currentTimeMillis())
     /** Mette sul pennello il nome e la firma di chi usa l'app. */
-    fun signBrush(b: Brush) = b.copy(author = author.ifBlank { b.author }, sign = signature?.json() ?: "", made = if (b.made > 0) b.made else System.currentTimeMillis())
+    fun signBrush(b: Brush) = b.copy(author = author.ifBlank { b.author }, sign = signature?.json() ?: "", photo = myPhoto.ifEmpty { b.photo }, made = if (b.made > 0) b.made else System.currentTimeMillis())
     /** L'immagine di una firma, scura su trasparente: quelle dei file si tingono quando si mostrano. */
     fun signImage(s: String): Bitmap? = if (s.startsWith("file:")) runCatching { android.graphics.BitmapFactory.decodeFile(File(a.filesDir, s.removePrefix("file:")).path) }.getOrNull() else com.enricomika.prodraw.io.Signature.parse(s)?.draw(600, 0xFF000000.toInt())
     fun pickTool(t: Tool) { if (fxPaint && t == Tool.SMUDGE) { message = "Gli effetti si dipingono con il pennello o si tolgono con la gomma"; return }
@@ -313,7 +313,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         message = when (t) { Tool.ERASER -> "La gomma usa “$n”"; Tool.SMUDGE -> "Lo sfumino usa “$n”"; else -> "Il pennello è “$n”" } }
 
     /** Toglie le immagini che nessun pennello usa più, neanche nel cestino. */
-    private fun cleanTips() { val used = (library + bin.map { it.brush } + listOfNotNull(editing)).flatMap { it.files }.toSet(); viewModelScope.launch(Dispatchers.IO) { File(a.filesDir, "tips").listFiles().orEmpty().forEach { f -> val n = "file:tips/${f.name}"; if (n !in used && System.currentTimeMillis() - f.lastModified() > 60_000) { f.delete(); engine.forgetTip(n) } } } }
+    private fun cleanTips() { val used = (library + bin.map { it.brush } + listOfNotNull(editing)).flatMap { it.files }.toSet() + myPhoto; viewModelScope.launch(Dispatchers.IO) { File(a.filesDir, "tips").listFiles().orEmpty().forEach { f -> val n = "file:tips/${f.name}"; if (n !in used && System.currentTimeMillis() - f.lastModified() > 60_000) { f.delete(); engine.forgetTip(n) } } } }
     private fun persistBrushes() { settings.brushes = library.filter { b -> Defaults.brushes.none { it == b } } }
 
     private fun name(uri: Uri): String = runCatching { a.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment ?: "file"
@@ -341,7 +341,15 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Più pennelli possono usare la stessa punta: [saved] la fa salvare una volta sola. */
     private fun withTips(x: BrushFile, saved: MutableMap<Tip, String>): Brush { fun put(t: Tip, shape: Boolean) = saved[t] ?: runCatching { saveTip(t, shape) }.getOrNull()?.also { saved[t] = it }
         return x.brush.copy(shape = x.shape?.let { put(it, true) } ?: x.brush.shape, grain = x.grain?.let { put(it, false) } ?: x.brush.grain, dual = x.second?.let { withTips(it, saved) } ?: x.brush.dual,
-            sheen = x.sheen?.let { put(it, false) } ?: x.brush.sheen, sign = x.sign?.let { put(it, false) } ?: x.brush.sign) }
+            sheen = x.sheen?.let { put(it, false) } ?: x.brush.sheen, sign = x.sign?.let { put(it, false) } ?: x.brush.sign,
+            // In una raccolta la stessa foto si ripete in ogni pennello: basta un file.
+            photo = x.photo?.let { f -> saved[f] ?: saved.entries.firstOrNull { it.key.png?.contentEquals(f.png) == true }?.value ?: runCatching { face(android.graphics.BitmapFactory.decodeByteArray(f.png!!, 0, f.png.size)) }.getOrNull()?.also { saved[f] = it } } ?: x.brush.photo) }
+    /** Una foto d'autore si conserva quadrata e piccola. */
+    private fun square(b: Bitmap): Bitmap { val n = min(b.width, b.height); val q = Bitmap.createBitmap(b, (b.width - n) / 2, (b.height - n) / 2, n, n); return if (n > 384) Bitmap.createScaledBitmap(q, 384, 384, true) else q }
+    private fun face(b: Bitmap): String { val f = tipFile(1); f.outputStream().use { square(b).compress(Bitmap.CompressFormat.JPEG, 92, it) }; return "file:tips/${f.name}" }
+    /** Legge una foto d'autore e la passa a [done] già salvata. */
+    fun importFace(uri: Uri, done: (String) -> Unit) { viewModelScope.launch { val n = withContext(Dispatchers.IO) { runCatching { face(decode(uri, 1024)) }.getOrNull() }; if (n == null) message = "Immagine non leggibile" else done(n) } }
+    fun image(n: String): Bitmap? = if (n.startsWith("file:")) runCatching { android.graphics.BitmapFactory.decodeFile(File(a.filesDir, n.removePrefix("file:")).path) }.getOrNull() else null
     private fun newBrushId(i: Int) = "p${System.currentTimeMillis()}-$i"
     private fun tipFile(i: Int) = File(File(a.filesDir, "tips").apply { mkdirs() }, "${System.nanoTime()}-$i.png")
     /** Le immagini delle punte si salvano come disegni scuri su bianco, centrati in un quadrato. */
@@ -381,6 +389,13 @@ class Editor(app: Application) : AndroidViewModel(app) {
             val b = decode(uri, 1024); File(a.filesDir, n).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; dir; "file:$n" }.getOrNull() }
         if (name == null) message = "Immagine non leggibile" else done(name)
     }
+
+    /** L'immagine di una grana in grigi, per farne una piastrella. */
+    suspend fun fabric(name: String): com.enricomika.prodraw.io.Gray? = withContext(Dispatchers.IO) { image(name)?.let { b -> val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        com.enricomika.prodraw.io.Gray(b.width, b.height, ByteArray(px.size) { val c = px[it]; val al = c ushr 24; ((((c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29 shr 8) * al + 255 * (255 - al)) / 255).toByte() }) } }
+    /** Salva la piastrella ricavata da [g]. */
+    fun weave(g: com.enricomika.prodraw.io.Gray, o: com.enricomika.prodraw.io.Weave, done: (String) -> Unit) { viewModelScope.launch { val n = withContext(Dispatchers.Default) { runCatching { val n = if (min(g.w, g.h) < 800) 512 else 1024; val t = com.enricomika.prodraw.io.Seamless.tile(g, n, o); val f = tipFile(2)
+        Bitmap.createBitmap(IntArray(t.size) { (255 shl 24) or ((t[it].toInt() and 255) * 0x10101) }, n, n, Bitmap.Config.ARGB_8888).let { b -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; "file:tips/${f.name}" }.getOrNull() }; if (n == null) message = "Texture non salvata" else done(n) } }
 
     // ---- colore ----
     private var usedColor = 0
@@ -915,6 +930,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var author by mutableStateOf(settings.author); private set
     /** Vale per i disegni nuovi. */
     fun authorIs(s: String) { author = s; settings.author = s }
+    /** La tua foto: finisce sui pennelli firmati e nei disegni nuovi. */
+    var myPhoto by mutableStateOf(settings.photo); private set
+    fun photoIs(n: String) { myPhoto = n; settings.photo = n }
+    /** La foto dell'autore del disegno aperto: sta nella sua cartella, quindi lo segue anche nelle copie. */
+    var portrait by mutableStateOf<Bitmap?>(null); private set
+    fun portrait(n: String) { val id = openId ?: return; viewModelScope.launch { val b = withContext(Dispatchers.IO) { runCatching { val o = store.face(id); if (n.isEmpty()) { o.delete(); null } else { val b = image(n); if (b != null) { o.parentFile?.mkdirs(); File(a.filesDir, n.removePrefix("file:")).copyTo(o, true) }; b } }.getOrNull() }; if (openId == id) portrait = b } }
+    /** Contorno da mostrare sotto la penna: 0 nessuno, 1 bianco, 2 nel colore scelto. Il pennello può avere il suo. */
+    fun ring(wanted: Boolean): Int = when (brush[com.enricomika.prodraw.brush.P.OUTLINE].toInt()) { 1 -> 0; 2 -> 1; 3 -> 2; else -> if (!wanted) 0 else if (prefs.ringColor) 2 else 1 }
     /** L'autore del disegno aperto. */
     fun credit(s: String) { stats = stats.copy(author = s); scheduleSave() }
     /** La firma in un livello nuovo, del colore attuale: in basso a destra, da spostare dove si vuole. */
@@ -1190,6 +1213,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private fun openDoc(id: String, d: Doc, g: Guide, name: String, isNew: Boolean, st: Stats = Stats(created = System.currentTimeMillis(), author = settings.author), model: Mesh? = null, then: () -> Unit = {}) {
         stop(); lapseOpen = false; openId = id; stats = st; lastTouch = 0; drawn = null; quickAt = null; textId = null; shape = null; fxPaint = false; reference = false; refLive = true; refCanvas = null; refImage = null
         viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.reference(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && b != null) { refImage = b; refLive = false } }
+        portrait = null; if (isNew && myPhoto.isNotEmpty()) portrait(myPhoto) else viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.face(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && portrait == null) portrait = b }
         title = name; guide = g; mode = Mode.DRAW; panel = null; fullscreen = false; box = null; filter = null; draft = emptyList(); picked = emptySet(); applySpace(d.space)
         docSize = d.w to d.h; fit(d.w, d.h); engine.open(d, g) { if (isNew) save(); then() }; startLapse()
         mesh = model; shown = model; moment = 0f; hasModel = model != null; cam = Cam(); camPan = false; solid = hasModel; chooseBoth(false); engine.setModel(model); if (hasModel) engine.setCam(cam)

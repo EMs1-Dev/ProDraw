@@ -91,7 +91,7 @@ class ArtworkStore(ctx: Context) {
         val tmp = File(d, "meta.tmp"); FileOutputStream(tmp).use { it.write(meta.toString().toByteArray()); it.fd.sync() }
         check(tmp.renameTo(File(d, "meta.json"))) { "Salvataggio non riuscito" }
         // Solo ora si possono togliere i file della versione precedente.
-        d.listFiles().orEmpty().forEach { f -> if (f.name != "meta.json" && f.name !in used && f.name != th && f.name != REFERENCE && f.name != LAPSE && f.name != MODEL) f.delete() }
+        d.listFiles().orEmpty().forEach { f -> if (f.name != "meta.json" && f.name !in used && f.name != th && f.name != REFERENCE && f.name != LAPSE && f.name != MODEL && f.name != FACE) f.delete() }
         names.entries.removeIf { it.value !in used }
     }
 
@@ -100,6 +100,8 @@ class ArtworkStore(ctx: Context) {
     /** Registrazione del time-lapse e modello 3D, se ci sono. */
     fun lapse(id: String) = File(dir(id), LAPSE)
     fun model(id: String) = File(dir(id), MODEL)
+    /** La foto dell'autore. */
+    fun face(id: String) = File(dir(id), FACE)
     /** Spazio occupato su disco. */
     fun size(id: String) = dir(id).listFiles().orEmpty().sumOf { it.length() }
 
@@ -164,7 +166,7 @@ class ArtworkStore(ctx: Context) {
     private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).put("underline", t.underline).put("outline", t.outline.toDouble()).put("vertical", t.vertical).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
     private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } }, j.optBoolean("underline"), j.optDouble("outline", 0.0).toFloat(), j.optBoolean("vertical"))
 
-    private companion object { const val REFERENCE = "riferimento.jpg"; const val LAPSE = "timelapse.bin"; const val MODEL = "modello.bin" }
+    private companion object { const val REFERENCE = "riferimento.jpg"; const val LAPSE = "timelapse.bin"; const val MODEL = "modello.bin"; const val FACE = "autore.jpg" }
 
     private fun Guide.json() = JSONObject().put("type", type.name).put("step", step.toDouble()).put("angle", angle.toDouble()).put("cx", cx.toDouble()).put("cy", cy.toDouble()).put("sym", sym.name)
         .put("rot", rotational).put("assist", assist).put("color", color).put("alpha", alpha.toDouble()).put("thick", thickness.toDouble()).put("vps", JSONArray().apply { vps.forEach { put(it.first.toDouble()); put(it.second.toDouble()) } })

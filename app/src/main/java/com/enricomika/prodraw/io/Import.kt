@@ -24,8 +24,8 @@ class Tip(private val now: Gray? = null, val png: ByteArray? = null, val inverte
     /** La stessa immagine con chiari e scuri scambiati. */
     val negative: Tip by lazy { Tip(read = { val g = gray!!; Gray(g.w, g.h, ByteArray(g.px.size) { (255 - (g.px[it].toInt() and 255)).toByte() }) }) }
 }
-/** [second]: seconda punta di un pennello doppio. [sheen]: grana del materiale. [sign]: la firma, quando è un'immagine. */
-class BrushFile(val brush: Brush, val shape: Tip? = null, val grain: Tip? = null, val second: BrushFile? = null, val sheen: Tip? = null, val sign: Tip? = null) { fun copy(set: String) = BrushFile(brush.copy(set = set), shape, grain, second, sheen, sign) }
+/** [second]: seconda punta di un pennello doppio. [sheen]: grana del materiale. [sign]: la firma, quando è un'immagine. [photo]: chi l'ha fatto. */
+class BrushFile(val brush: Brush, val shape: Tip? = null, val grain: Tip? = null, val second: BrushFile? = null, val sheen: Tip? = null, val sign: Tip? = null, val photo: Tip? = null) { fun copy(set: String) = BrushFile(brush.copy(set = set), shape, grain, second, sheen, sign, photo) }
 
 /** Lettura di pennelli e tavolozze da file di altri programmi. Niente dipendenze da Android, tranne org.json. */
 object Import {
@@ -84,7 +84,7 @@ object Import {
 
     private fun own(z: Map<String, ByteArray>, j: ByteArray): List<BrushFile> { val a = JSONArray(String(j)); fun tip(n: String) = if (n.startsWith("file:")) z[n.removePrefix("file:")]?.let { Tip(png = it, inverted = true) } else null
         fun bare(n: String) = if (n.startsWith("file:")) "" else n
-        fun file(b: Brush): BrushFile = BrushFile(b.copy(shape = bare(b.shape), grain = bare(b.grain), sheen = bare(b.sheen), sign = bare(b.sign), dual = null, back = null), tip(b.shape), tip(b.grain), b.dual?.let { file(it) }, tip(b.sheen), tip(b.sign))
+        fun file(b: Brush): BrushFile = BrushFile(b.copy(shape = bare(b.shape), grain = bare(b.grain), sheen = bare(b.sheen), sign = bare(b.sign), photo = bare(b.photo), dual = null, back = null), tip(b.shape), tip(b.grain), b.dual?.let { file(it) }, tip(b.sheen), tip(b.sign), tip(b.photo))
         return List(a.length()) { file(Settings.brush(a.getJSONObject(it))) } }
 
     // ---- .brush e .brushset: cartelle con immagini e un archivio di proprietà ----
@@ -106,12 +106,18 @@ object Import {
         set(P.STREAMLINE, f("plotSmoothing")); set(P.STABILIZE, f("plotMovingAverageStabilization"))
         set(P.TAPER_IN, f("pencilTaperStartLength")); set(P.TAPER_OUT, f("pencilTaperEndLength"))
         if ((p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { set(P.TAPER_SIZE, f("pencilTaperSize")); set(P.TAPER_OPACITY, f("pencilTaperOpacity")?.let { (1 - it) * .5f }) }
+        set(P.TAPER_TIP, f("pencilTaperShape")?.takeIf { (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f })
+        // Con il dito valgono estremità sue, se sono diverse.
+        val start = f("taperStartLength") ?: 0f; val end = f("taperEndLength") ?: 0f
+        if (start + end > 0f || (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { p[P.TOUCH_TAPER] = 1f; set(P.TOUCH_IN, start); set(P.TOUCH_OUT, end); if (start + end > 0f) { set(P.TOUCH_SIZE, f("taperSize")); set(P.TOUCH_OPACITY, f("taperOpacity")?.let { (1 - it) * .5f }); set(P.TOUCH_TIP, f("taperShape")) } }
+        set(P.MOTION, f("plotFFTSmoothingAmount")); set(P.MOTION_EXPR, f("plotFFTSmoothingBias")); set(P.COUNT_J, f("shapeCountJitter"))
+        set(P.BLUR, f("dynamicsBlur")); set(P.BLUR_J, f("dynamicsBlurJitter")); set(P.PRESS_BLEED, f("dynamicsPressureBleed")?.let(Math::abs)); set(P.TILT_BLEED, f("dynamicsTiltBleed")?.let(Math::abs))
         // Gli angoli sono in radianti.
         val deg = (180 / Math.PI).toFloat(); val turn = Math.PI.toFloat()
         set(P.SCATTER, if (on("shapeRandomise")) 1f else f("shapeScatter")?.let { Math.abs(it) / turn }); set(P.COUNT, f("shapeCount")?.let { if (it <= 1f) Math.round(it * 16).toFloat() else it }); set(P.ROUNDNESS, f("shapeRoundness"))
         set(P.ANGLE, f("shapeAngle")?.let { a -> (a * deg + 540f).mod(360f) - 180f }); p[P.FOLLOW] = if ((f("shapeRotation") ?: 0f) >= .5f) 1f else 0f; p[P.AZIMUTH] = if (on("shapeAzimuth")) 1f else 0f; if (on("shapeFlipXJitter") || on("shapeFlipYJitter")) p[P.FLIP] = 1f
         set(P.FLOW, f("dynamicsGlazedFlow")?.coerceAtLeast(.05f)); set(P.WET_EDGE, f("wetEdgesAmount")?.let { it * .6f }); set(P.BURN, f("burntEdgesAmount")); modes[f("burntEdgesBlendMode")?.toInt()]?.let { set(P.BURN_MODE, it.id.toFloat()) }; modes[f("extendedBlend")?.toInt()?.takeIf { it != 0 } ?: f("blendMode")?.toInt()]?.let { p[P.BLEND] = it.id.toFloat() }
-        f("dynamicsMix")?.takeIf { it > .02f }?.let { p[P.WET] = 1f; set(P.PULL, it); set(P.DILUTION, f("dynamicsWetness") ?: .2f); set(P.CHARGE, f("dynamicsLoad")?.coerceAtLeast(.3f)) }
+        f("dynamicsMix")?.takeIf { it > .02f }?.let { p[P.WET] = 1f; set(P.PULL, it); set(P.DILUTION, f("dynamicsWetness") ?: .2f); set(P.CHARGE, f("dynamicsLoad")?.coerceAtLeast(.3f)); set(P.ATTACK, f("dynamicsWetAccumulation")); set(P.WET_J, f("dynamicsWetnessJitter")) }
         set(P.HUE_J, f("dynamicsJitterHue")); set(P.SAT_J, f("dynamicsJitterSaturation")); set(P.VAL_J, maxOf(f("dynamicsJitterLightness") ?: 0f, f("dynamicsJitterDarkness") ?: 0f)); set(P.SEC_J, f("jitterSecondary")); set(P.SEC_S, f("jitterStrokeSecondary")); set(P.HUE_S, f("dynamicsJitterStrokeHue")); set(P.SAT_S, f("dynamicsJitterStrokeSaturation")); set(P.VAL_S, maxOf(f("dynamicsJitterStrokeLightness") ?: 0f, f("dynamicsJitterStrokeDarkness") ?: 0f))
         set(P.SPEED_SIZE, f("dynamicsSpeedSize")?.let { it * .5f }); set(P.SPEED_FLOW, f("dynamicsSpeedOpacity")?.let { it * .5f }); set(P.SIZE_J, f("dynamicsJitterSize")); set(P.FLOW_J, f("dynamicsJitterOpacity"))
         set(P.PRESS_SIZE, f("dynamicsPressureSize")?.let(Math::abs)); set(P.PRESS_OPACITY, f("dynamicsPressureOpacity")?.let(Math::abs)); set(P.PRESS_CURVE, gamma(v[if ((p[P.PRESS_SIZE] ?: 0f) > 0f) "dynamicsPressureSizeCurve" else "dynamicsPressureOpacityCurve"]))
@@ -128,7 +134,7 @@ object Import {
         val shape = z[dir + "Shape.png"]; val grain = z[dir + "Grain.png"]; val tip = bundled("bundledShapePath"); val paper = bundled("bundledGrainPath")
         if (shape == null) p[P.HARDNESS] = if (tip == null || "hard" in tip) 1f else if ("soft" in tip) 0f else .5f
         val built = if (grain == null && paper != null && "blank" !in paper) "carta" else ""
-        if (grain != null || built.isNotEmpty()) { set(P.GRAIN_DEPTH, f("grainDepth") ?: .8f); if (p[P.GRAIN_DEPTH] == 0f) p[P.GRAIN_DEPTH] = .8f; p[P.GRAIN_MOVING] = if ((f("textureMovement") ?: 1f) < .5f) 1f else 0f
+        if (grain != null || built.isNotEmpty()) { set(P.GRAIN_DEPTH, f("grainDepth") ?: .8f); if (p[P.GRAIN_DEPTH] == 0f) p[P.GRAIN_DEPTH] = .8f; set(P.GRAIN_MIN, f("grainDepthMinimum")); set(P.GRAIN_J, f("grainDepthJitter")); p[P.GRAIN_MOVING] = if ((f("textureMovement") ?: 1f) < .5f) 1f else 0f
             set(P.GRAIN_SCALE, f("textureScale")?.let { it * 2 }); set(P.GRAIN_CONTRAST, f("textureContrast")?.let { 1f + it * 2 }); set(P.GRAIN_BRIGHT, f("textureBrightness")?.let { it * .5f }); modes[f("grainBlendMode")?.toInt()]?.let { set(P.GRAIN_BLEND, it.id.toFloat()) }
             // Là la rotazione è rispetto alla tela, qui rispetto alla punta, che può già girare.
             if (p[P.GRAIN_MOVING] == 1f) f("textureRotation")?.let { set(P.GRAIN_TURN, it - p.getValue(P.FOLLOW)) } }
@@ -137,7 +143,7 @@ object Import {
         val author = (v["authorName"] as? String)?.takeIf { it != "\$null" }?.trim()?.take(80) ?: ""
         return BrushFile(Brush("", (v["name"] as? String)?.takeIf { it.isNotBlank() && it != "\$null" } ?: fallback, "Personali", grain = built, custom = true, size = at, opacity = (f("paintOpacity") ?: 1f).coerceIn(.05f, 1f), values = p.filter { (k, x) -> x != k.def }, author = author, made = made),
             shape?.let { Tip(png = it, inverted = on("shapeInverted")) }, grain?.let { Tip(png = it, inverted = on("textureInverted")) },
-            (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, "Seconda punta") }, sign = z[dir + "Signature/SignaturePicture.png"]?.let { Tip(png = it, inverted = true) })
+            (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, "Seconda punta") }, sign = z[dir + "Signature/SignaturePicture.png"]?.let { Tip(png = it, inverted = true) }, photo = z[dir + "AuthorPicture/AuthorPicture.png"]?.let { Tip(png = it, inverted = true) })
     }
 
     /** Esponente che passa per il punto di mezzo di una curva disegnata a mano. */

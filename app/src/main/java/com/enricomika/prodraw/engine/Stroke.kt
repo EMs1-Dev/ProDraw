@@ -16,15 +16,15 @@ import kotlin.random.Random
 /** Un punto della penna in coordinate tela. [tilt] in radianti (0 = verticale), [az] orientamento. */
 class Pt(val x: Float, val y: Float, val p: Float, val tilt: Float = 0f, val az: Float = 0f, val t: Long = 0)
 
-/** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione della grana. */
+/** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione e profondità della grana, sfocatura, carica. */
 class Dabs {
     var data = FloatArray(STRIDE * 256)
     var n = 0
-    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f) {
+    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f, deep: Float = 1f, blur: Float = 0f, load: Float = 1f) {
         if ((n + 1) * STRIDE > data.size) data = data.copyOf(data.size * 2)
         val i = n++ * STRIDE
         data[i] = x; data[i + 1] = y; data[i + 2] = r; data[i + 3] = rot; data[i + 4] = round; data[i + 5] = alpha
-        data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip; data[i + 12] = turn
+        data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip; data[i + 12] = turn; data[i + 13] = deep; data[i + 14] = blur; data[i + 15] = load
     }
     fun clear() { n = 0 }
     companion object { const val STRIDE = 16 }
@@ -67,6 +67,13 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     private val smooth = 1f - (1f - b[P.STREAMLINE]) * (1f - s.extraSmooth)
     private val window = ArrayDeque<Pt>()
     private val windowSize = 1 + (b[P.STABILIZE] * 24).toInt()
+
+    // Filtro del movimento: il percorso degli ultimi [reach] pixel, un punto ogni [grid].
+    private val motion = b[P.MOTION]; private val reach = 12f + 190f * motion * motion; private val grid = max(1f, reach / 48f)
+    private val trail = ArrayDeque<V>()
+
+    /** Quanto colore resta, per i soli pennelli bagnati. */
+    private val attack = if (s.wetMinSpacing && b.on(P.WET) && b[P.ATTACK] < 1f) .02f + .98f * b[P.ATTACK] else 1f
 
     private var last: Pt? = null       // ultimo punto filtrato
     private var mid: Pt? = null        // fine dell'ultimo segmento disegnato
@@ -116,10 +123,24 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             var x = 0f; var y = 0f; for (w in window) { x += w.x; y += w.y }
             q = Pt(x / window.size, y / window.size, q.p, q.tilt, q.az, q.t)
         }
+        if (motion > 0f) q = settle(q)
         val l = last
         if (l == null) { last = q; mid = q; toNext = 0f; return }
         val k = 1f - smooth * .92f
         step(Pt(l.x + (q.x - l.x) * k, l.y + (q.y - l.y) * k, q.p, q.tilt, q.az, q.t))
+    }
+
+    /** Il punto sulla retta che meglio segue l'ultimo pezzo di percorso: i tremolii più corti di quel pezzo spariscono, la direzione resta. */
+    private fun settle(q: Pt): Pt {
+        val o = trail.lastOrNull(); if (o == null) { trail.addLast(V(q.x, q.y)); return q }
+        val d = hypot(q.x - o.x, q.y - o.y); val n = (d / grid).toInt()
+        for (i in 1..n) { val t = i * grid / d; trail.addLast(V(o.x + (q.x - o.x) * t, o.y + (q.y - o.y) * t)) }
+        val most = (reach / grid).toInt() + 1; while (trail.size > most) trail.removeFirst()
+        if (trail.size < 3) return q
+        val c = trail.size - 1; var mx = 0f; var my = 0f; for (v in trail) { mx += v.x; my += v.y }; mx /= trail.size; my /= trail.size
+        var sx = 0f; var sy = 0f; var ss = 0f; trail.forEachIndexed { i, v -> val u = i - c / 2f; sx += u * (v.x - mx); sy += u * (v.y - my); ss += u * u }
+        val at = c * .3f; val fx = mx + sx / ss * at; val fy = my + sy / ss * at; val back = b[P.MOTION_EXPR] * (1f - .6f * motion)
+        return Pt(mix(fx, q.x, back), mix(fy, q.y, back), q.p, q.tilt, q.az, q.t)
     }
 
     private fun step(q: Pt) {
@@ -135,7 +156,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         val r = lastRaw ?: return
         if (length == 0f && last != null && hypot(r.x - last!!.x, r.y - last!!.y) < .5f && toNext == 0f) { dab(last!!); return }
         if (windowSize > 1) for (i in 0 until windowSize) add(Pt(r.x, r.y, r.p, r.tilt, r.az, r.t + 1))
-        if (smooth > .02f) {
+        if (smooth > .02f || motion > 0f) {
             val l = last!!; val n = 4
             for (i in 1..n) step(lerp(l, Pt(r.x, r.y, pressure, r.tilt, r.az, r.t), i / n.toFloat()))
         }
@@ -194,14 +215,19 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         if (inLen > 0f) tp = min(tp, dabAt / (if (totalLength > 0) min(inLen, totalLength * .5f) else inLen))
         if (outLen > 0f && totalLength > 0f) tp = min(tp, (totalLength - dabAt) / min(outLen, totalLength * .5f))
         if (tp < 1f) {
-            tp = tp.coerceIn(0f, 1f); tp = 1f - (1f - tp) * (1f - tp)
+            tp = tp.coerceIn(0f, 1f); val tip = b[P.TAPER_TIP]; tp = if (tip == .5f) 1f - (1f - tp) * (1f - tp) else 1f - (1f - tp).pow(2f.pow(2f * tip))
             size *= mix(b[P.TAPER_SIZE], 1f, tp); alpha *= mix(1f - b[P.TAPER_OPACITY], 1f, tp)
         }
         if (b[P.FADE] > 0f) alpha *= (1f - dabAt / (s.diameter * (8f + 80f * (1f - b[P.FADE])))).coerceIn(0f, 1f)
         size = max(size, .6f)
+        val hurry = b[P.SPEED_SPACING].let { if (it >= 0f) 1f + 3f * it * sp else 1f + .8f * it * sp }
+        val gap = (if (s.wetMinSpacing) max(.07f, b[P.SPACING]) else b[P.SPACING]) * hurry
+        val flow = mix(1f, p, b[P.PRESS_FLOW]) * (1f - b[P.TILT_FLOW] * k) * attack; if (flow < 1f) alpha *= thin(flow, gap)
+        val bleed = (1f - b[P.PRESS_BLEED] * p) * (1f - b[P.TILT_BLEED] * k)
         val flat = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], p)) * (1f - b[P.TILT_ROUND] * k)
         val turn = b[P.GRAIN_ANGLE] * DEG + if (b.on(P.GRAIN_MOVING)) b[P.GRAIN_TURN] * dir else 0f
-        val count = b[P.COUNT].toInt().coerceAtLeast(1)
+        val most = b[P.COUNT].toInt().coerceAtLeast(1)
+        val count = if (b[P.COUNT_J] > 0f && most > 1) (most - (rnd.nextFloat() * (most * b[P.COUNT_J] + 1f)).toInt()).coerceIn(1, most) else most
         repeat(count) {
             var r = size * .5f; var al = alpha
             if (b[P.SIZE_J] > 0) r *= 1f - rnd.nextFloat() * b[P.SIZE_J]
@@ -218,11 +244,14 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             val gx = rnd.nextFloat(); val gy = rnd.nextFloat()
             val c = if (lively) tint(p, k) else tone
             val cr = (c shr 16 and 255) / 255f; val cg = (c shr 8 and 255) / 255f; val cb = (c and 255) / 255f
-            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn)
-            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn)
+            val deep = mix(b[P.GRAIN_MIN], 1f, bleed * if (b[P.GRAIN_J] > 0f) 1f - rnd.nextFloat() * b[P.GRAIN_J] else 1f)
+            val blur = if (b[P.BLUR_J] > 0f) b[P.BLUR] * (1f - rnd.nextFloat() * b[P.BLUR_J]) else b[P.BLUR]
+            val load = if (b[P.WET_J] > 0f) 1f - rnd.nextFloat() * b[P.WET_J] else 1f
+            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn, deep, blur, load)
+            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn, deep, blur, load)
         }
-        val spacing = if (s.wetMinSpacing) max(.07f, b[P.SPACING]) else b[P.SPACING]
-        return max(if (s.wetMinSpacing) 1f else .4f, size * spacing)
+        val loose = if (b[P.SPACING_J] > 0f) 1f + (rnd.nextFloat() * 2f - 1f) * .9f * b[P.SPACING_J] else 1f
+        return max(if (s.wetMinSpacing) 1f else .4f, size * gap * loose)
     }
 
     private fun speedFactor(k: Float, sp: Float) = if (k >= 0) 1f - k + k * (.3f + .7f * sp) else 1f + k * sp
@@ -230,6 +259,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     companion object {
         const val DEG = (PI / 180).toFloat()
         fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
+        /** L'alfa di un timbro perché quelli sovrapposti, distanti [gap] diametri, coprano in tutto [f]. */
+        fun thin(f: Float, gap: Float) = 1f - (1f - f.coerceIn(0f, 1f)).pow(gap.coerceIn(.01f, 1f))
         /** Quanto pesa un effetto [a] con la pressione [t]. Sotto lo zero il verso si inverte: tutto a mano leggera, niente premendo. */
         fun part(a: Float, t: Float) = if (a >= 0f) a * t else -a * (1f - t)
         fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }

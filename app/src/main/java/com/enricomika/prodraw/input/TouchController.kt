@@ -106,7 +106,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     fun onHover(e: MotionEvent) {
         if (e.pointerCount == 0 || !isPen(e, 0) || e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return
         lastPen = SystemClock.uptimeMillis(); hovering = e.actionMasked != MotionEvent.ACTION_HOVER_EXIT; lastHover = lastPen; hoverAt = V(e.x, e.y)
-        ed.hover = if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || !ed.prefs.hover) null else V(e.x, e.y)
+        ed.hover = if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || ed.ring(ed.prefs.hover) == 0) null else V(e.x, e.y)
     }
 
     private fun down(e: MotionEvent, i: Int) {
@@ -185,7 +185,7 @@ class TouchController(private val view: View, private val ed: Editor) {
         val p = point(e, i, -1); snapper?.snap(p)
         ed.strokeBegin(p, pen, e.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER || (button && ed.prefs.penButton == 1))
         if (!paint && ed.gestures[Gesture.HOLD1] != Act.NONE) ui.postDelayed(pickTimer, (ed.prefs.holdWait * 1000).toLong())
-        ed.inking(true); if (ed.prefs.ringDraw) ed.nib = s
+        ed.inking(true); if (ed.prefs.ringDraw && ed.ring(true) > 0) ed.nib = s
     }
 
     private fun point(e: MotionEvent, i: Int, h: Int): Pt {
@@ -212,7 +212,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     }
 
     private fun strokeMove(e: MotionEvent, i: Int) {
-        val s = V(e.getX(i), e.getY(i)); if (ed.prefs.ringDraw) ed.nib = s
+        val s = V(e.getX(i), e.getY(i)); if (ed.prefs.ringDraw && ed.ring(true) > 0) ed.nib = s
         if (!moved && (s - anchor).len > slop * .6f) { moved = true; ui.removeCallbacks(pickTimer) }
         shape?.let { sh ->
             if ((s - lastScreen).len < 1f) return

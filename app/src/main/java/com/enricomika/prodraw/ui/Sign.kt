@@ -42,6 +42,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.io.Signature
 
@@ -69,3 +80,19 @@ fun SignRow(ed: Editor) { var pad by remember { mutableStateOf(false) }; val s =
 
 @Composable
 fun AuthorField(value: String, label: String, on: (String) -> Unit) = OutlinedTextField(value, { on(it.take(80)) }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, shape = CircleShape)
+
+/** Foto e nome di chi ha disegnato. Toccando la foto se ne sceglie una; [mine] mette quella delle preferenze. */
+@Composable
+fun AuthorCard(ed: Editor, face: Bitmap?, name: String, label: String, onName: (String) -> Unit, mine: Boolean = true, onFace: (String) -> Unit) {
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importFace(u, onFace) }
+    fun choose() = pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(60.dp).clip(CircleShape).background(skin.raised).clickable { choose() }.semantics { contentDescription = if (face == null) "Aggiungi una foto dell'autore" else "Cambia la foto dell'autore" }, Alignment.Center) {
+            if (face != null) Image(remember(face) { face.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else androidx.compose.material3.Icon(Icons.Image, null, Modifier.size(24.dp), tint = skin.dim) }
+        Box(Modifier.weight(1f)) { AuthorField(name, label, onName) } }
+    val own = mine && ed.myPhoto.isNotEmpty()
+    if (face != null || own) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { if (own) Chip("Usa la mia foto") { onFace(ed.myPhoto) }; if (face != null) Chip("Togli la foto", icon = Icons.Close) { onFace("") } } }
+
+/** Un'immagine salvata tra le punte, letta fuori dal filo principale. */
+@Composable
+fun faceOf(ed: Editor, n: String): Bitmap? { val b by produceState<Bitmap?>(null, n) { value = if (n.isEmpty()) null else withContext(Dispatchers.IO) { ed.image(n) } }; return b }

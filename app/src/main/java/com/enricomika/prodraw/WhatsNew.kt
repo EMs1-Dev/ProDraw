@@ -2,20 +2,19 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.9"
+    const val VERSION = "0.10"
     val news = listOf(
-        "Pennelli: tieni premuto e trascina per riordinarli o portarli in un'altra raccolta. Si riordinano anche raccolte e librerie.",
-        "Scorri un pennello verso destra per sceglierne più d'uno, e spostarli, copiarli, condividerli o eliminarli insieme.",
-        "Una libreria si condivide intera, e ogni raccolta può avere la sua icona.",
-        "Livelli: tieni premuto l'occhio per vedere solo quel livello, e di nuovo per rivedere gli altri.",
-        "Trascina un colore sulla tela e fermati: si riempie subito, e spostandoti di lato regoli la soglia.",
-        "Trasforma: un tocco fuori dal riquadro lo sposta di un pixel. Dopo l'uscita i passi restano nella cronologia.",
-        "Fluidifica: si annulla e si ripete una spinta alla volta.",
-        "Con la puntina una tavolozza si vede in tutte le schede del colore.",
+        "Colore bagnato: attacco, grado, sfocatura e bagnato casuale. La sfocatura scioglie il colore già steso, anche con lo sfumino.",
+        "Due pennelli nuovi: Olio grezzo e Bagnato su bagnato.",
+        "Editor dei pennelli: spaziatura e numero di timbri casuali, spaziatura legata alla velocità, profondità della grana che cambia da sola o premendo.",
+        "Pressione e inclinazione regolano anche il flusso: a metà pressione il tratto copre a metà.",
+        "Un filtro toglie i tremolii allo stesso modo a ogni velocità.",
+        "Con il dito un pennello può avere estremità diverse da quelle della penna.",
+        "Una foto diventa una texture che si ripete senza giunte.",
+        "Foto dell'autore su pennelli e disegni, e contorno sotto la penna scelto per ogni pennello.",
     )
     val fixes = listOf(
-        "Un gesto interrotto in Fluidifica lasciava la spinta fatta fino a quel momento.",
-        "Sul telefono il pannello dei colori copriva la tela mentre trascinavi un colore, e tagliava il bordo del disco.",
+        "La punta del tratto tremolava mentre disegnavi con i pennelli a flusso casuale, specchiati a caso o con la grana che segue la punta.",
     )
 
     enum class Intro { None, Welcome, News }

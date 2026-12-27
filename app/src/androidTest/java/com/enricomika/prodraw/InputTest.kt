@@ -270,7 +270,7 @@ class InputTest {
         ui { ed.startCrop(); ed.cropSize(9f, 9f); ed.endCrop(true) }; assertEquals("una misura impossibile non chiude", Mode.CROP, ed.mode); ui { ed.endCrop(false) }; assertEquals(Mode.DRAW, ed.mode) }
 
     @Test fun turnedCropRotatesTheDrawing() {
-        ui { ed.setCfg(com.enricomika.prodraw.engine.Tool.BRUSH, ToolCfg("china", .8f, 1f)) }
+        ui { ed.chooseColor(0xFF101014.toInt()); ed.setCfg(com.enricomika.prodraw.engine.Tool.BRUSH, ToolCfg("china", .8f, 1f)) }
         val p = pen(300f, 500f, 1f); send(D, 0, now(), p); for (i in 1..40) { p.x += 10f; send(M, 0, now() + i * 8, p) }; send(U, 0, now() + 340, p); idle(); assertTrue(dark(picture().getPixel(500, 500)))
         ui { ed.startCrop(); ed.turnCrop(30f) }; assertEquals("il disegno gira sullo schermo", Math.toRadians(30.0).toFloat(), ed.view.rot, 1e-3f); val q = ed.crop.corners.map(ed.view::toScreen); assertEquals("e il riquadro resta dritto", q[0].y, q[1].y, .1f); assertFalse(ed.crop.fits(1000f, 1000f))
         ui { ed.endCrop(false) }; assertEquals(0f, ed.view.rot, 1e-4f); assertEquals(1000, app.engine.state.value.doc!!.w)

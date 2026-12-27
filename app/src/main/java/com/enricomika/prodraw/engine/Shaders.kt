@@ -20,10 +20,10 @@ void main(){ vec2 t=vec2(textureSize(uTex,0)); vec2 st=t/uOutSize; vec2 p=gl_Fra
     // ---- Timbri ----
     const val DAB_VS = "#version 300 es\n" + """
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d;
-uniform vec2 uSize; out vec2 vUv; out vec2 vPx; flat out vec4 vCol; flat out vec3 vG; flat out vec2 vTurn;
+uniform vec2 uSize; out vec2 vUv; out vec2 vPx; flat out vec4 vCol; flat out vec3 vG; flat out vec2 vTurn; flat out float vDeep;
 void main(){ vec2 k=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; float r=max(a.z,.5); float pad=1.+1.5/r; vec2 l=k*pad;
  float ry=max(r*b.x,.5); vec2 q=l*vec2(r,ry); float cs=cos(a.w),sn=sin(a.w); vec2 p=a.xy+vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);
- vUv=vec2(l.x*(c.w<0.?-1.:1.),l.y); vPx=p; vCol=vec4(c.rgb,b.y*min(1.,a.z*a.z*4.)); vG=vec3(b.zw,r); vTurn=vec2(cos(d.x),sin(d.x)); gl_Position=vec4(p/uSize*2.-1.,0.,1.); }"""
+ vUv=vec2(l.x*(c.w<0.?-1.:1.),l.y); vPx=p; vCol=vec4(c.rgb,b.y*min(1.,a.z*a.z*4.)); vG=vec3(b.zw,r); vTurn=vec2(cos(d.x),sin(d.x)); vDeep=d.y; gl_Position=vec4(p/uSize*2.-1.,0.,1.); }"""
 
     private const val BLEND = """
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
@@ -49,13 +49,13 @@ vec3 blend(int m,vec3 b,vec3 s){
 """
 
     private const val TIP = BLEND + """
-uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; flat in vec2 vTurn;
+uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; flat in vec2 vTurn; flat in float vDeep;
 float tip(vec2 uv,vec2 px,vec3 g){ float m;
  if(uHasShape){ vec2 t=uv*.5+.5; m=(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))?0.:texture(uShape,t).r; }
  else { float d=length(uv); float cov=clamp((1.-d)/max(fwidth(d),1e-4)+.5,0.,1.); float t=clamp((d-uHard)/max(1.-uHard,1e-3),0.,1.); float f=1.-t*t*(3.-2.*t); m=mix(f*f*cov,cov,step(.985,uHard)); }
  if(uHasGrain){ vec2 s=uMoving?uv*g.z:px; s=vec2(s.x*vTurn.x+s.y*vTurn.y,s.y*vTurn.x-s.x*vTurn.y); if(uMoving)s+=g.xy*512.; float v=texture(uGrain,s/(512.*uGr.y)).r; v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.);
   // Le fusioni che schiariscono non devono riempire il vuoto attorno alla punta.
-  if(uGrMode<2)m*=mix(1.,v,uGr.x); else m=mix(m,clamp(blend(uGrMode,vec3(m),vec3(v)).r,0.,1.)*min(1.,m*4.),uGr.x); }
+  float D=uGr.x*vDeep; if(uGrMode<2)m*=mix(1.,v,D); else m=mix(m,clamp(blend(uGrMode,vec3(m),vec3(v)).r,0.,1.)*min(1.,m*4.),D); }
  return m; }
 """
     /** Pennelli doppi: come la copertura b della seconda punta cambia quella a della prima. 5 = si sommano. */
@@ -70,8 +70,12 @@ void main(){ float m=tip(vUv,vPx,vG)*vCol.a; o=vec4(vCol.rgb*m,m); }"""
     /** Deposito bagnato/sfumino: uUnder è il livello prima del timbro, uCarry il colore trascinato. */
     const val WET_FS = HEAD + TIP + DUAL + """
 in vec2 vUv; in vec2 vPx; flat in vec4 vCol; flat in vec3 vG; out vec4 o;
-uniform sampler2D uUnder,uCarry,uSel; uniform bool uHasSel,uAlphaLock; uniform float uCharge;
-void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uUnder,q,0); float m=tip(vUv,vPx,vG)*vCol.a; if(uDualMode!=0)m=dual(m,min(texelFetch(uDual,q,0).a,1.)); if(uHasSel)m*=texelFetch(uSel,q,0).r;
+uniform sampler2D uUnder,uCarry,uSel; uniform bool uHasSel,uAlphaLock; uniform float uCharge,uGrade,uBlur,uMelt;
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uUnder,q,0); float m=tip(vUv,vPx,vG);
+ // Il grado indurisce la trama: dove la punta è chiara il colore non attacca, dove è scura copre.
+ if(uGrade>0.){ float w=.5-.44*uGrade; m=mix(m,smoothstep(.5-w,.5+w,m),uGrade); } float cover=m; m*=vCol.a; if(uDualMode!=0)m=dual(m,min(texelFetch(uDual,q,0).a,1.)); if(uHasSel){ float k=texelFetch(uSel,q,0).r; m*=k; cover*=k; }
+ // Sfocatura: sotto il timbro il colore già sul livello si scioglie nei vicini (raggio uBlur in pixel).
+ if(uBlur>.3){ vec4 B=L; vec2 z=vec2(textureSize(uUnder,0)); for(int i=0;i<14;i++){ float a=float(i)*2.39996+1.,r=uBlur*sqrt((float(i)+.5)/14.); B+=textureLod(uUnder,clamp(gl_FragCoord.xy+vec2(cos(a),sin(a))*r,vec2(.5),z-.5)/z,0.); } B/=15.; if(uAlphaLock)B=B.a>.001?B/B.a*L.a:L; L=mix(L,B,cover*uMelt); }
  vec4 C=texture(uCarry,clamp(vUv*.5+.5,0.,1.)); C=mix(C,vec4(vCol.rgb,1.),uCharge);
  if(uAlphaLock){ C=C.a>.001?C/C.a*L.a:L; } o=mix(L,C,m); }"""
 

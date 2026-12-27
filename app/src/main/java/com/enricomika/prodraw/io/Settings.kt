@@ -170,6 +170,8 @@ class Settings(ctx: Context) {
 
     /** Il nome che va nei disegni nuovi e nei file esportati. */
     var author: String get() = sp.getString("author", "")!!; set(v) = sp.edit().putString("author", v).apply()
+    /** La foto di chi disegna, "file:..." come le punte; vuoto se non c'è. */
+    var photo: String get() = sp.getString("photo", "")!!; set(v) = sp.edit().putString("photo", v).apply()
     var signature: Signature? get() = Signature.parse(sp.getString("signature", null)); set(v) = sp.edit().putString("signature", v?.json()).apply()
 
     var formats: List<CanvasFormat>
@@ -213,10 +215,10 @@ class Settings(ctx: Context) {
 
     companion object {
         fun json(b: Brush): JSONObject = JSONObject().put("id", b.id).put("name", b.name).put("set", b.set).put("shape", b.shape).put("grain", b.grain).put("custom", b.custom).put("size", b.size.toDouble()).put("opacity", b.opacity.toDouble())
-            .put("values", JSONObject().apply { b.values.forEach { (k, v) -> put(k.name, v.toDouble()) } }).apply { b.dual?.let { put("dual", json(it)) }; if (b.sheen.isNotEmpty()) put("sheen", b.sheen); if (b.author.isNotEmpty()) put("author", b.author); if (b.made > 0) put("made", b.made); if (b.sign.isNotEmpty()) put("sign", b.sign); b.back?.let { put("back", json(it)) }; if (b.shelf.isNotEmpty()) put("shelf", b.shelf) }
+            .put("values", JSONObject().apply { b.values.forEach { (k, v) -> put(k.name, v.toDouble()) } }).apply { b.dual?.let { put("dual", json(it)) }; if (b.sheen.isNotEmpty()) put("sheen", b.sheen); if (b.author.isNotEmpty()) put("author", b.author); if (b.made > 0) put("made", b.made); if (b.sign.isNotEmpty()) put("sign", b.sign); b.back?.let { put("back", json(it)) }; if (b.shelf.isNotEmpty()) put("shelf", b.shelf); if (b.photo.isNotEmpty()) put("photo", b.photo) }
 
         fun brush(j: JSONObject): Brush { val v = j.getJSONObject("values")
-            return Brush(j.getString("id"), j.getString("name"), j.getString("set"), j.optString("shape"), j.optString("grain"), P.entries.filter { v.has(it.name) }.associateWith { v.getDouble(it.name).toFloat() }, j.optBoolean("custom"), j.optDouble("size", .3).toFloat(), j.optDouble("opacity", 1.0).toFloat(), j.optJSONObject("dual")?.let { brush(it) }, j.optString("sheen"), j.optString("author"), j.optLong("made"), j.optString("sign"), j.optJSONObject("back")?.let { brush(it) }, j.optString("shelf")) }
+            return Brush(j.getString("id"), j.getString("name"), j.getString("set"), j.optString("shape"), j.optString("grain"), P.entries.filter { v.has(it.name) }.associateWith { v.getDouble(it.name).toFloat() }, j.optBoolean("custom"), j.optDouble("size", .3).toFloat(), j.optDouble("opacity", 1.0).toFloat(), j.optJSONObject("dual")?.let { brush(it) }, j.optString("sheen"), j.optString("author"), j.optLong("made"), j.optString("sign"), j.optJSONObject("back")?.let { brush(it) }, j.optString("shelf"), j.optString("photo")) }
 
         private fun h(vararg s: String) = s.map { (0xFF000000 or it.toLong(16)).toInt() }
         val defaultPalettes = listOf(

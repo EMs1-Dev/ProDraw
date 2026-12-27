@@ -2,6 +2,24 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.10 - 2026-12-27
+
+### Novità
+- **Colore bagnato** con attacco (quanto colore resta sulla tela), grado (quanto risalta la trama della punta), sfocatura e bagnato casuale. La sfocatura scioglie il colore già steso; sfocatura e grado valgono anche per lo sfumino.
+- **Due pennelli nuovi**: Olio grezzo e Bagnato su bagnato.
+- **Spaziatura e numero di timbri casuali**, e spaziatura che cambia con la velocità.
+- **Profondità della grana** casuale, con un minimo, e grana che si riempie premendo o inclinando la penna.
+- **Pressione e inclinazione sul flusso**, tenendo conto di quanti timbri si sovrappongono: a metà pressione il tratto copre a metà.
+- **Filtro del movimento**: toglie i tremolii allo stesso modo a ogni velocità, e un cursore ne lascia tornare una parte.
+- **Estremità diverse per il dito**, e punta da sottile a tozza.
+- **Texture ripetibili** da una foto: i bordi si fondono o si specchiano, la luce si uniforma e l'anteprima mostra la ripetizione.
+- **Foto dell'autore** su pennelli e disegni. Si legge anche dai `.brushset`.
+- **Contorno sotto la penna** scelto per ogni pennello.
+- I file `.brush` e `.brushset` portano anche le estremità per il dito, il filtro del movimento, la sfocatura e le altre regolazioni nuove.
+
+### Problemi risolti
+- La punta del tratto tremolava mentre si disegnava con i pennelli a flusso casuale, specchiati a caso o con la grana che segue la punta.
+
 ## 0.9 - 2026-12-27
 
 ### Novità

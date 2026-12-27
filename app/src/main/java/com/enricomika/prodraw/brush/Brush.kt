@@ -11,15 +11,29 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     SPACING(Group.STROKE, "Spaziatura", .01f, 2f, .08f),
     JITTER(Group.STROKE, "Dispersione laterale", 0f, 15f, 0f),
     JITTER_LINEAR(Group.STROKE, "Dispersione lineare", 0f, 3f, 0f),
+    SPACING_J(Group.STROKE, "Spaziatura casuale", 0f, 1f, 0f),
     FADE(Group.STROKE, "Esaurimento", 0f, 1f, 0f),
 
     STREAMLINE(Group.STABLE, "Tratto fluido", 0f, 1f, .2f),
     STABILIZE(Group.STABLE, "Media dei punti", 0f, 1f, 0f),
+    /** Toglie i tremolii guardando un pezzo di percorso, non un intervallo di tempo: vale lo stesso a ogni velocità. */
+    MOTION(Group.STABLE, "Filtro del movimento", 0f, 1f, 0f),
+    /** Quanto di ciò che il filtro ha tolto torna nel tratto. */
+    MOTION_EXPR(Group.STABLE, "Espressione", 0f, 1f, 0f),
 
     TAPER_IN(Group.TAPER, "Inizio", 0f, 1f, 0f),
     TAPER_OUT(Group.TAPER, "Fine", 0f, 1f, 0f),
     TAPER_SIZE(Group.TAPER, "Dimensione in punta", 0f, 1f, 0f),
     TAPER_OPACITY(Group.TAPER, "Dissolvenza in punta", 0f, 1f, 0f),
+    /** Da una punta lunga e sottile a una corta e piena. */
+    TAPER_TIP(Group.TAPER, "Punta tozza", 0f, 1f, .5f),
+    // Con il dito la pressione non c'è: di solito serve un'estremità più lunga. Vedi [Brush.forFinger].
+    TOUCH_TAPER(Group.TAPER, "Diverse per il dito", 0f, 1f, 0f, true),
+    TOUCH_IN(Group.TAPER, "Inizio con il dito", 0f, 1f, .2f),
+    TOUCH_OUT(Group.TAPER, "Fine con il dito", 0f, 1f, .2f),
+    TOUCH_SIZE(Group.TAPER, "Dimensione in punta con il dito", 0f, 1f, 0f),
+    TOUCH_OPACITY(Group.TAPER, "Dissolvenza in punta con il dito", 0f, 1f, 0f),
+    TOUCH_TIP(Group.TAPER, "Punta tozza con il dito", 0f, 1f, .5f),
 
     HARDNESS(Group.SHAPE, "Durezza (punta tonda)", 0f, 1f, 1f),
     ROUNDNESS(Group.SHAPE, "Rotondità", .05f, 1f, 1f),
@@ -28,9 +42,14 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     AZIMUTH(Group.SHAPE, "Segui l'orientamento della penna", 0f, 1f, 0f, true),
     SCATTER(Group.SHAPE, "Rotazione casuale", 0f, 1f, 0f),
     COUNT(Group.SHAPE, "Timbri per punto", 1f, 16f, 1f),
+    /** Al 50% dieci timbri diventano da cinque a dieci. */
+    COUNT_J(Group.SHAPE, "Numero di timbri casuale", 0f, 1f, 0f),
     FLIP(Group.SHAPE, "Specchia a caso", 0f, 1f, 0f, true),
 
     GRAIN_DEPTH(Group.GRAIN, "Profondità", 0f, 1f, 0f),
+    /** Fin dove la profondità può scendere, per caso o premendo: 1 = non scende. */
+    GRAIN_MIN(Group.GRAIN, "Profondità minima", 0f, 1f, 0f),
+    GRAIN_J(Group.GRAIN, "Profondità casuale", 0f, 1f, 0f),
     GRAIN_SCALE(Group.GRAIN, "Scala", .1f, 4f, 1f),
     GRAIN_CONTRAST(Group.GRAIN, "Contrasto", .2f, 5f, 1f),
     GRAIN_BRIGHT(Group.GRAIN, "Luminosità", -1f, 1f, 0f),
@@ -54,6 +73,11 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     DILUTION(Group.WET, "Diluizione", 0f, 1f, .5f),
     PULL(Group.WET, "Trascinamento", 0f, 1f, .7f),
     CHARGE(Group.WET, "Carica di colore", 0f, 1f, 1f),
+    ATTACK(Group.WET, "Attacco", 0f, 1f, 1f),
+    GRADE(Group.WET, "Grado", 0f, 1f, 0f),
+    BLUR(Group.WET, "Sfocatura", 0f, 1f, 0f),
+    BLUR_J(Group.WET, "Sfocatura casuale", 0f, 1f, 0f),
+    WET_J(Group.WET, "Bagnato casuale", 0f, 1f, 0f),
 
     HUE_J(Group.COLOR, "Tonalità (per timbro)", 0f, 1f, 0f),
     SAT_J(Group.COLOR, "Saturazione (per timbro)", 0f, 1f, 0f),
@@ -76,15 +100,23 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
 
     SPEED_SIZE(Group.DYNAMICS, "Velocità → dimensione", -1f, 1f, 0f),
     SPEED_FLOW(Group.DYNAMICS, "Velocità → flusso", -1f, 1f, 0f),
+    /** Sopra lo zero andando in fretta i timbri si allontanano, sotto si avvicinano. */
+    SPEED_SPACING(Group.DYNAMICS, "Velocità → spaziatura", -1f, 1f, 0f),
     SIZE_J(Group.DYNAMICS, "Dimensione casuale", 0f, 1f, 0f),
     FLOW_J(Group.DYNAMICS, "Flusso casuale", 0f, 1f, 0f),
     ROUND_J(Group.DYNAMICS, "Rotondità casuale", 0f, 1f, 0f),
 
     PRESS_SIZE(Group.PEN, "Pressione → dimensione", 0f, 1f, 0f),
     PRESS_OPACITY(Group.PEN, "Pressione → opacità", 0f, 1f, 0f),
+    /** A differenza dell'opacità tiene conto di quanti timbri si sovrappongono: a metà pressione il tratto copre a metà. */
+    PRESS_FLOW(Group.PEN, "Pressione → flusso", 0f, 1f, 0f),
+    /** Premendo il colore entra anche dove la grana lo fermava. */
+    PRESS_BLEED(Group.PEN, "Pressione → riempie la grana", 0f, 1f, 0f),
     PRESS_CURVE(Group.PEN, "Curva di pressione", .3f, 3f, 1f),
     TILT_SIZE(Group.PEN, "Inclinazione → dimensione", 0f, 5f, 0f),
     TILT_OPACITY(Group.PEN, "Inclinazione → trasparenza", 0f, 1f, 0f),
+    TILT_FLOW(Group.PEN, "Inclinazione → meno flusso", 0f, 1f, 0f),
+    TILT_BLEED(Group.PEN, "Inclinazione → riempie la grana", 0f, 1f, 0f),
     /** Sopra lo zero premendo la punta si schiaccia; sotto è schiacciata a mano leggera e premendo si apre. */
     PRESS_ROUND(Group.PEN, "Pressione → schiacciamento", -1f, 1f, 0f),
     TILT_ROUND(Group.PEN, "Inclinazione → schiacciamento", 0f, 1f, 0f),
@@ -103,6 +135,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
 
     MIN_SIZE(Group.PROPS, "Dimensione minima (px)", .5f, 500f, 1f),
     MAX_SIZE(Group.PROPS, "Dimensione massima (px)", 4f, 2000f, 100f),
+    /** Il contorno sotto la penna: vedi [outlines]. */
+    OUTLINE(Group.PROPS, "Contorno", 0f, 3f, 0f),
 }
 
 data class Brush(
@@ -130,11 +164,13 @@ data class Brush(
     val back: Brush? = null,
     /** La libreria in cui sta; vuoto per quella principale. */
     val shelf: String = "",
+    /** La foto di chi l'ha fatto, "file:...". */
+    val photo: String = "",
 ) {
     /** Solo ciò che cambia il tratto. */
-    val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null, shelf = "")
+    val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null, shelf = "", photo = "")
     /** Le immagini che usa, con quelle della seconda punta e del punto di ripristino. */
-    val files: List<String> get() = (listOf(shape, grain, sheen, sign) + dual?.files.orEmpty() + back?.files.orEmpty()).filter { it.startsWith("file:") }
+    val files: List<String> get() = (listOf(shape, grain, sheen, sign, photo) + dual?.files.orEmpty() + back?.files.orEmpty()).filter { it.startsWith("file:") }
     /** Metallo e ruvidità scritti come un colore, se il pennello li dipinge. */
     val finish: Int? get() = if (!on(P.MATTER)) null else (255 shl 24) or ((this[P.METAL] * 255 + .5f).toInt() shl 16) or ((this[P.ROUGH] * 255 + .5f).toInt() shl 8)
     /** Dove compare nell'elenco: i pennelli di serie ritoccati e copiati stanno tra i personali. */
@@ -142,6 +178,8 @@ data class Brush(
     operator fun get(p: P) = values[p] ?: p.def
     fun on(p: P) = get(p) > .5f
     fun with(p: P, v: Float) = copy(values = values + (p to v))
+    /** Lo stesso pennello usato con il dito, se ha estremità sue. */
+    fun forFinger(): Brush = (if (!on(P.TOUCH_TAPER)) this else copy(values = values + TOUCH.map { (pen, finger) -> pen to this[finger] })).let { b -> b.dual?.let { b.copy(dual = it.forFinger()) } ?: b }
     /** Usa anche il colore secondario? */
     val twoTone get() = SECOND.any { kotlin.math.abs(this[it]) > .004f }
     /** Il colore cambia lungo il tratto, o da un tratto all'altro? */
@@ -152,10 +190,12 @@ data class Brush(
     fun sizeFor(d: Float) = (this[P.MAX_SIZE] - this[P.MIN_SIZE]).let { if (it <= 0f) 0f else kotlin.math.sqrt(((d - this[P.MIN_SIZE]) / it).coerceIn(0f, 1f)) }
 }
 
+private val TOUCH = listOf(P.TAPER_IN to P.TOUCH_IN, P.TAPER_OUT to P.TOUCH_OUT, P.TAPER_SIZE to P.TOUCH_SIZE, P.TAPER_OPACITY to P.TOUCH_OPACITY, P.TAPER_TIP to P.TOUCH_TIP)
 private val SECOND = listOf(P.SEC_J, P.SEC_S, P.PRESS_SEC, P.TILT_SEC)
 private val TINTS = P.entries.filter { it.group == Group.COLOR }
 
 const val MINE = "Personali"
+val outlines = listOf("Come nelle preferenze", "Nessuno", "Bianco", "Nel colore scelto")
 val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
 
 object Defaults {
@@ -190,11 +230,13 @@ object Defaults {
         b("piatto", "Piatto", "Pittura", "piatto", "", .4f, 1f, P.SPACING to .04f, P.FOLLOW to 1f, P.PRESS_OPACITY to .4f, P.FLOW to .85f, P.VAL_S to .02f, P.MAX_SIZE to 260f),
         b("guazzo", "Guazzo", "Pittura", "macchia", "carta", .4f, .95f, P.SPACING to .06f, P.SCATTER to .3f, P.PRESS_SIZE to .4f, P.GRAIN_DEPTH to .35f, P.GRAIN_CONTRAST to 1.8f, P.GRAIN_BRIGHT to .25f, P.FLOW to .9f, P.WET to 1f, P.DILUTION to .15f, P.PULL to .4f, P.MAX_SIZE to 240f),
         b("spatola", "Spatola", "Pittura", "piatto", "tela", .45f, 1f, P.SPACING to .06f, P.FOLLOW to 1f, P.ROUNDNESS to .35f, P.WET to 1f, P.DILUTION to .55f, P.PULL to .9f, P.CHARGE to .5f, P.GRAIN_DEPTH to .3f, P.GRAIN_CONTRAST to 2f, P.GRAIN_BRIGHT to .2f, P.MAX_SIZE to 300f),
+        b("olio-grezzo", "Olio grezzo", "Pittura", "setole", "tela", .45f, 1f, P.SPACING to .07f, P.FOLLOW to 1f, P.PRESS_SIZE to .3f, P.WET to 1f, P.DILUTION to .25f, P.PULL to .8f, P.CHARGE to .7f, P.GRADE to .6f, P.GRAIN_DEPTH to .4f, P.GRAIN_CONTRAST to 1.8f, P.GRAIN_BRIGHT to .3f, P.GRAIN_J to .5f, P.PRESS_BLEED to .6f, P.VAL_J to .03f, P.MAX_SIZE to 240f),
         // Acquerello
         b("acquerello", "Lavatura", "Acquerello", "macchia", "carta", .5f, .55f, P.SPACING to .06f, P.SCATTER to 1f, P.FLOW to .35f, P.WET_EDGE to .85f, P.GRAIN_DEPTH to .3f, P.GRAIN_SCALE to 1.4f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .4f, P.VAL_J to .03f, P.MAX_SIZE to 320f),
         b("acquerello-tondo", "Acquerello tondo", "Acquerello", "", "nuvole", .4f, .6f, P.SPACING to .05f, P.HARDNESS to .7f, P.FLOW to .4f, P.WET_EDGE to 1f, P.GRAIN_DEPTH to .45f, P.GRAIN_SCALE to 1.5f, P.PRESS_SIZE to .8f, P.TAPER_OUT to .1f, P.MAX_SIZE to 200f),
         b("sbavatura", "Sbavatura d'acqua", "Acquerello", "macchia", "nuvole", .55f, .4f, P.SPACING to .25f, P.JITTER to .4f, P.SCATTER to 1f, P.SIZE_J to .5f, P.FLOW to .3f, P.WET_EDGE to .7f, P.GRAIN_DEPTH to .6f, P.MAX_SIZE to 420f),
         b("bordi-bruciati", "Lavis bruciato", "Acquerello", "macchia", "carta", .45f, .8f, P.SPACING to .06f, P.SCATTER to 1f, P.FLOW to .5f, P.WET_EDGE to .3f, P.BURN to .8f, P.GRAIN_DEPTH to .25f, P.GRAIN_SCALE to 1.3f, P.PRESS_SIZE to .5f, P.PRESS_OPACITY to .3f, P.MAX_SIZE to 300f),
+        b("bagnato", "Bagnato su bagnato", "Acquerello", "macchia", "nuvole", .5f, .9f, P.SPACING to .09f, P.SPACING_J to .3f, P.SCATTER to 1f, P.SIZE_J to .2f, P.PRESS_SIZE to .5f, P.PRESS_FLOW to .4f, P.WET to 1f, P.DILUTION to .25f, P.PULL to .45f, P.ATTACK to .95f, P.BLUR to .6f, P.BLUR_J to .4f, P.WET_J to .4f, P.GRAIN_DEPTH to .3f, P.GRAIN_SCALE to 1.5f, P.MAX_SIZE to 320f),
         // Aerografo
         b("aero-morbido", "Morbido", "Aerografo", size = .5f, opacity = .6f, v = arrayOf(P.SPACING to .06f, P.HARDNESS to 0f, P.FLOW to .18f, P.PRESS_OPACITY to .8f, P.STREAMLINE to 0f, P.MAX_SIZE to 800f)),
         b("aero-medio", "Medio", "Aerografo", size = .45f, opacity = .8f, v = arrayOf(P.SPACING to .05f, P.HARDNESS to .5f, P.FLOW to .3f, P.PRESS_OPACITY to .6f, P.STREAMLINE to 0f, P.MAX_SIZE to 600f)),

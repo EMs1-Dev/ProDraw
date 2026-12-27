@@ -2,7 +2,7 @@
 
 App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
 
-La versione 0.9 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+La versione 0.10 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
 
 ## Installare
 Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
@@ -10,7 +10,8 @@ Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases
 Gli aggiornamenti si installano sopra la versione precedente senza perdere i disegni.
 
 ## Cosa fa
-- Pennelli modificabili, in più librerie e raccolte da riordinare e condividere intere, con un cestino da cui recuperarli, autore, firma e punto di ripristino; pressione (con una curva da modellare) e inclinazione della penna, esclusione del palmo, forme automatiche
+- Pennelli modificabili, in più librerie e raccolte da riordinare e condividere intere, con un cestino da cui recuperarli, autore con foto, firma e punto di ripristino; pressione (con una curva da modellare) e inclinazione della penna, esclusione del palmo, forme automatiche
+- Colore bagnato che si mescola, si trascina e si scioglie sulla tela; texture dei pennelli da una foto, ripetute senza giunte
 - Due colori, principale e secondario, che il pennello può mescolare con la pressione e l'inclinazione
 - Ritaglio con rotazione e proporzioni bloccate; dimensione del pennello legata alla tela o allo schermo; interfaccia che sparisce mentre si disegna
 - Livelli con gruppi, maschere, ritaglio e fusioni; selezioni; trasformazioni con misure e angolo scritti a numeri, passi da annullare anche dopo e allineamento agli altri livelli; testo, regolazioni
@@ -44,7 +45,7 @@ In `app/src/main/java/com/enricomika/prodraw`:
 - `engine/` – motore: livelli, tratti, regolazioni, cronologia (`Engine.kt`), shader (`Shaders.kt`), documento immutabile (`Doc.kt`), modelli 3D (`Mesh.kt`, `Solid.kt`, `Rig.kt` per le animazioni, `Scene.kt` per luci e ambienti), colore e profili (`Color.kt`)
 - `brush/` – parametri dei pennelli e pennelli di serie
 - `input/` – penna, dita, gesti, forme, trasformazioni e allineamenti
-- `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` per video e PDF, `Export.kt`, `WebM.kt`, `Lapse.kt`), firma e autore (`Signature.kt`), profili ICC (`Profiles.kt`)
+- `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` per video e PDF, `Export.kt`, `WebM.kt`, `Lapse.kt`), texture ripetibili (`Seamless.kt`), firma e autore (`Signature.kt`), profili ICC (`Profiles.kt`)
 - `ui/` – interfaccia
 - `WhatsNew.kt` – le novità mostrate dopo un aggiornamento
 - `Editor.kt` – stato dell'editor e azioni
