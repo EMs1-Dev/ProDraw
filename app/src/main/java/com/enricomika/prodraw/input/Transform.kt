@@ -115,6 +115,15 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         val p = quad[1] - quad[0]; val q = quad[3] - quad[0]; val a = pins[1] - pins[0]; val b = pins[3] - pins[0]; val k = a.x * b.y - a.y * b.x; if (abs(k) < 1e-9f) return null
         val u = (p * b.y - q * a.y) * (1f / k); val v = (q * a.x - p * b.x) * (1f / k); val t = quad[0] - u * pins[0].x - v * pins[0].y; return floatArrayOf(u.x, u.y, v.x, v.y, t.x, t.y) }
 
+    /** Vero se [p] sta dentro il riquadro, o dentro la maglia. */
+    fun holds(p: V): Boolean { val n = side; val e = warp?.let { w -> (0 until n).map { w[it] } + (1 until n).map { w[it * n + n - 1] } + (n - 2 downTo 0).map { w[(n - 1) * n + it] } + (n - 2 downTo 1).map { w[it * n] } } ?: quad
+        var into = false; for (i in e.indices) { val a = e[i]; val b = e[(i + 1) % e.size]; if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) into = !into }; return into }
+
+    /** Vero se il contenuto si vede nello stesso modo, anche quando il riquadro che lo tiene è un altro. */
+    fun looks(o: TransformBox): Boolean { fun near(a: List<V>, b: List<V>) = a.size == b.size && a.indices.all { (a[it] - b[it]).len < .02f }
+        val a = affine(); val b = o.affine(); if (a != null && b != null) return (hull + o.hull).all { val x = (a[0] - b[0]) * it.x + (a[2] - b[2]) * it.y + a[4] - b[4]; val y = (a[1] - b[1]) * it.x + (a[3] - b[3]) * it.y + a[5] - b[5]; abs(x) < .02f && abs(y) < .02f }
+        val n = max(side, o.side); return near(pins, o.pins) && near(quad, o.quad) && (n == 0 || depth == o.depth && near(startWarp(n).warp!!, o.startWarp(n).warp!!)) }
+
     fun reset() = copy(quad = rect(src), warp = null, tex = null, depth = null)
     fun fitTo(w: Int, h: Int): TransformBox { val k = min(w / width, h / height); val r = reset(); val c = r.center; return r.scale(k * width / max(1f, r.width), c).move(V(w / 2f, h / 2f) - c) }
 

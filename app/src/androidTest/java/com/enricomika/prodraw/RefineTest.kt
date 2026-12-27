@@ -80,7 +80,11 @@ class RefineTest {
         ui { ed.boxLink = false; ed.boxSize(h = 80f); ed.boxTyped(); ed.boxAngle(90f) }; assertEquals(90f, Math.toDegrees(ed.box!!.angle.toDouble()).toFloat(), .01f)
         ui { ed.undo() }; assertEquals(0f, ed.box!!.angle, 1e-4f); assertEquals(80f, ed.box!!.height, .01f); ui { ed.undo() }; assertEquals(50f, ed.box!!.height, .01f); ui { ed.undo() }; assertEquals(start, ed.box); assertFalse(ed.boxUndo); assertTrue(ed.boxRedo)
         ui { ed.undo() }; assertEquals("si resta in Trasforma", Mode.TRANSFORM, ed.mode); ui { repeat(3) { ed.redo() } }; assertFalse(ed.boxRedo); ui { ed.endTransform(true) }; idle()
-        span(image(), red).zip(listOf(360, 400, 440, 500)) { a, b -> assertEquals("alto 100 e largo 80, attorno allo stesso centro", b.toFloat(), a.toFloat(), 1.5f) }; assertTrue(undoable); ui { ed.undo() }; idle(); assertEquals("un passo solo nella cronologia", listOf(300, 400, 500, 500), span(image(), red)) }
+        span(image(), red).zip(listOf(360, 400, 440, 500)) { a, b -> assertEquals("alto 100 e largo 80, attorno allo stesso centro", b.toFloat(), a.toFloat(), 1.5f) }; assertTrue(undoable)
+        // Uscendo i passi restano: prima quello non girato, poi quello con le proporzioni di partenza, poi l'originale.
+        fun spanIs(why: String, vararg want: Int) = span(image(), red).zip(want.toList()) { a, b -> assertEquals(why, b.toFloat(), a.toFloat(), 1.5f) }
+        ui { ed.undo() }; idle(); spanIs("non girato", 350, 410, 450, 490); ui { ed.undo() }; idle(); spanIs("largo 100", 350, 425, 450, 475); ui { ed.undo() }; idle(); assertEquals(listOf(300, 400, 500, 500), span(image(), red)); assertTrue("prima c'è il riempimento", undoable)
+        ui { repeat(3) { ed.redo() } }; idle(); spanIs("di nuovo in fondo", 360, 400, 440, 500); assertFalse(e.state.value.canRedo) }
 
     @Test fun fingersUndoTheTransform() {
         block(300f, 400f, 500f, 500f, red); ui { ed.prefs = ed.prefs.copy(snap = false) }; transform(); val start = ed.box!!
@@ -141,7 +145,7 @@ class RefineTest {
 
     @Test fun historyAndDraggedSwatch() { val ink = ed.color; val tol = ed.prefs.fillTolerance; try {
         ui { ed.chooseColor(green) }; penStroke(0); assertTrue(green in ed.history); ui { ed.clearHistory() }; assertTrue(ed.history.isEmpty() && Settings(app).history.isEmpty()); ui { ed.undo() }; idle()
-        ui { ed.colorArea = floatArrayOf(600f, 0f, 1000f, 500f); ed.tintDrag = V(700f, 100f) to blue; ed.tintDrop() }; assertNull(ed.tintDrag); assertFalse("sul pannello non riempie", ed.filling); assertEquals(green, ed.color)
+        ui { ed.panel = Panel.COLOR; ed.colorArea = floatArrayOf(600f, 0f, 1000f, 500f); ed.tintDrag = V(700f, 100f) to blue; ed.tintDrop() }; assertNull(ed.tintDrag); assertFalse("sul pannello non riempie", ed.filling); assertEquals(green, ed.color)
         ui { ed.tintDrag = V(300f, 700f) to blue; ed.tintDrop() }; idle(); assertTrue(ed.filling); ui { ed.fillEnd(true) }; idle(); near(blue, image().getPixel(500, 500)); assertEquals(blue, ed.color); assertEquals(listOf(blue), ed.history)
         } finally { ui { ed.chooseColor(ink); ed.prefs = ed.prefs.copy(fillTolerance = tol) } } }
 

@@ -117,7 +117,7 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { TintChip("Principale", ed.color, !ed.onSecond, Modifier.weight(1f)) { ed.onSecond = false }; TintChip("Secondario", ed.second, ed.onSecond, Modifier.weight(1f)) { ed.onSecond = true }
             PillButton(Icons.Swap, "Scambia principale e secondario", size = 38.dp) { ed.swapTints() } }
         Chips(CTab.entries, tab, { it.label }) { tab = it }
-        Column(Modifier.heightIn(max = minOf(460.dp, room)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f, false).heightIn(max = minOf(460.dp, room)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             when (tab) {
                 CTab.DISC -> Disc(hsv, ::set)
                 CTab.CLASSIC -> {
@@ -140,17 +140,20 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
                 CTab.PALETTES -> Palettes(ed, share)
             }
         }
+        // Le tavolozze possono avere centinaia di colori: se ne vedono due file e mezza, le altre scorrono.
+        if (tab != CTab.PALETTES) ed.palette?.let { p -> val cur = ed.toShared(ed.tint); FlowRow(Modifier.fillMaxWidth().heightIn(max = 82.dp).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (c in p.colors) { val s = ed.fromShared(c); Box(Modifier.swatch(ed, s).size(29.dp).clip(RoundedCornerShape(9.dp)).background(paint(s)).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(9.dp)).clickable { ed.chooseTint(s) }.semantics { contentDescription = "Colore di “${p.name}”" }) } } }
         if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (c in ed.history) Box(Modifier.swatch(ed, c, true).weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.chooseTint(c) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) }; PillButton(Icons.Trash, "Svuota la cronologia dei colori", size = 32.dp, tint = skin.dim) { ed.clearHistory() } }
     }
 }
 
 /** Un campione che si può trascinare sulla tela per riempire. Dentro un elenco che scorre si parte di lato; [any]: da ogni parte. */
-private fun Modifier.swatch(ed: Editor, c: Int, any: Boolean = false) = composed { var at by remember { mutableStateOf(Offset.Zero) }
-    onGloballyPositioned { at = it.positionInRoot() }.pointerInput(c, any) { awaitEachGesture { val d = awaitFirstDown(false); var on = false
+private fun Modifier.swatch(ed: Editor, now: Int, any: Boolean = false) = composed { var at by remember { mutableStateOf(Offset.Zero) }; val color by rememberUpdatedState(now)
+    onGloballyPositioned { at = it.positionInRoot() }.pointerInput(any) { awaitEachGesture { val d = awaitFirstDown(false); var on = false; val c = color // riempiendo la cronologia cambia, ma in mano resta questo
         try { while (true) { val e = awaitPointerEvent(if (on) PointerEventPass.Main else PointerEventPass.Initial).changes.firstOrNull { it.id == d.id } ?: break; val m = e.position - d.position
             if (!on && m.getDistance() > viewConfiguration.touchSlop && e.pressed) { if (any || kotlin.math.abs(m.x) > kotlin.math.abs(m.y)) on = true else break }
             if (!e.pressed) { if (on) { e.consume(); ed.tintDrop() }; break }
-            if (on) { val p = at + e.position; ed.tintDrag = com.enricomika.prodraw.engine.V(p.x, p.y) to c; e.consume() } } } finally { ed.tintDrag = null } } } }
+            if (on) { val p = at + e.position; ed.tintMove(com.enricomika.prodraw.engine.V(p.x, p.y), c); e.consume() } } } finally { if (on) ed.tintCancel() } } } }
 
 /** Posto nella pagina dell'editor, tolto il margine che la circonda. */
 private fun androidx.compose.ui.layout.LayoutCoordinates.positionInParentBox(): Offset { var p: androidx.compose.ui.layout.LayoutCoordinates = this; while (true) { val q = p.parentLayoutCoordinates ?: break
@@ -236,6 +239,7 @@ private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
             var name by remember { mutableStateOf(p.name) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.text.BasicTextField(name, { name = it; upd(i, p.copy(name = it)) }, Modifier.weight(1f).padding(start = 4.dp), textStyle = androidx.compose.ui.text.TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(skin.accent))
+                PillButton(Icons.Pin, if (p.main) "Non mostrarla nelle altre schede" else "Mostrala in tutte le schede", p.main, size = 34.dp) { ed.choosePalette(i) }
                 PillButton(Icons.Plus, "Aggiungi il colore attuale", size = 34.dp) { if (cur !in p.colors) upd(i, p.copy(colors = p.colors + cur)) }
                 PillButton(Icons.Share, "Condividi tavolozza", size = 34.dp) { ed.exportPalette(p, share) }
                 PillButton(Icons.Trash, "Elimina tavolozza", size = 34.dp) { upd(i, null) } }
@@ -243,5 +247,5 @@ private fun Palettes(ed: Editor, share: (java.io.File, String) -> Unit) {
                 for (c in p.colors) Box(Modifier.swatch(ed, ed.fromShared(c)).size(32.dp).clip(RoundedCornerShape(10.dp)).background(paint(ed.fromShared(c))).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel = "Togli dalla tavolozza", onLongClick = { upd(i, p.copy(colors = p.colors - c)) }) { ed.chooseTint(ed.fromShared(c)) }) }
         }
     } }
-    Text("Trascina un colore di lato, fino al disegno, per riempire. Tienilo premuto per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
+    Text("Con la puntina una tavolozza si vede anche nelle altre schede. Trascina un colore di lato, fino al disegno, per riempire: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Tienilo premuto per toglierlo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
 }

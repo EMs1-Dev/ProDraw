@@ -165,7 +165,7 @@ private fun GroupRow(ed: Editor, b: Node.Branch, on: Boolean, picked: Boolean, i
         Icon(Icons.Folder, null, Modifier.size(22.dp), tint = s.accent)
         Column(Modifier.weight(1f)) { Text(g.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold); val n = b.leaves().size
             Text(listOfNotNull(if (n == 1) "1 livello" else "$n livelli", g.blend?.label, "${(g.opacity * 100).roundToInt()}%".takeIf { g.opacity < 1f }).joinToString(" · "), fontSize = 11.sp, color = s.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        PillButton(if (g.visible) Icons.Eye else Icons.EyeOff, if (g.visible) "Nascondi ${g.name}" else "Mostra ${g.name}", size = 34.dp, tint = if (g.visible) null else s.dim) { ed.engine.edit { it.updateGroup(g.id) { x -> x.copy(visible = !x.visible) } } }
+        PillButton(if (g.visible) Icons.Eye else Icons.EyeOff, if (g.visible) "Nascondi ${g.name}" else "Mostra ${g.name}", size = 34.dp, tint = if (g.visible) null else s.dim, onLong = { ed.solo(g.id) }) { ed.engine.edit { it.updateGroup(g.id) { x -> x.copy(visible = !x.visible) } } }
         Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, "Trascina per riordinare", Modifier.size(18.dp), tint = s.dim) }
     }
 }
@@ -194,7 +194,7 @@ private fun LayerRow(ed: Editor, l: Layer, active: Boolean, maskActive: Boolean,
             Text(l.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
             val info = listOfNotNull(l.blend.label.takeIf { l.blend != Blend.NORMAL }, "${(l.opacity * 100).roundToInt()}%".takeIf { l.opacity < 1f }, "testo".takeIf { l.text != null }, "materiale".takeIf { l.material }, "bloccato".takeIf { l.locked }, "privato".takeIf { l.secret }, "alfa".takeIf { l.alphaLock }, "riferimento".takeIf { l.reference }, "non assistito".takeIf { ed.guide.type != com.enricomika.prodraw.engine.GuideType.NONE && ed.guide.assist && !l.assist }).joinToString(" · ")
             if (info.isNotEmpty()) Text(info, fontSize = 11.sp, color = s.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        PillButton(if (l.visible) Icons.Eye else Icons.EyeOff, if (l.visible) "Nascondi ${l.name}" else "Mostra ${l.name}", size = 34.dp, tint = if (l.visible) null else s.dim) { ed.engine.edit { it.update(l.id) { x -> x.copy(visible = !x.visible) } } }
+        PillButton(if (l.visible) Icons.Eye else Icons.EyeOff, if (l.visible) "Nascondi ${l.name}" else "Mostra ${l.name}", size = 34.dp, tint = if (l.visible) null else s.dim, onLong = { ed.solo(l.id) }) { ed.engine.edit { it.update(l.id) { x -> x.copy(visible = !x.visible) } } }
         Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, "Trascina per riordinare", Modifier.size(18.dp), tint = s.dim) }
     }
 }

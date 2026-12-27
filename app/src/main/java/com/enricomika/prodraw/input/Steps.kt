@@ -11,6 +11,10 @@ class Steps<T>(private val limit: Int = 100) {
     fun mark(now: T, k: String? = null) { next.clear(); if (k != null && k == key && past.isNotEmpty()) return; key = k; past.addLast(now); if (past.size > limit) past.removeFirst() }
     /** Il prossimo cambiamento sarà un passo nuovo, qualunque chiave abbia. */
     fun seal() { key = null }
+    /** Tutto ciò per cui si è passati, dal più vecchio. */
+    val trail: List<T> get() = past.toList()
+    /** Come [undo], ma il passo sparisce: non si può ripetere. */
+    fun drop(): T? { key = null; return past.removeLastOrNull() }
     fun undo(now: T): T? { key = null; val p = past.removeLastOrNull() ?: return null; next.addLast(now); return p }
     fun redo(now: T): T? { key = null; val n = next.removeLastOrNull() ?: return null; past.addLast(now); return n }
     fun clear() { past.clear(); next.clear(); key = null }

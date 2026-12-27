@@ -48,4 +48,14 @@ class BoxLogicTest {
         val s = Steps<Int>(3); var v = 0; fun go(n: Int, k: String? = null) { s.mark(v, k); v = n }
         go(1); go(2, "w"); go(25, "w"); assertEquals(1, s.open("w")); go(256, "w"); assertNull(s.open("h")); v = s.undo(v)!!; assertEquals(1, v); v = s.redo(v)!!; assertEquals(256, v); assertFalse(s.canRedo)
         go(3, "w"); s.seal(); go(4, "w"); v = s.undo(v)!!; assertEquals(3, v); go(9); assertFalse(s.canRedo); go(10); go(11); repeat(3) { v = s.undo(v)!! }; assertNull(s.undo(v)); assertEquals(3, v) }
+
+    @Test fun sameLookDifferentFrame() {
+        assertTrue(box.looks(box)); assertFalse(box.looks(box.move(V(1f, 0f)))); assertFalse(box.looks(box.rotate(.01f))); assertFalse(box.looks(box.flip(true))); assertTrue(box.looks(box.move(V(5f, 3f)).move(V(-5f, -3f))))
+        val w = box.startWarp(4); assertTrue("la maglia appena aperta non cambia niente", box.looks(w)); assertTrue(w.looks(box)) }
+
+    @Test fun insideAndOutside() {
+        assertTrue(box.holds(V(200f, 230f))); assertFalse(box.holds(V(99f, 230f))); val r = box.rotate((PI / 4).toFloat()); assertTrue(r.holds(r.center)); assertFalse("angolo dell'ingombro", r.holds(V(120f, 300f))); assertTrue(box.startWarp(4).holds(V(299f, 201f))); assertFalse(box.startWarp(4).holds(V(301f, 201f))) }
+
+    @Test fun droppedStepsDoNotComeBack() {
+        val s = Steps<Int>(); s.mark(1); s.mark(2); s.mark(3); assertEquals(listOf(1, 2, 3), s.trail); assertEquals(3, s.drop()); assertFalse(s.canRedo); assertEquals(2, s.undo(3)); assertEquals(listOf(1), s.trail); assertTrue(s.canRedo); s.drop(); assertNull(s.drop()) }
 }

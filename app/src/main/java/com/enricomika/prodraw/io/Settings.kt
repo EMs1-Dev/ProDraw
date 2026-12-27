@@ -21,6 +21,9 @@ class Binned(val brush: Brush, val at: Long) {
     fun left(now: Long = System.currentTimeMillis()) = DAYS - ((now - at) / 86_400_000L).toInt()
 }
 
+/** Una raccolta di pennelli nell'elenco della sua libreria: il nome e l'icona, vuota per quella di serie. */
+data class SetCard(val shelf: String, val name: String, val icon: String = "")
+
 data class Prefs(
     /** AUTO: il dito disegna finché non si usa una penna, poi serve solo per i gesti. */
     val finger: FingerMode = FingerMode.AUTO,
@@ -91,7 +94,8 @@ data class Prefs(
     val handles get() = curve ?: (if (pressure in .97f..1.03f) listOf(0f, .5f, 1f) else listOf(0f, .25f, .5f, .75f, 1f)).map { it to it.pow(pressure) }
 }
 
-data class Palette(val name: String, val colors: List<Int>)
+/** [main]: si vede sotto tutte le schede del colore, non solo nelle tavolozze. */
+data class Palette(val name: String, val colors: List<Int>, val main: Boolean = false)
 
 /** Colori (ARGB) e il loro posto fra le ombre, 0, e le luci, 1. */
 data class Gradient(val name: String, val stops: List<Pair<Float, Int>>) { companion object { fun even(name: String, vararg c: Long) = Gradient(name, c.mapIndexed { i, x -> i / (c.size - 1f) to x.toInt() }) } }
@@ -131,8 +135,8 @@ class Settings(ctx: Context) {
     private fun ints(s: String?) = if (s == null) emptyList() else JSONArray(s).let { a -> List(a.length()) { a.getInt(it) } }
 
     var palettes: List<Palette>
-        get() = sp.getString("palettes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { val o = a.getJSONObject(it); Palette(o.getString("n"), ints(o.getString("c"))) } } } ?: defaultPalettes
-        set(v) = sp.edit().putString("palettes", JSONArray().apply { v.forEach { put(JSONObject().put("n", it.name).put("c", JSONArray(it.colors).toString())) } }.toString()).apply()
+        get() = sp.getString("palettes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { val o = a.getJSONObject(it); Palette(o.getString("n"), ints(o.getString("c")), o.optBoolean("main")) } } } ?: defaultPalettes
+        set(v) = sp.edit().putString("palettes", JSONArray().apply { v.forEach { put(JSONObject().put("n", it.name).put("c", JSONArray(it.colors).toString()).apply { if (it.main) put("main", true) }) } }.toString()).apply()
 
     /** Pennelli dell'utente e modifiche a quelli di serie (stesso id). */
     var brushes: List<Brush>
@@ -151,6 +155,14 @@ class Settings(ctx: Context) {
     var spareSets: List<Pair<String, String>>
         get() = runCatching { JSONArray(bp.getString("sets", "[]")).let { a -> List(a.length()) { a.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } } } }.getOrDefault(emptyList())
         set(v) = bp.edit().putString("sets", JSONArray().apply { v.forEach { put(JSONArray(listOf(it.first, it.second))) } }.toString()).apply()
+    /** Le raccolte nell'ordine scelto da chi disegna, con le loro icone. Quelle che non ci sono vengono dopo. */
+    var cards: List<SetCard>
+        get() = runCatching { JSONArray(bp.getString("cards", "[]")).let { a -> List(a.length()) { a.getJSONArray(it).let { p -> SetCard(p.getString(0), p.getString(1), p.getString(2)) } } } }.getOrDefault(emptyList())
+        set(v) = bp.edit().putString("cards", JSONArray().apply { v.forEach { put(JSONArray(listOf(it.shelf, it.name, it.icon))) } }.toString()).apply()
+    /** L'ordine dei pennelli, se qualcuno li ha spostati. */
+    var order: List<String>
+        get() = runCatching { JSONArray(bp.getString("order", "[]")).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList())
+        set(v) = bp.edit().putString("order", JSONArray(v).toString()).apply()
     /** Pennelli fissati in cima ai recenti. */
     var pinned: List<String>
         get() = sp.getString("pinned", null)?.split("|")?.filter { it.isNotEmpty() } ?: emptyList()

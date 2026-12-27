@@ -49,24 +49,37 @@ object Import {
     /** Un .abr si legge anche direttamente dal file, senza portarlo in memoria. */
     fun abr(b: ByteBuffer, file: String): List<BrushFile> = Abr.read(b, file)
 
-    fun brushes(b: ByteArray, file: String): List<BrushFile> {
-        if (!isZip(b)) return abr(ByteBuffer.wrap(b), file)
-        val z = unzip(b); z["brushes.json"]?.let { return own(z, it) }
+    /** Una libreria intera: il nome e le sue raccolte, in ordine. */
+    class Shelf(val name: String, val sets: List<SetCard>)
+    /** [shelf]: c'è se il file è una libreria intera e non dei pennelli sciolti. */
+    class Pack(val brushes: List<BrushFile>, val shelf: Shelf? = null)
+
+    fun pack(b: ByteArray, file: String): Pack {
+        if (!isZip(b)) return Pack(abr(ByteBuffer.wrap(b), file))
+        val z = unzip(b); val own = z["brushes.json"] ?: return Pack(foreign(z, file))
+        return Pack(own(z, own), z["library.json"]?.let { j -> runCatching { val o = JSONObject(String(j)); val s = o.getJSONArray("sets"); Shelf(o.getString("name").trim().take(40).ifEmpty { file.take(40) }, List(s.length()) { s.getJSONObject(it).let { x -> SetCard("", x.getString("name").take(40), x.optString("icon")) } }) }.getOrNull() })
+    }
+    fun brushes(b: ByteArray, file: String) = pack(b, file).brushes
+
+    private fun foreign(z: Map<String, ByteArray>, file: String): List<BrushFile> {
         // I pennelli doppi tengono la seconda punta in una sottocartella.
         val dirs = z.keys.filter { it.endsWith("Brush.archive") && "__MACOSX" !in it && !it.endsWith("Sub01/Brush.archive") }.map { it.removeSuffix("Brush.archive") }
         check(dirs.isNotEmpty()) { "Nel file non ci sono pennelli" }
-        // Una raccolta dice il suo nome e l'ordine dei pennelli.
-        val info = z.entries.firstOrNull { it.key.endsWith("brushset.plist") && "__MACOSX" !in it.key }?.let { runCatching { Plist.plain(it.value) }.getOrNull() }
-        val order = (info?.get("brushes") as? List<*>)?.map { "$it" } ?: emptyList(); val set = (info?.get("name") as? String)?.trim()?.take(40)?.ifBlank { null } ?: if (dirs.size > 1) file.trim().take(40) else null
-        return dirs.sortedBy { d -> order.indexOf(d.trimEnd('/').substringAfterLast('/')).let { if (it < 0) Int.MAX_VALUE else it } }.mapIndexed { i, d -> archive(z, d, if (dirs.size > 1) "$file ${i + 1}" else file).let { if (set != null) it.copy(set) else it } }
+        // Una raccolta dice il suo nome e l'ordine dei pennelli. Se sono più d'una, ogni pennello sta in quella della sua cartella.
+        val infos = z.entries.filter { it.key.endsWith("brushset.plist") && "__MACOSX" !in it.key }.mapNotNull { e -> runCatching { e.key.removeSuffix("brushset.plist") to Plist.plain(e.value) }.getOrNull() }
+        val groups = dirs.groupBy { d -> infos.filter { d.startsWith(it.first) }.maxByOrNull { it.first.length } ?: infos.singleOrNull() }; var n = 0
+        return groups.flatMap { (g, ds) -> val info = g?.second; val order = (info?.get("brushes") as? List<*>)?.map { "$it" } ?: emptyList(); val set = (info?.get("name") as? String)?.trim()?.take(40)?.ifBlank { null } ?: if (dirs.size > 1) file.trim().take(40) else null
+            ds.sortedBy { d -> order.indexOf(d.trimEnd('/').substringAfterLast('/')).let { if (it < 0) Int.MAX_VALUE else it } }.map { d -> n++; archive(z, d, if (dirs.size > 1) "$file $n" else file).let { if (set != null) it.copy(set) else it } } }
     }
 
     // ---- formato di ProDraw: uno zip con brushes.json e le immagini usate ----
 
-    fun export(all: List<Brush>, image: (String) -> ByteArray?): ByteArray { val list = all.map { it.copy(back = null, shelf = "") } // il punto di ripristino e la libreria restano a chi li ha creati
+    /** Con [shelf] il file è una libreria: chi lo apre la ritrova intera, con le raccolte nello stesso ordine. */
+    fun export(all: List<Brush>, shelf: Shelf? = null, image: (String) -> ByteArray?): ByteArray { val list = all.map { it.copy(back = null, shelf = "") } // il punto di ripristino e la libreria restano a chi li ha creati
         val o = ByteArrayOutputStream(); val z = ZipOutputStream(o); fun put(n: String, b: ByteArray) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() }
         for (n in list.flatMap { it.files }.distinct()) image(n)?.let { put(n.removePrefix("file:"), it) }
-        put("brushes.json", JSONArray().apply { list.forEach { put(Settings.json(it)) } }.toString().toByteArray()); z.finish(); return o.toByteArray()
+        put("brushes.json", JSONArray().apply { list.forEach { put(Settings.json(it)) } }.toString().toByteArray())
+        if (shelf != null) put("library.json", JSONObject().put("name", shelf.name).put("sets", JSONArray().apply { shelf.sets.forEach { put(JSONObject().put("name", it.name).put("icon", it.icon)) } }).toString().toByteArray()); z.finish(); return o.toByteArray()
     }
 
     private fun own(z: Map<String, ByteArray>, j: ByteArray): List<BrushFile> { val a = JSONArray(String(j)); fun tip(n: String) = if (n.startsWith("file:")) z[n.removePrefix("file:")]?.let { Tip(png = it, inverted = true) } else null

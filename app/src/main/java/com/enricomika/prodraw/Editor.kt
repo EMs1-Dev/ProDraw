@@ -146,6 +146,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Due dita stanno cambiando la dimensione, o l'opacità, sotto la penna sospesa in [at]. */
     class Tune(val at: V, val size: Boolean)
     var tune by mutableStateOf<Tune?>(null)
+    /** Il cartellino sotto il dito mentre si trascina qualcosa dentro un pannello. */
+    var ghost by mutableStateOf<Pair<V, String>?>(null)
 
     /** L'interfaccia è sparita perché si sta disegnando. */
     var tucked by mutableStateOf(false); private set
@@ -253,22 +255,48 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private fun keepShelves(l: List<String>) { shelves = l; settings.shelves = l }
     private fun fresh(name: String, taken: Collection<String>): String { val t = name.trim().ifEmpty { "Libreria" }.take(40); if (t !in taken) return t; var n = 2; while ("$t $n" in taken) n++; return "$t $n" }
     /** Categorie di una libreria: nella principale quelle di serie, poi i pennelli personali e le raccolte. */
-    fun setsOf(s: String): List<String> { val own = library.filter { it.shelf == s }.map { it.category } + spare.filter { it.first == s }.map { it.second }; return if (s.isEmpty()) (Defaults.sets + MINE + own).distinct() else own.distinct() }
+    fun setsOf(s: String): List<String> { val own = library.filter { it.shelf == s }.map { it.category } + spare.filter { it.first == s }.map { it.second }; val l = if (s.isEmpty()) (Defaults.sets + MINE + own).distinct() else own.distinct()
+        val pos = cards.filter { it.shelf == s }.map { it.name }; return if (pos.isEmpty()) l else l.sortedBy { n -> pos.indexOf(n).let { if (it < 0) Int.MAX_VALUE else it } } }
+    private var cards by mutableStateOf(settings.cards)
+    private fun keepCards(l: List<com.enricomika.prodraw.io.SetCard>) { cards = l.distinctBy { it.shelf to it.name }; settings.cards = cards }
+    /** Fissa l'ordine delle raccolte di [s]; le icone restano. */
+    private fun arrange(s: String, names: List<String>) = keepCards(cards.filter { it.shelf != s } + names.map { n -> cards.firstOrNull { it.shelf == s && it.name == n } ?: com.enricomika.prodraw.io.SetCard(s, n) })
+    /** Il nome dell'icona scelta per una raccolta, vuoto se non se n'è scelta una. */
+    fun iconOf(set: String, s: String = shelf) = cards.firstOrNull { it.shelf == s && it.name == set }?.icon.orEmpty()
+    fun chooseIcon(set: String, icon: String, s: String = shelf) { arrange(s, setsOf(s)); keepCards(cards.map { if (it.shelf == s && it.name == set) it.copy(icon = icon) else it }) }
+    private fun <T> List<T>.moved(x: T, before: T?): List<T> { val r = filter { it != x }; val i = r.indexOf(before).let { if (it < 0) r.size else it }; return r.take(i) + x + r.drop(i) }
+    /** Porta una raccolta prima di [before], o in fondo. */
+    fun moveSet(set: String, before: String?) = arrange(shelf, brushSets.moved(set, before))
+    /** Una libreria un posto più su o più giù. Quella principale resta la prima. */
+    fun moveShelf(s: String, by: Int) { val i = shelves.indexOf(s); if (i < 0 || i + by !in shelves.indices) return; keepShelves(shelves.toMutableList().apply { removeAt(i); add(i + by, s) }) }
+    /** Porta dei pennelli della raccolta [set] prima di [before], o in fondo alla raccolta. */
+    fun moveBrushes(ids: Set<String>, set: String, before: String?) { val (go, rest) = library.partition { it.id in ids }; val i = rest.indexOfFirst { it.id == before }.let { k -> if (k >= 0) k else rest.indexOfLast { it.shelf == shelf && it.category == set } + 1 }
+        library = rest.take(i) + go + rest.drop(i); settings.order = library.map { it.id }; persistBrushes() }
+    /** Lascia dei pennelli su una raccolta della libreria aperta. */
+    fun dropBrushes(l: List<Brush>, set: String) { if (shelf.isEmpty() && set in Defaults.sets) message = "“$set” è una raccolta di serie: i pennelli si portano in “$MINE” o in una raccolta tua" else placeBrushes(l, shelf, set, false) }
+    /** Quelli di serie restano. */
+    fun removeBrushes(l: List<Brush>) { val go = l.filter { it.custom }; discard(library.filter { b -> go.any { it.id == b.id } }); val stay = l.size - go.size
+        message = (if (go.size == 1) "Un pennello è nel cestino" else "${go.size} pennelli sono nel cestino") + if (stay > 0) ". Quelli di serie restano" else "" }
+    fun twins(l: List<Brush>) { library = library + l.mapIndexed { i, b -> twin(b).copy(id = newBrushId(i)) }; persistBrushes(); message = if (l.size == 1) "Aggiunta una copia" else "Aggiunte ${l.size} copie" }
+    /** Tutta la libreria aperta in un file: raccolte, ordine e icone compresi. */
+    fun exportShelf(share: (File, String) -> Unit) { val s = shelf; val name = s.ifEmpty { "Libreria ProDraw" }; val all = library.filter { it.shelf == s }; if (all.isEmpty()) { message = "Questa libreria è vuota"; return }
+        val used = setsOf(s).filter { n -> all.any { it.category == n } || (s to n) in spare }; exportBrushes(all.sortedBy { used.indexOf(it.category) }.map { it.copy(set = it.category) }, name, share, Import.Shelf(name, used.map { com.enricomika.prodraw.io.SetCard("", it, iconOf(it, s)) })) }
     val brushSets get() = setsOf(shelf)
     fun brushesOf(set: String, s: String = shelf) = library.filter { it.shelf == s && it.category == set }
     fun addShelf(name: String) { val n = fresh(name, shelves); keepShelves(shelves + n); keepSpare(spare + (n to MINE)); shelf = n }
-    fun renameShelf(to: String) { val from = shelf; if (from.isEmpty() || to.trim() == from || to.isBlank()) return; val n = fresh(to, shelves - from); keepShelves(shelves.map { if (it == from) n else it }); keepSpare(spare.map { if (it.first == from) n to it.second else it })
+    fun renameShelf(to: String) { val from = shelf; if (from.isEmpty() || to.trim() == from || to.isBlank()) return; val n = fresh(to, shelves - from); keepShelves(shelves.map { if (it == from) n else it }); keepSpare(spare.map { if (it.first == from) n to it.second else it }); keepCards(cards.map { if (it.shelf == from) it.copy(shelf = n) else it })
         library = library.map { if (it.shelf == from) it.copy(shelf = n) else it }; shelf = n; persistBrushes() }
     /** Una copia di tutta la libreria aperta; dalla principale prende anche i pennelli di serie. */
-    fun copyShelf() { val from = shelf; val n = fresh(from.ifEmpty { "Pennelli" } + " copia", shelves); keepShelves(shelves + n); keepSpare(spare + spare.filter { it.first == from }.map { n to it.second })
+    fun copyShelf() { val from = shelf; val n = fresh(from.ifEmpty { "Pennelli" } + " copia", shelves); keepShelves(shelves + n); keepSpare(spare + spare.filter { it.first == from }.map { n to it.second }); keepCards(cards + cards.filter { it.shelf == from }.map { it.copy(shelf = n) })
         library = library + library.filter { it.shelf == from }.mapIndexed { i, b -> b.copy(id = newBrushId(i), shelf = n, set = b.category, custom = true) }; shelf = n; persistBrushes() }
-    fun dropShelf() { val s = shelf; if (s.isEmpty()) return; discard(library.filter { it.shelf == s }); keepShelves(shelves - s); keepSpare(spare.filter { it.first != s }); shelf = "" }
+    fun dropShelf() { val s = shelf; if (s.isEmpty()) return; discard(library.filter { it.shelf == s }); keepShelves(shelves - s); keepSpare(spare.filter { it.first != s }); keepCards(cards.filter { it.shelf != s }); shelf = "" }
     fun addSet(name: String): String { val n = fresh(name.ifBlank { "Raccolta" }, brushSets); keepSpare(spare + (shelf to n)); return n }
-    fun renameSet(from: String, to: String) { val n = to.trim(); if (n.isEmpty()) return; library = library.map { if (it.custom && it.shelf == shelf && it.category == from) it.copy(set = n) else it }; keepSpare(spare.map { if (it == shelf to from) shelf to n else it }); persistBrushes() }
-    fun removeSet(set: String) { discard(library.filter { it.custom && it.shelf == shelf && it.category == set }); keepSpare(spare - (shelf to set)) }
+    fun renameSet(from: String, to: String) { val n = to.trim(); if (n.isEmpty()) return; library = library.map { if (it.custom && it.shelf == shelf && it.category == from) it.copy(set = n) else it }; keepSpare(spare.map { if (it == shelf to from) shelf to n else it }); keepCards(cards.map { if (it.shelf == shelf && it.name == from) it.copy(name = n) else it }); persistBrushes() }
+    fun removeSet(set: String) { discard(library.filter { it.custom && it.shelf == shelf && it.category == set }); keepSpare(spare - (shelf to set)); keepCards(cards.filter { it.shelf != shelf || it.name != set }) }
     /** Porta dei pennelli in un'altra raccolta, o ne fa una copia lì. Quelli di serie si possono solo copiare. */
     fun placeBrushes(l: List<Brush>, to: String, set: String?, copy: Boolean) { val move = if (copy) emptySet() else l.filter { it.custom }.map { it.id }.toSet(); fun there(b: Brush) = b.copy(shelf = to, set = set?.trim()?.ifEmpty { null } ?: b.category, custom = true)
         library = library.map { if (it.id in move) there(it) else it } + l.filter { it.id !in move }.mapIndexed { i, b -> there(b).copy(id = newBrushId(i)) }; persistBrushes()
+        if (set == null) for ((c, s) in l.map { it.category to it.shelf }.distinct()) if (iconOf(c, to).isEmpty() && iconOf(c, s).isNotEmpty()) chooseIcon(c, iconOf(c, s), to)
         val n = l.singleOrNull()?.let { "“${it.name}”" } ?: "${l.size} pennelli"; message = "$n in “${set?.trim()?.ifEmpty { null } ?: to.ifEmpty { "ProDraw" }}”" }
     fun twin(b: Brush) = b.copy(id = newBrushId(0), name = b.name + " copia", set = b.category.takeIf { it !in Defaults.sets || b.shelf.isNotEmpty() } ?: MINE, custom = true, made = System.currentTimeMillis(), back = null)
 
@@ -294,17 +322,18 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Pennelli da .abr, .brush, .brushset, dal formato di ProDraw, oppure immagini da usare come punta. */
     fun importBrushes(uris: List<Uri>, done: (String) -> Unit) { if (uris.isEmpty()) return; busy = "Importo i pennelli…"
         viewModelScope.launch {
-            var bad: String? = null; val got = ArrayList<Brush>()
+            var bad: String? = null; val got = ArrayList<Brush>(); val whole = ArrayList<Pair<String, Import.Shelf>>()
             withContext(Dispatchers.IO) { for (u in uris) runCatching {
                 val n = name(u); val base = n.substringBeforeLast('.').ifBlank { "Pennello" }; val head = head(u)
-                fun add(l: List<BrushFile>) { val saved = java.util.IdentityHashMap<Tip, String>(); var shown = 0L; l.forEachIndexed { i, x -> val now = System.currentTimeMillis(); if (l.size > 20 && now - shown > 300) { shown = now; busy = "Importo i pennelli… ${i + 1} di ${l.size}" }
-                    got += withTips(x, saved).let { it.copy(id = newBrushId(got.size), custom = true, set = it.set.ifBlank { MINE }).run { copy(set = category, shelf = this@Editor.shelf) } } } }
+                fun add(l: List<BrushFile>, to: String = shelf) { val saved = java.util.IdentityHashMap<Tip, String>(); var shown = 0L; l.forEachIndexed { i, x -> val now = System.currentTimeMillis(); if (l.size > 20 && now - shown > 300) { shown = now; busy = "Importo i pennelli… ${i + 1} di ${l.size}" }
+                    got += withTips(x, saved).let { it.copy(id = newBrushId(got.size), custom = true, set = it.set.ifBlank { MINE }).copy(shelf = to) }.run { copy(set = category) } } }
                 if (Import.isBrush(head) && head[0] == 0.toByte()) mapped(u, ".abr") { add(Import.abr(it, base)) }
-                else if (Import.isBrush(head)) add(Import.brushes(bytes(u), base))
+                else if (Import.isBrush(head)) { val p = Import.pack(bytes(u), base); add(p.brushes, p.shelf?.let { s -> fresh(s.name, shelves + whole.map { it.first }).also { whole += it to s } } ?: shelf) }
                 else { val f = tipFile(got.size); val img = decode(u, 1024); f.outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }; got += Brush(newBrushId(got.size), base, "Personali", shape = "file:tips/${f.name}", custom = true, shelf = shelf, values = mapOf(com.enricomika.prodraw.brush.P.SPACING to .15f)) }
             }.onFailure { bad = "${name(u)}: ${it.message ?: "file non leggibile"}" } }
-            busy = null; if (got.isNotEmpty()) { library = library + got; persistBrushes(); done(got[0].set) }
-            message = listOfNotNull(when (got.size) { 0 -> null; 1 -> "Aggiunto “${got[0].name}”"; else -> "Aggiunti ${got.size} pennelli in " + got.map { it.set }.distinct().let { s -> s.singleOrNull()?.let { "“$it”" } ?: "${s.size} raccolte" } }, bad).joinToString(". ").ifEmpty { "Nessun pennello trovato" }
+            busy = null; if (whole.isNotEmpty()) { keepShelves(shelves + whole.map { it.first }); keepCards(cards + whole.flatMap { (n, s) -> s.sets.map { it.copy(shelf = n) } }); keepSpare(spare + whole.flatMap { (n, s) -> s.sets.map { n to it.name } }); shelf = whole.last().first }
+            if (got.isNotEmpty()) { library = library + got; persistBrushes(); done((got.firstOrNull { it.shelf == shelf } ?: got[0]).set) }
+            message = listOfNotNull(if (whole.size == 1 && got.all { it.shelf == whole[0].first }) "Aggiunta la libreria “${whole[0].first}” con ${got.size} pennelli" else when (got.size) { 0 -> null; 1 -> "Aggiunto “${got[0].name}”"; else -> "Aggiunti ${got.size} pennelli in " + got.map { it.set }.distinct().let { s -> s.singleOrNull()?.let { "“$it”" } ?: "${s.size} raccolte" } }, bad).joinToString(". ").ifEmpty { "Nessun pennello trovato" }
         } }
     /** Cerca nel nome e nella categoria, senza badare a maiuscole e accenti. */
     fun findBrushes(q: String): List<Brush> { fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
@@ -327,7 +356,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         return "file:tips/${f.name}" }
 
     /** Prepara un file con questi pennelli e lo passa a [share]. */
-    fun exportBrushes(list: List<Brush>, title: String, share: (File, String) -> Unit) = shareFile("$title.probrush", { Import.export(list) { n -> File(a.filesDir, n.removePrefix("file:")).takeIf { it.exists() }?.readBytes() } }, share)
+    fun exportBrushes(list: List<Brush>, title: String, share: (File, String) -> Unit, whole: Import.Shelf? = null) = shareFile("$title.probrush", { Import.export(list, whole) { n -> File(a.filesDir, n.removePrefix("file:")).takeIf { it.exists() }?.readBytes() } }, share)
     private fun shareFile(name: String, make: () -> ByteArray, share: (File, String) -> Unit) { viewModelScope.launch {
         withContext(Dispatchers.IO) { runCatching { File(exportDir(), name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "")).apply { writeBytes(make()) } } }.onSuccess { share(it, "application/octet-stream") }.onFailure { message = "Esportazione non riuscita: ${it.message}" } } }
     private fun colorsOf(u: Uri) = decode(u, 160).let { b -> val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Import.dominant(px) }
@@ -377,9 +406,27 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var tintDrag by mutableStateOf<Pair<V, Int>?>(null)
     /** Quale riquadro dello schermo occupa il pannello dei colori: lì il colore non cade sulla tela. */
     var colorArea = floatArrayOf(0f, 0f, 0f, 0f)
-    fun tintDrop() { val (at, c) = tintDrag ?: return; tintDrag = null; val r = colorArea; if (at.x in r[0]..r[2] && at.y in r[1]..r[3]) return; if (!onMaterial) chooseColor(c); fillDrop(at) }
+    /** Fermandosi sulla tela con un colore in mano si riempie subito: qui è dove, e da lì trascinando di lato cambia la soglia. */
+    var tintHeld by mutableStateOf<V?>(null); private set
+    private var tintJob: Job? = null; private var tintStill = V(0f, 0f); private var tintStart = V(0f, 0f); private var tintFrom = 0f
+    /** Su uno schermo stretto il pannello coprirebbe la tela: mentre si trascina un colore non si vede, e conta solo quanto ci si è allontanati. */
+    var tintSees by mutableStateOf(false)
+    private fun overPanel(at: V) = colorShown && if (tintSees) (at - tintStart).len < 56 * px else colorArea.let { r -> at.x in r[0]..r[2] && at.y in r[1]..r[3] }
+    /** Il colore [c] è arrivato in [at]. */
+    fun tintMove(at: V, c: Int) { tintHeld?.let { h -> val t = (tintFrom + (at.x - h.x) / screen.first * 1.2f).coerceIn(0f, 1f); if (filling && t != prefs.fillTolerance) fillTolerance(t); return }
+        if (tintDrag == null) tintStart = at
+        if (tintDrag == null || (at - tintStill).len > 8 * px) { tintStill = at; tintJob?.cancel(); tintJob = viewModelScope.launch { delay((prefs.holdWait * 1000).toLong()); hold(c) } }; tintDrag = at to c }
+    private fun hold(c: Int) { val (at, _) = tintDrag ?: return; if (overPanel(at)) return; pour(at, c, true); if (filling) { tintHeld = at; tintFrom = prefs.fillTolerance; tintDrag = null; haptic() } }
+    private fun pour(at: V, c: Int, held: Boolean) { if (!onCanvas(at)) return; if (!onMaterial) chooseColor(c); fillDrop(at, held) }
+    fun tintDrop() { tintJob?.cancel(); if (tintHeld != null) { tintHeld = null; panel = null; return }; val (at, c) = tintDrag ?: return; tintDrag = null; if (!overPanel(at)) pour(at, c, false) }
+    /** Lasciato a metà strada. */
+    fun tintCancel() { tintJob?.cancel(); tintDrag = null; if (tintHeld != null) { tintHeld = null; panel = null } }
     fun chooseColor(c: Int) { color = c or (255 shl 24); settings.color = toShared(color) }
     fun swapColor() { val p = previousColor; previousColor = color; chooseColor(p) }
+    /** La tavolozza che si vede anche nelle altre schede del colore. */
+    val palette get() = palettes.firstOrNull { it.main }
+    /** Sceglie la tavolozza al posto [i], o la toglie se era già lei. */
+    fun choosePalette(i: Int) = updatePalettes(palettes.mapIndexed { k, p -> p.copy(main = k == i && !p.main) })
     fun updatePalettes(p: List<Palette>) { palettes = p; settings.palettes = p }
     private fun useColor() { if (usedColor == color) return; if (usedColor != 0) previousColor = usedColor; usedColor = color; history = (listOf(color) + history.filter { it != color }).take(10); settings.history = history.map(::toShared) }
 
@@ -396,7 +443,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun takeLayer(id: Int) { layerChoice = null; val l = engine.state.value.doc?.layers?.firstOrNull { it.id == id } ?: return; picked = emptySet(); engine.touch { d -> if (d.activeId == id || d.layers.none { it.id == id }) d else d.copy(activeId = id, editMask = false) }; message = l.name }
     fun reselect() { if (mode != Mode.SELECT) leaveMode(); engine.reselect { message = if (it) "Selezione ripresa" else "Non c'è una selezione da riprendere" } }
 
-    fun fillDrop(s: V) { val c = view.toCanvas(s.x, s.y); val d = engine.state.value.doc ?: return; if ((if (solid) !onModel(s) else c.x < 0 || c.y < 0 || c.x >= d.w || c.y >= d.h)) return; leaveMode(); val on = aim(c.x, c.y) ?: d; if (blocked(on = on)) return; if (!on.active.material) useColor(); panel = null; filling = true; engine.fillStart(c.x, c.y, inkOf(on), prefs.fillTolerance) }
+    private fun onCanvas(s: V): Boolean { val c = view.toCanvas(s.x, s.y); val d = engine.state.value.doc ?: return false; return if (solid) onModel(s) else c.x >= 0 && c.y >= 0 && c.x < d.w && c.y < d.h }
+    /** [held]: il dito che ha portato il colore è ancora giù; il pannello da cui viene resta, perché il gesto non si interrompa. */
+    fun fillDrop(s: V, held: Boolean = false) { val c = view.toCanvas(s.x, s.y); val d = engine.state.value.doc ?: return; if (!onCanvas(s)) return; leaveMode(); val on = aim(c.x, c.y) ?: d; if (blocked(on = on)) return; if (!on.active.material) useColor(); if (!held) panel = null; filling = true; engine.fillStart(c.x, c.y, inkOf(on), prefs.fillTolerance) }
     fun fillTolerance(t: Float) { prefs = prefs.copy(fillTolerance = t); engine.fillUpdate(t) }
     fun fillEnd(ok: Boolean) { if (filling) { filling = false; engine.fillEnd(ok) } }
 
@@ -786,8 +835,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
         val t = if (eraser) Tool.ERASER else tool; val c = tools.getValue(t); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); useBrush(c.brush)
         engine.strokeBegin(t, brushOf(c.brush), diameter(t, d), c.opacity, inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second)
     }
-    fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
-    fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
+    fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
+    fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
     fun showClipboard() { if (mode == Mode.DRAW || mode == Mode.SELECT) panel = Panel.CLIPBOARD }
 
     // clona: il disco segna da dove si copia e segue il tratto
@@ -806,6 +855,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private val px get() = a.resources.displayMetrics.density
     /** Vero se il punto dello schermo prende una maniglia (il disco di Clona, il centro della sfocatura) e non la tela. */
     fun onHandle(s: V) = if (cloning) (view.toScreen(cloneAt) - s).len < 26 * px else filter == Filter.PERSPECTIVE && ((view.toScreen(focus) - s).len < 34 * px || filterMode == 1 && (focusArrow() - s).len < 28 * px)
+
+    // ---- un livello da solo ----
+    /** Cosa si vedeva prima di guardare un livello solo, e in quale disegno; [eyesSolo] è ciò che si vede da solo. */
+    private var eyesWas: Pair<String?, Map<Int, Boolean>>? = null; private var eyesSolo = emptyMap<Int, Boolean>()
+    /** Mostra solo [id]; se si vede già solo lui, torna tutto com'era. */
+    fun solo(id: Int) { haptic(); leaveMode(); val d = engine.state.value.doc ?: return; val want = d.lone(id); val now = d.eyes; val was = eyesWas?.takeIf { it.first == openId }?.second
+        if (want.any { (k, v) -> now[k] != v }) { if (was == null || now != eyesSolo) eyesWas = openId to now; eyesSolo = d.seeing(want).eyes; engine.edit { it.seeing(want) }; message = "Si vede solo “${d.node(id)?.name}”. Tieni premuto l'occhio per rivedere il resto" }
+        else { val back = was ?: now.mapValues { true }; eyesWas = null; if (back.any { (k, v) -> now[k] != null && now[k] != v }) engine.edit { it.seeing(back) }; message = "Si vedono gli stessi livelli di prima".takeIf { was != null } ?: "Si vedono tutti i livelli" } }
 
     // ---- livelli scelti insieme (scorrendoli verso destra) ----
     var picked by mutableStateOf<Set<Int>>(emptySet())
@@ -885,7 +942,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Il punto della maglia toccato per ultimo. */
     var warpNode by mutableStateOf<Int?>(null); private set
     /** Le caselle con le misure sono aperte: le apre anche un tocco su una maniglia. */
-    var boxNumbers by mutableStateOf(false); private var boxHit = false
+    var boxNumbers by mutableStateOf(false); private var boxHit = false; private var boxMiss = false
     /** Il numero che si sta scrivendo è finito. */
     fun boxTyped() = steps.seal()
     /** Le cifre si scrivono una alla volta: ognuna riparte dal riquadro di prima, senza accumulare arrotondamenti. */
@@ -900,10 +957,18 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun chooseInterp(i: Int) { interp = i; push() }
     /** Il riquadro appena aperto: chiudendo senza averlo cambiato non resta un passo vuoto da annullare. */
     private var still: TransformBox? = null
-    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val moved = still == null || box != still; still = null; val t = box?.affine(); mode = Mode.DRAW; box = null; grab = null; held = null; steps.clear(); stepped(); snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok && moved, t) }
+    fun endTransform(ok: Boolean) { if (mode != Mode.TRANSFORM) return; val moved = still == null || box != still; val t = box?.affine(); val trail = if (ok && moved) wayBack() else emptyList(); still = null; mode = Mode.DRAW; box = null; grab = null; held = null; steps.clear(); stepped(); snapLines = emptyList(); others = emptyList(); engine.transformEnd(ok && moved, t, trail) }
+    /** Le pose per cui è passato il riquadro: diventano passi della cronologia. Salta quelle in cui il disegno non cambiava. */
+    private fun wayBack(): List<Engine.Pose> { var last = still ?: return emptyList(); val end = box ?: return emptyList(); val o = ArrayList<TransformBox>()
+        for ((b, _) in steps.trail) if (!b.looks(last)) { o += b; last = b }; while (o.isNotEmpty() && o.last().looks(end)) o.removeAt(o.lastIndex)
+        return o.map { b -> Engine.Pose(b.affine()) { b.mesh() } } }
+    /** Un tocco fuori dal riquadro lo sposta di un pixel da quella parte. Dentro non succede niente. */
+    private fun nudge(c: V) { val b = box ?: return; if (b.holds(c)) return; val q = b.warp ?: b.quad; val x = c.x - c.x.coerceIn(q.minOf { it.x }, q.maxOf { it.x }); val y = c.y - c.y.coerceIn(q.minOf { it.y }, q.maxOf { it.y })
+        // Accanto a un riquadro inclinato, ma dentro il suo ingombro, conta da che parte del centro si è toccato.
+        val d = if (x == 0f && y == 0f) c - b.center else V(x, y); val by = if (abs(d.x) > abs(d.y)) V(if (d.x > 0) 1f else -1f, 0f) else V(0f, if (d.y > 0) 1f else -1f); edit { it.move(by) } }
 
     private fun grabBox(c: V, s: V): (V) -> Unit {
-        val b = box!!; val r = 30 * a.resources.displayMetrics.density; boxHit = false
+        val b = box!!; val r = 30 * a.resources.displayMetrics.density; boxHit = false; boxMiss = false
         fun near(p: V, rr: Float = r) = (view.toScreen(p) - s).len < rr
         val top = view.toScreen(b.mid(0)); val out = top - view.toScreen(b.center); val rh = top + out * (HANDLE * a.resources.displayMetrics.density / max(1f, out.len))
         val (w, h) = desk(); fun aligner() = if (prefs.snap && !rushing) Aligner(w.toFloat(), h.toFloat(), others, prefs.snapReach / view.scale) else null
@@ -914,7 +979,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             val i = b.quad.indices.minBy { (view.toScreen(b.quad[it]) - s).len }; if (near(b.quad[i])) { boxHit = true; return { p -> val al = aligner(); put(al?.corner(b, i, p, tMode) ?: b.dragCorner(i, p, tMode), al) } }
             for (k in 0..3) if (near(b.mid(k), r * .8f)) return { p -> val al = aligner(); put(al?.side(b, k, p, tMode) ?: b.dragSide(k, p, tMode), al) }
         }
-        return { p -> val al = aligner(); val n = b.move(p - c); put(al?.moved(n) ?: n, al) }
+        boxMiss = true; return { p -> val al = aligner(); val n = b.move(p - c); put(al?.moved(n) ?: n, al) }
     }
 
     // regolazioni
@@ -1001,7 +1066,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
                 else -> draft = listOf(c)
             }
             Mode.TRANSFORM -> { rushing = false; paceAt = android.os.SystemClock.uptimeMillis(); paceFrom = s; steps.seal(); held = box?.let { it to tMode }; grab = grabBox(c, s) }
-            Mode.FILTER -> { glide?.cancel(); drift = V(0f, 0f); driftAt = android.os.SystemClock.uptimeMillis(); knobStart = knobs.firstOrNull() ?: 0f; edgeDir = V(1f, 0f); edgeOn = false; val near = { v: V, r: Float -> (v - s).len < r * px }
+            Mode.FILTER -> { glide?.cancel(); drift = V(0f, 0f); driftAt = android.os.SystemClock.uptimeMillis(); knobStart = knobs.firstOrNull() ?: 0f; edgeDir = V(1f, 0f); edgeOn = false; if (filter == Filter.LIQUIFY) engine.liquifyMark(); val near = { v: V, r: Float -> (v - s).len < r * px }
                 grab = if (cloning) { val o = cloneAt; { p -> cloneAt = o + p - c } }
                     else if (filter == Filter.PERSPECTIVE && filterMode == 1 && near(focusArrow(), 28f)) { p -> knob(1, ((p - focus).let { kotlin.math.atan2(it.y, it.x) } + 2 * PI.toFloat()) % (2 * PI.toFloat())) }
                     else if (filter == Filter.PERSPECTIVE && near(view.toScreen(focus), 34f)) { val o = focus; { p -> focus = o + p - c; runFilter() } } else null }
@@ -1020,6 +1085,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var liqAmount by mutableStateOf(1f); private set
     /** Si è già spinto qualcosa. */
     var liquid by mutableStateOf(false); private set
+    private fun liquidNow(amount: Float, some: Boolean) { liqAmount = amount; liquid = some }
+    private fun liquidTravel(back: Boolean): Boolean { if (mode != Mode.FILTER || filter != Filter.LIQUIFY) return false; glide?.cancel(); engine.liquifyTravel(back, ::liquidNow); return true }
     fun reduceLiquid(v: Float) { glide?.cancel(); liqAmount = v; engine.liquifyAmount(v) }
     fun resetLiquid() { glide?.cancel(); liqAmount = 1f; liquid = false; engine.liquifyReset() }
     private fun push(c: V, v: V) { liqAmount = 1f; liquid = true; engine.liquify(filterMode, c.x, c.y, v.x, v.y, knobs[0], knobs[1], knobs[2]) }
@@ -1071,7 +1138,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Mode.RECOLOR -> recolorEnd(true)
             Mode.FILTER -> if (cloning && tap) { cloneLock = !cloneLock; haptic() } else if (filter == Filter.LIQUIFY && !tap && grab == null) coast(c)
             // Un tocco fermo non deve spostare niente, neanche di un pixel.
-            Mode.TRANSFORM -> { snapLines = emptyList(); val h = held; held = null; if (tap && boxHit) boxNumbers = true; if (h != null && h.first != box) { if (tap) shape { h.first } else { steps.mark(h); stepped() } } }
+            Mode.TRANSFORM -> { snapLines = emptyList(); val h = held; held = null; if (tap && boxHit) boxNumbers = true; if (h != null && h.first != box) { if (tap) shape { h.first } else { steps.mark(h); stepped() } }; if (tap && boxMiss) nudge(c) }
             Mode.CROP -> snapLines = emptyList()
             Mode.GUIDE -> if (tap && guide.type == GuideType.PERSPECTIVE && guideHit == null && guide.vps.size < 3) updateGuide(guide.copy(vps = guide.vps + (c.x to c.y)))
             else -> {}
@@ -1079,7 +1146,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         grab = null
     }
 
-    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); Mode.TRANSFORM -> { settleJob?.cancel(); held?.let { h -> if (h.first != box) shape { h.first } }; held = null }; else -> {} }; grab = null; snapLines = emptyList() }
+    fun toolCancel() { when (mode) { Mode.SELECT -> { if (polygon) draft = draft.dropLast(1) else draft = emptyList(); engine.selectAutoEnd() }; Mode.RECOLOR -> recolorEnd(false); Mode.FILTER -> if (filter == Filter.LIQUIFY) engine.liquifyCancel(::liquidNow); Mode.TRANSFORM -> { settleJob?.cancel(); held?.let { h -> if (h.first != box) shape { h.first } }; held = null }; else -> {} }; grab = null; snapLines = emptyList() }
 
     private var shapeHit = false
     private var guideHit: Int? = null
@@ -1173,7 +1240,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     // ---- file trascinati da e verso altre app ----
     /** Qualcuno sta tenendo dei file sopra l'app. */
     var dropping by mutableStateOf(false)
-    private fun kind(uri: Uri): String { val t = a.contentResolver.getType(uri).orEmpty(); return when (val e = name(uri).substringAfterLast('.', "").lowercase()) { "brush", "brushset", "abr", "probrush" -> "brush"; "ase", "aco", "act", "gpl", "swatches" -> "palette"; "ttf", "otf", "ttc" -> "font"; "pdf" -> "pdf"; "psd", "ora" -> "file"
+    private fun kind(uri: Uri): String { val t = a.contentResolver.getType(uri).orEmpty(); return when (val e = name(uri).substringAfterLast('.', "").lowercase()) { "brush", "brushset", "brushlibrary", "abr", "probrush" -> "brush"; "ase", "aco", "act", "gpl", "swatches" -> "palette"; "ttf", "otf", "ttc" -> "font"; "pdf" -> "pdf"; "psd", "ora" -> "file"
         else -> if (t == "application/pdf") "pdf" else if (t.startsWith("video/") || e in setOf("mp4", "m4v", "mov", "webm", "mkv", "3gp")) "video" else if (t.startsWith("font/")) "font" else if (t.startsWith("image/") && "photoshop" !in t && "openraster" !in t || e in setOf("png", "jpg", "jpeg", "webp", "heic", "avif", "gif", "bmp")) "image" else "file" } }
     /** Dalla galleria i file si aprono, uno dopo l'altro; in un disegno le immagini diventano livelli. Pennelli, tavolozze e caratteri vanno al loro posto da ovunque. */
     fun received(uris: List<Uri>) { if (busy != null || uris.isEmpty()) return; viewModelScope.launch { val by = withContext(Dispatchers.IO) { uris.groupBy(::kind) }; val say: (String) -> Unit = { message = it }
@@ -1281,6 +1348,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     init {
         val lib = settings.brushes.associateBy { it.id }
         library = Defaults.brushes.map { lib[it.id] ?: it } + lib.values.filter { b -> Defaults.brushes.none { it.id == b.id } }
+        settings.order.withIndex().associate { it.value to it.index }.let { o -> if (o.isNotEmpty()) library = library.sortedBy { o[it.id] ?: Int.MAX_VALUE } }
         if (bin.any { it.left() <= 0 }) { bin = bin.filter { it.left() > 0 }; settings.bin = bin; cleanTips() }
         for ((t, d) in listOf(Tool.BRUSH to Defaults.brush, Tool.SMUDGE to Defaults.smudge, Tool.ERASER to Defaults.eraser)) {
             val s = settings.tool(t.name); tools[t] = if (s != null && library.any { it.id == s.first }) ToolCfg(s.first, s.second, s.third) else ToolCfg(d.id, d.size, if (t == Tool.ERASER) 1f else d.opacity)

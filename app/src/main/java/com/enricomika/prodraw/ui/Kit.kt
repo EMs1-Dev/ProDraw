@@ -93,7 +93,7 @@ fun ProTheme(light: Boolean, content: @Composable () -> Unit) {
 
 /** Icone disegnate per l'app, tutte a tratto su griglia 24. */
 object Icons {
-    private fun i(vararg d: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+    internal fun i(vararg d: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
         for (p in d) addPath(addPathNodes(p), stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
     }.build()
     val Gallery = i("M4,6a2,2 0 0 1 2,-2h3v7H4z", "M13,4h5a2,2 0 0 1 2,2v3h-7z", "M4,15h5v5H6a2,2 0 0 1 -2,-2z", "M13,13h7v5a2,2 0 0 1 -2,2h-5z")

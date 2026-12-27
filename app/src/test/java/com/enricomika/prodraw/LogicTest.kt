@@ -300,4 +300,11 @@ class LogicTest {
     @Test fun histogramHeights() {
         val c = List(3) { IntArray(256) }; c[0][100] = 50; c[0][0] = 9000; c[1][200] = 25; val h = Histogram(c).heights(listOf(0, 1, 2)); assertEquals("il nero pieno non schiaccia il resto", 1f, h[0][25]); assertEquals(1f, h[0][0]); assertEquals("stessa scala", .5f, h[1][50]); assertTrue(h[2].all { it == 0f })
         assertEquals("da solo riempie", 1f, Histogram(c).heights(listOf(1))[0][50]); assertTrue(Histogram(List(3) { IntArray(256) }).heights(listOf(0))[0].all { it == 0f }) }
+
+    @Test fun loneLayer() { fun l(id: Int, group: Int = 0, clip: Boolean = false, on: Boolean = true) = Layer(id, "$id", arrayOfNulls(1), group = group, clip = clip, visible = on)
+        // Dal basso: 1, gruppo 10 (2, 3 ritagliato su 2, 4 spento), 5 ritagliato sul gruppo, 6.
+        val d = Doc(10, 10, listOf(l(1), l(2, 10), l(3, 10, true), l(4, 10, on = false), l(5, clip = true), l(6)), 1, groups = listOf(Group(10, "g")))
+        fun on(id: Int) = d.seeing(d.lone(id)).eyes.filterValues { it }.keys
+        assertEquals(setOf(1), on(1)); assertEquals("il gruppo che lo contiene resta acceso", setOf(2, 10), on(2)); assertEquals("anche chi lo ritaglia", setOf(3, 2, 10), on(3)); assertEquals("dentro il gruppo non cambia niente", setOf(2, 3, 10), on(10)); assertEquals("ritagliato su un gruppo", setOf(5, 10, 2, 3), on(5)); assertEquals("uno spento si accende", setOf(4, 10), on(4))
+        val back = d.seeing(d.lone(3)).seeing(d.eyes); assertEquals(d.eyes, back.eyes); assertTrue(d.lone(99).isEmpty()); assertSame("chi non cambia resta lo stesso", d.layers[0], d.seeing(d.lone(1)).layers[0]) }
 }

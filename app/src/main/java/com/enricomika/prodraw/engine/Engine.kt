@@ -87,7 +87,9 @@ class Engine(private val app: Context) {
     // ---- documento e cronologia ----
     private var doc: Doc? = null
     /** [dropped]: riquadri che esistono solo in questo passo. [cold]: già destinati al disco, [disk] byte scritti. */
-    private class Step(val doc: Doc, val dropped: List<Tile>) { var cold = false; @Volatile var disk = 0L }
+    private class Step(val doc: Doc?, val dropped: List<Tile>, val shift: Shift? = null) { var cold = false; @Volatile var disk = 0L }
+    /** Un passo intermedio di Trasforma: si ridisegna partendo da [base] solo se ci si torna. */
+    private class Shift(val base: Doc, val ids: List<Int>, val pose: Pose, val interp: Int)
     private val swap = Swap(File(app.cacheDir, "cronologia"))
     private val undo = ArrayDeque<Step>()
     private val redo = ArrayDeque<Step>()
@@ -276,7 +278,7 @@ class Engine(private val app: Context) {
     private fun sharp(w: Int = sw, h: Int = sh) = Math.sqrt(16e6 / (w.toDouble() * h)).coerceIn(1.0, 2.0).toFloat().coerceAtMost(maxTexture.toFloat() / max(w, h))
     private fun follow() { val m = floatMesh
         if (floatCam != null && m != null && on3d != null) { renderFloat(m, floatInterp); invalidateAll() }
-        else if (fxShot != null) filter?.let { f -> fxStale = true; if (f.kind == Filter.PERSPECTIVE) fxArgs?.let { (v, k) -> runFilter(f.kind, v, k, null); invalidateAll() } } }
+        else if (fxShot != null) filter?.let { f -> if (!fxStale) { fxStale = true; publish(false) }; if (f.kind == Filter.PERSPECTIVE) fxArgs?.let { (v, k) -> runFilter(f.kind, v, k, null); invalidateAll() } } }
     /** Il modello su cui la tela fa da texture. */
     fun setModel(m: Mesh?) = post { solid?.release(); worn.clear(); solid = m?.let { Solid(it, this) }; selNew = true; if (m == null) cam = null; doc?.let(::dress); invalidateAll(); schedule() }
     /** Lo stesso modello in un'altra posa. */
@@ -545,8 +547,8 @@ class Engine(private val app: Context) {
 
     private fun publish(changed: Boolean = true) {
         if (changed) { rev++; if (lapse != null) { lapseWant = true; schedule() } }
-        val f = filter?.takeIf { it.paint }
-        _state.value = EngineState(doc, if (f != null) f.steps.isNotEmpty() else undo.isNotEmpty(), f == null && redo.isNotEmpty(), rev)
+        val f = filter?.takeIf { it.paint }; val liq = filter?.kind == Filter.LIQUIFY
+        _state.value = EngineState(doc, if (liq) liqSteps.canUndo && !fxStale else if (f != null) f.steps.isNotEmpty() else undo.isNotEmpty(), if (liq) liqSteps.canRedo && !fxStale else f == null && redo.isNotEmpty(), rev)
         gl.removeCallbacks(thumbTask); gl.postDelayed(thumbTask, 180)
     }
 
@@ -555,9 +557,9 @@ class Engine(private val app: Context) {
 
     private fun travel(from: ArrayDeque<Step>, to: ArrayDeque<Step>) {
         val s = from.removeLastOrNull() ?: return; val cur = doc!!
-        to.addLast(Step(cur, only(cur, s.doc))); cool(to); doc = s.doc; coalesceKey = null
+        val new = s.doc ?: replay(s.shift!!); to.addLast(Step(cur, only(cur, new))); cool(to); doc = new; coalesceKey = null
         val gone = if (from === undo) { stepNo--; lapseBack() } else { stepNo++; false }
-        sync(cur, s.doc); publish(); if (gone) { lapseArea = IRect.EMPTY; lapseWant = false }
+        if (s.doc != null) sync(cur, new) else invalidateAll(); publish(); if (gone) { lapseArea = IRect.EMPTY; lapseWant = false }
     }
 
     // ==== time-lapse ====
@@ -1195,7 +1197,7 @@ class Engine(private val app: Context) {
     private var cutTex: Tex? = null
     private var floatNewLayer = false
 
-    private fun freeFloat() { over.values.forEach { it.color.release(); it.mask?.release() }; over.clear(); listOf(floatTex, cutTex, floatInk, fxShot, fxBase).forEach { it?.release() }; floatTex = null; cutTex = null; floatInk = null; fxShot = null; fxBase = null; fxStale = false; fxArgs = null; floatCam = null; floatMesh = null; overId = -1 }
+    private fun freeFloat() { over.values.forEach { it.color.release(); it.mask?.release() }; over.clear(); listOf(floatTex, cutTex, floatInk, fxShot, fxBase).forEach { it?.release() }; floatTex = null; cutTex = null; floatInk = null; fxShot = null; fxBase = null; fxStale = false; fxArgs = null; floatCam = null; floatMesh = null; overId = -1; liqForget() }
 
     // Sul modello la parte da spostare è un'istantanea presa da [floatCam], grande come lo schermo, che si riappoggia da dove si guarda.
     private var floatCam: Cam? = null
@@ -1226,10 +1228,12 @@ class Engine(private val app: Context) {
         for (l in ls) { if (ls.size > 1 && l.tiles.all { it == null }) continue
             cutOut(l.id, ls.size == 1); val px = alpha(); val m = ByteArray(w * h) { px[it * 4 + 3] }; val k = Masks.bounds(m, w, h); if (!k.isEmpty) { b = b.union(k); rims += Masks.rims(m, w, h, k); used += l } }
         if (b.isEmpty) { freeFloat(); return@post reply(cb, null) }
-        for (l in used) { val g = gpu[l.id]!!; over[l.id] = GpuLayer(Tex(d.w, d.h, cf).also { it.copyFrom(g.color) }, g.mask?.takeIf { sel == null && floatCam == null }?.let { m -> Tex(d.w, d.h, Fmt.R8).also { it.copyFrom(m) } }) }
+        for (l in used) lift(d, l.id)
         if (used.size == 1 && ls.size > 1) cutOut(used[0].id, true)
         reply(cb, FloatInfo(b, rims))
     }
+
+    private fun lift(d: Doc, id: Int) { val g = gpu[id]!!; over[id] = GpuLayer(Tex(d.w, d.h, cf).also { it.copyFrom(g.color) }, g.mask?.takeIf { sel == null && floatCam == null }?.let { m -> Tex(d.w, d.h, Fmt.R8).also { it.copyFrom(m) } }) }
 
     /** Inserisce un'immagine in un livello nuovo, già in trasformazione. */
     fun insertBitmap(bmp: Bitmap, name: String, cb: (FloatInfo?) -> Unit) = post {
@@ -1276,20 +1280,33 @@ class Engine(private val app: Context) {
         glDrawArrays(mode, 0, n); glDisableVertexAttribArray(0); glDisableVertexAttribArray(1); glBindBuffer(GL_ARRAY_BUFFER, 0)
     }
 
-    /** [affine]: lo stesso spostamento come trasformazione della tela, se non deforma; così i testi restano testi. */
-    fun transformEnd(ok: Boolean, affine: FloatArray? = null) = post {
+    /** Una posa del contenuto staccato. [affine]: lo stesso spostamento come trasformazione della tela, se non deforma; così i testi restano testi. [mesh]: come in [transformUpdate]. */
+    class Pose(val affine: FloatArray?, val mesh: () -> FloatArray)
+
+    /** Con [ok] il contenuto resta dov'è. [trail]: le pose per cui è passato, dalla prima: restano nella cronologia, una per passo. */
+    fun transformEnd(ok: Boolean, affine: FloatArray? = null, trail: List<Pose> = emptyList()) = post {
         val d = doc ?: return@post; if (floatTex == null) return@post
-        if (ok && !(floatCam != null && !floatNewLayer && unmoved())) { val from = if (floatCam != null) viewOf() else null
-            var n = d; val texts = if (affine != null && d.selection == null && floatCam == cam) over.keys.mapNotNull { id -> d.layers.first { it.id == id }.let { l -> l.text?.takeIf { it.view == from }?.let { l.id to it.mapped(affine) } } } else emptyList()
-            for ((id, o) in over) { val g = gpu[id]!!; g.color.copyFrom(o.color); n = capture(n, id, false, null); if (o.mask != null) { g.mask!!.copyFrom(o.mask!!); n = capture(n, id, true, null) } }
-            over.keys.filter { id -> texts.none { it.first == id } }.forEach { id -> warnText(d.layers.first { it.id == id }) }
-            freeFloat(); n = n.copy(selection = null)
-            for ((id, s) in texts) { if (s.raster) { n = n.update(id) { it.copy(text = s) }; continue }; n = n.update(id) { it.copy(text = s, tiles = textTiles(d, s)) }; n.layers.first { it.id == id }.tiles.forEachIndexed { i, t -> uploadTile(gpu[id]!!.color, d.tileRect(i), t) } }
-            uploadSelection(n); if (floatNewLayer) coalesceKey = "insert"
+        if (ok && !(floatCam != null && !floatNewLayer && unmoved())) { val from = if (floatCam != null) viewOf() else null; val flat = floatCam == null && cam == null && !floatNewLayer; val ids = over.keys.toList(); val interp = floatInterp
+            val n = settle(d, affine?.takeIf { floatCam == cam }, from, true); if (floatNewLayer) coalesceKey = "insert"
             push(n, if (floatNewLayer) "insert" else null, uploaded = true); coalesceKey = null
+            if (flat && trail.isNotEmpty()) { for (p in trail) { undo.addLast(Step(null, emptyList(), Shift(d, ids, p, interp))); stepNo++ }; trim(); publish(false) }
         } else { val undoNew = floatNewLayer; freeFloat(); if (undoNew) { travel(undo, redo); redo.removeLastOrNull(); publish() } }
         invalidateAll()
     }
+
+    /** Mette nel documento il contenuto staccato, com'è adesso. */
+    private fun settle(d: Doc, affine: FloatArray?, from: List<Float>?, warn: Boolean): Doc {
+        var n = d; val texts = if (affine != null && d.selection == null) over.keys.mapNotNull { id -> d.layers.first { it.id == id }.let { l -> l.text?.takeIf { it.view == from }?.let { l.id to it.mapped(affine) } } } else emptyList()
+        for ((id, o) in over) { val g = gpu[id]!!; g.color.copyFrom(o.color); n = capture(n, id, false, null); if (o.mask != null) { g.mask!!.copyFrom(o.mask!!); n = capture(n, id, true, null) } }
+        if (warn) over.keys.filter { id -> texts.none { it.first == id } }.forEach { id -> warnText(d.layers.first { it.id == id }) }
+        freeFloat(); n = n.copy(selection = null)
+        for ((id, s) in texts) { if (s.raster) { n = n.update(id) { it.copy(text = s) }; continue }; n = n.update(id) { it.copy(text = s, tiles = textTiles(d, s)) }; n.layers.first { it.id == id }.tiles.forEachIndexed { i, t -> uploadTile(gpu[id]!!.color, d.tileRect(i), t) } }
+        uploadSelection(n); return n }
+
+    /** Rifà un passo intermedio di Trasforma. Le tele restano già a posto per il documento che restituisce. */
+    private fun replay(s: Shift): Doc { val b = s.base; val cur = doc; doc = b; sync(cur, b); floatCam = null; floatNewLayer = false
+        floatTex = Tex(b.w, b.h, cf, mips = true); cutTex = Tex(b.w, b.h, cf); for (id in s.ids) lift(b, id); if (s.ids.size == 1) cutOut(s.ids[0], true)
+        renderFloat(s.pose.mesh(), s.interp); return settle(b, s.pose.affine, null, false) }
 
     // ==== regolazioni ====
 
@@ -1307,7 +1324,7 @@ class Engine(private val app: Context) {
         filter = Fx(kind); overId = d.activeId
         over[overId] = GpuLayer(Tex(d.w, d.h, cf).also { it.copyFrom(gpu[d.activeId]!!.color) })
         val so = on3d?.takeIf { kind == Filter.PERSPECTIVE || kind == Filter.LIQUIFY }; if (so != null) { aim(so); fxShot = so.shot(gpu[d.activeId]!!.color, sharp(), true) }
-        if (kind == Filter.LIQUIFY) { disp = shifts(d); liqAmount = 1f }
+        if (kind == Filter.LIQUIFY) { disp = shifts(d); liqAmount = 1f; publish(false) }
         reply(cb, true)
     }
 
@@ -1320,7 +1337,7 @@ class Engine(private val app: Context) {
     private fun shifts(d: Doc): Array<Tex> { val w = if (fxShot != null) sw else d.w; val h = if (fxShot != null) sh else d.h; return Array(2) { Tex((w + 1) / 2, (h + 1) / 2, Fmt.RG16F).apply { clear() } } }
     /** Le due regolazioni che spostano i colori lungo lo schermo: si applicano ai punti visibili della superficie. */
     private fun castFilter(k: Filter, v: FloatArray, mode: Int) { val so = on3d ?: return; val out = over[overId]!!.color; val d = doc!!; aim(so)
-        if (fxStale) { fxStale = false; if (k == Filter.LIQUIFY) { fxBase = (fxBase ?: Tex(d.w, d.h, cf)).also { it.copyFrom(out) }; disp?.forEach { it.release() }; disp = shifts(d) }; fxShot!!.release(); fxShot = so.shot(fxBase ?: gpu[overId]!!.color, sharp(), true) }
+        if (fxStale) { fxStale = false; if (k == Filter.LIQUIFY) { fxBase = (fxBase ?: Tex(d.w, d.h, cf)).also { it.copyFrom(out) }; disp?.forEach { it.release() }; disp = shifts(d); liqForget(); publish(false) }; fxShot!!.release(); fxShot = so.shot(fxBase ?: gpu[overId]!!.color, sharp(), true) }
         val src = fxBase ?: gpu[overId]!!.color; out.copyFrom(src)
         so.cast(if (k == Filter.LIQUIFY) Shaders.CAST_WARP_FS else Shaders.CAST_BLUR_FS, out, false) { p -> p.tex("uShot", 0, fxShot).tex("uLayer", 2, src).tex("uSel", 3, sel).tex("uDisp", 4, disp?.get(0)).i("uHasSel", sel != null); if (k == Filter.LIQUIFY) p.f("uAmount", liqAmount) else p.fv("P[0]", floatArrayOf(v[0], v[1], v[2], v[3], mode.toFloat())) } }
 
@@ -1378,19 +1395,51 @@ class Engine(private val app: Context) {
     fun liquify(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float, wild: Float = 0f) = post {
         val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null)
         // Ciò che si era ridotto resta com'è: la spinta nuova arriva intera.
-        if (liqAmount != 1f) { shift(8, 0f, 0f, 0f, 0f, 1f, liqAmount, 0f); liqAmount = 1f }
-        shift(kind, x, y, dx, dy, size, strength, wild); runFilter(f.kind, FloatArray(0), 0, null); invalidateAll()
+        if (liqMark || liqSteps.canRedo) { liqMark = false; liqOpen = true; liqStep() }
+        if (liqAmount != 1f) { shove(Shove(8, 0f, 0f, 0f, 0f, 1f, liqAmount, 0f)); liqAmount = 1f }
+        shove(Shove(kind, x, y, dx, dy, size, strength, wild)); runFilter(f.kind, FloatArray(0), 0, null); invalidateAll()
     }
+
+    // I passi di Fluidifica. Le spinte si ricordano una per una; ogni tanto si tiene anche una copia della deformazione, per non doverle rifare tutte.
+    private class Shove(val kind: Int, val x: Float, val y: Float, val dx: Float, val dy: Float, val size: Float, val strength: Float, val wild: Float)
+    private val shoves = ArrayList<Shove>()
+    /** Quante spinte contano adesso: le altre sono state annullate. */
+    private var shoved = 0
+    private val shots = java.util.TreeMap<Int, Tex>()
+    /** Quante spinte contavano, e quanto valeva tutto l'effetto. */
+    private val liqSteps = com.enricomika.prodraw.input.Steps<Pair<Int, Float>>(500)
+    private var liqMark = false; private var liqOpen = false
+    private fun liqForget() { shoves.clear(); shoved = 0; shots.values.forEach { it.release() }; shots.clear(); liqSteps.clear(); liqOpen = false }
+    private fun liqTrim() { while (shoves.size > shoved) shoves.removeAt(shoves.lastIndex); shots.tailMap(shoved, false).let { m -> m.values.forEach { it.release() }; m.clear() } }
+    private fun shove(s: Shove) { liqTrim(); shoves += s; shoved++; act(s) }
+    private fun act(s: Shove) { if (s.kind == WIPE) disp!!.forEach { it.clear() } else shift(s.kind, s.x, s.y, s.dx, s.dy, s.size, s.strength, s.wild) }
+    private fun liqStep(key: String? = null) { liqTrim(); val had = liqSteps.canUndo && liqSteps.open(key) != null; liqSteps.mark(shoved to liqAmount, key); publish(false); if (had || shoved in shots) return
+        val d = disp!![0]; shots[shoved] = Tex(d.w, d.h, Fmt.RG16F).also { it.copyFrom(d) }
+        // Oltre il limite se ne va la copia più vicina alle altre, mai le ultime due.
+        val most = (LIQ_BYTES / (d.w * d.h * 4L)).toInt().coerceIn(3, 40); while (shots.size > most) { val k = shots.keys.toList(); val i = (0 until k.size - 2).minBy { k[it + 1] - if (it == 0) 0 else k[it - 1] }; shots.remove(k[i])!!.release() } }
+    private fun liqGo(s: Pair<Int, Float>) { val (n, a) = s; val near = shots.floorEntry(n); var i = if (shoved <= n && (near == null || near.key <= shoved)) shoved else { if (near == null) disp!!.forEach { it.clear() } else disp!![0].copyFrom(near.value); near?.key ?: 0 }
+        while (i < n) act(shoves[i++]); shoved = n; liqAmount = a; runFilter(Filter.LIQUIFY, FloatArray(0), 0, null); invalidateAll(); publish(false) }
+    private fun liqNow(cb: (Float, Boolean) -> Unit) { val a = liqAmount; val some = fxBase != null || shoved > 0 && shoves[shoved - 1].kind != WIPE; main.post { cb(a, some) } }
+    /** Comincia un tratto: la sua prima spinta sarà un passo nuovo. */
+    fun liquifyMark() = post { liqMark = true; liqOpen = false }
+    /** Il tratto in corso non vale: torna com'era prima, senza che si possa ripetere. */
+    fun liquifyCancel(cb: (Float, Boolean) -> Unit) = post { liqMark = false; if (filter?.kind == Filter.LIQUIFY && liqOpen) { liqOpen = false; liqSteps.drop()?.let { liqGo(it); liqTrim() }; liqNow(cb) } }
+    /** Un passo indietro o avanti. Risponde quanto vale l'effetto e se ce n'è ancora. */
+    fun liquifyTravel(back: Boolean, cb: (Float, Boolean) -> Unit) = post { if (filter?.kind != Filter.LIQUIFY || disp == null) return@post; liqMark = false; liqOpen = false; val now = shoved to liqAmount
+        if (fxStale) { runFilter(Filter.LIQUIFY, FloatArray(0), 0, null); invalidateAll() } else (if (back) liqSteps.undo(now) else liqSteps.redo(now))?.let(::liqGo); liqNow(cb) }
+
     private fun shift(kind: Int, x: Float, y: Float, dx: Float, dy: Float, size: Float, strength: Float, wild: Float) { val dd = disp!!; val dst = dd[1]; dst.bindFbo(); glDisable(GL_BLEND)
         val p = prog(Shaders.LIQ_FS).tex("uDisp", 0, dd[0]).f("uC", x, y).f("uV", dx, dy).f("uDispSize", dst.w.toFloat(), dst.h.toFloat()).f("uR", size / 2f).f("uS", strength).f("uCanvasScale", 2f).f("uWild", wild).i("uKind", kind)
         rect(p, IRect(0, 0, dst.w, dst.h), dst.w, dst.h); disp = arrayOf(dd[1], dd[0]) }
 
     /** Quanto conta tutto ciò che si è spinto finora, da 0 a 1. */
     private var liqAmount = 1f
-    fun liquifyAmount(v: Float) = post { val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null); liqAmount = v; runFilter(f.kind, FloatArray(0), 0, null); invalidateAll() }
+    fun liquifyAmount(v: Float) = post { val f = filter ?: return@post; if (disp == null) return@post; if (fxStale) runFilter(f.kind, FloatArray(0), 0, null); liqStep("amount"); liqAmount = v; runFilter(f.kind, FloatArray(0), 0, null); invalidateAll() }
     /** Toglie ogni spinta senza chiudere Fluidifica. */
-    fun liquifyReset() = post { val f = filter ?: return@post; val d = doc ?: return@post; if (disp == null) return@post; disp?.forEach { it.release() }; disp = shifts(d); liqAmount = 1f
-        val so = on3d; if (fxShot != null && so != null) { fxStale = false; fxBase?.release(); fxBase = null; fxShot!!.release(); aim(so); fxShot = so.shot(gpu[overId]!!.color, sharp(), true) }
+    fun liquifyReset() = post { val f = filter ?: return@post; val d = doc ?: return@post; if (disp == null) return@post; val so = on3d; if (fxShot == null || !fxStale && fxBase == null) { liqStep(); shove(Shove(WIPE, 0f, 0f, 0f, 0f, 0f, 0f, 0f)); liqAmount = 1f; runFilter(f.kind, FloatArray(0), 0, null); invalidateAll(); return@post }
+        // Sul modello, girato nel frattempo, si riparte da un'istantanea nuova: i passi di prima non valgono più.
+        disp?.forEach { it.release() }; disp = shifts(d); liqAmount = 1f; liqForget(); publish(false)
+        if (so != null) { fxStale = false; fxBase?.release(); fxBase = null; fxShot!!.release(); aim(so); fxShot = so.shot(gpu[overId]!!.color, sharp(), true) }
         runFilter(f.kind, FloatArray(0), 0, null); invalidateAll() }
 
     fun filterEnd(keep: Boolean) = post {
@@ -1509,6 +1558,10 @@ class Engine(private val app: Context) {
     companion object {
         fun lockedText(l: Layer) = "“${l.name}” è bloccato: sbloccalo dal pannello Livelli"
         const val MAX_UNDO = 5000
+        /** Spinta che azzera tutte le altre. */
+        private const val WIPE = -1
+        /** Memoria della GPU per i passi di Fluidifica. */
+        private const val LIQ_BYTES = 96L shl 20
         private val SRGB = ColorSpace.get(ColorSpace.Named.SRGB)
         private const val EDGE_MAX = 16
         private const val BURN_MAX = 42

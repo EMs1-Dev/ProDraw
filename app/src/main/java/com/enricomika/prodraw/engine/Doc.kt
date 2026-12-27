@@ -252,6 +252,14 @@ data class Doc(
     /** Visibile davvero, contando i gruppi che lo contengono. */
     fun shown(l: Layer) = l.visible && chain(l.group).all { byId.getValue(it).visible }
 
+    /** Cosa è acceso, livelli e gruppi. */
+    val eyes: Map<Int, Boolean> get() = layers.associate { it.id to it.visible } + groups.associate { it.id to it.visible }
+    /** Accende e spegne come dice [m]; chi non c'è resta com'è. */
+    fun seeing(m: Map<Int, Boolean>) = copy(layers = layers.map { l -> m[l.id]?.takeIf { it != l.visible }?.let { l.copy(visible = it) } ?: l }, groups = groups.map { g -> m[g.id]?.takeIf { it != g.visible }?.let { g.copy(visible = it) } ?: g })
+    /** Cosa resta acceso per vedere solo [id]: lui, i gruppi che lo contengono e, se è ritagliato, il livello che lo ritaglia. Dentro un gruppo non cambia niente. */
+    fun lone(id: Int): Map<Int, Boolean> { val n = node(id) ?: return emptyMap(); val base = if (n.clip) siblings(id).takeWhile { it.id != id }.lastOrNull { !it.clip } else null
+        val on = chain(n.parent) + listOfNotNull(id, base?.id); val free = listOfNotNull(n, base).flatMap { it.all() }.map { it.id } - on.toSet(); return (layers.map { it.id } + groups.map { it.id } - free.toSet()).associateWith { it in on } }
+
     /** Tiene vicini i livelli dello stesso gruppo e toglie i gruppi rimasti vuoti o orfani. */
     fun normalized(): Doc {
         if (groups.isEmpty() && layers.all { it.group == 0 }) return this

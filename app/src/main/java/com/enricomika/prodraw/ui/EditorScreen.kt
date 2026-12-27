@@ -98,7 +98,6 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
     val paint = LocalPaint.current
     val st by ed.engine.state.collectAsState()
     var sizing by remember { mutableStateOf(false) }
-    var drop by remember { mutableStateOf<Offset?>(null) }
     // Quale cursore laterale si è appena toccato: accanto compare il pulsante per memorizzare la misura.
     var note by remember { mutableStateOf<Boolean?>(null) }; LaunchedEffect(note, sizing, ed.marksOf(true), ed.marksOf(false)) { if (note != null && !sizing) { kotlinx.coroutines.delay(4000); note = null } }
 
@@ -130,7 +129,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 PillButton(Icons.Smudge, "Sfumino", drawing && ed.tool == Tool.SMUDGE, onLong = { ed.carryBrush(Tool.SMUDGE) }) { ed.pickTool(Tool.SMUDGE) }
                 PillButton(Icons.Eraser, "Gomma", drawing && ed.tool == Tool.ERASER, onLong = { ed.carryBrush(Tool.ERASER) }) { ed.pickTool(Tool.ERASER) }
                 PillButton(Icons.Layers, "Livelli", ed.panel == Panel.LAYERS) { ed.panel = if (ed.panel == Panel.LAYERS) null else Panel.LAYERS }
-                ColorButton(ed) { drop = it }
+                ColorButton(ed)
             }
             // Pillola laterale: dimensione, contagocce, opacità, annulla e ripeti
             val more = h > 400.dp; val sl = ((h - (if (wide) 330.dp else 420.dp) - (if (more) 46.dp else 0.dp)) / 2).coerceIn(64.dp, if (wide) 170.dp else 120.dp)
@@ -168,10 +167,12 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             ColorWindow(ed, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() }, share)
             // Pannelli
             // Posto e misure dipendono dal pannello, non da quello aperto: chi si sta chiudendo resta dov'è mentre svanisce.
-            for (p in Panel.entries) { val left = p == Panel.ACTIONS || p == Panel.ADJUST; val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else h * .62f
+            LaunchedEffect(wide, ed.prefs.colorFree) { ed.tintSees = !wide && !ed.prefs.colorFree }
+            for (p in Panel.entries) { val left = p == Panel.ACTIONS || p == Panel.ADJUST; val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else if (p == Panel.COLOR) maxOf(h * .62f, minOf(h - 130.dp, 680.dp)) else h * .62f // il disco dei colori deve starci intero
                 val m = if (wide) Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = 64.dp).width(if (p == Panel.BRUSHES || p == Panel.STUDIO) 400.dp else 340.dp).heightIn(max = h - 110.dp)
                     else Modifier.align(if (left) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (left) 64.dp else 0.dp, bottom = if (left) 0.dp else 64.dp).fillMaxWidth().heightIn(max = tall)
-                AnimatedVisibility(ed.panel == p, m, enter = fadeIn() + scaleIn(initialScale = .95f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
+                // Mentre si regola la soglia con il colore ancora in mano il suo pannello c'è, perché segue il dito, ma non si vede.
+                AnimatedVisibility(ed.panel == p, if (p == Panel.COLOR && (ed.tintHeld != null || !wide && ed.tintDrag != null)) m.graphicsLayer { alpha = 0f } else m, enter = fadeIn() + scaleIn(initialScale = .95f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
                 val f = Modifier.fillMaxWidth()
                 when (p) { Panel.BRUSHES -> BrushPanel(ed, f, share); Panel.STUDIO -> StudioPanel(ed, f); Panel.LAYERS -> LayersPanel(ed, f); Panel.COLOR -> ColorPanel(ed, f, share); Panel.ACTIONS -> ActionsPanel(ed, f, onExport); Panel.ADJUST -> AdjustPanel(ed, f); Panel.TEXT -> TextPanel(ed, f); Panel.SAVED -> SavedPanel(ed, f); Panel.MATERIAL -> MaterialPanel(ed, f); Panel.LIGHT -> LightPanel(ed, f); Panel.MOVE -> MovePanel(ed, f)
                     Panel.CLIPBOARD -> PanelCard(f, "Copia e incolla") { val e = ed.engine; fun go(x: () -> Unit) { ed.panel = null; x() }
@@ -181,7 +182,8 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
             Toast(ed.message, (if (wide) 72.dp else 130.dp) + if (animated) 34.dp else if (ed.hasModel) 10.dp else 0.dp)
         }
-        (drop?.let { it to ed.color } ?: ed.tintDrag?.let { it.first.o() to it.second })?.let { (p, c) -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(c)).border(3.dp, Color.White, CircleShape)) }
+        ed.tintDrag?.let { it.first.o() to it.second }?.let { (p, c) -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(c)).border(3.dp, Color.White, CircleShape)) }
+        ed.ghost?.let { (p, t) -> PillRow(Modifier.offset { IntOffset(p.x.roundToInt() - 40.dp.roundToPx(), p.y.roundToInt() - 60.dp.roundToPx()) }) { Text(t, Modifier.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 220.dp), fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         ed.tune?.let { t -> val r = ed.diameter() / 2 * ed.view.scale
             PillRow(Modifier.offset { val x = t.at.x.roundToInt() - 40.dp.roundToPx(); val y = (t.at.y - r).roundToInt() - 64.dp.roundToPx(); IntOffset(x.coerceIn(0, max(0, area.maxWidth - 90.dp.roundToPx())), y.coerceIn(0, area.maxHeight)) }) { Text(measure(ed, t.size), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), fontSize = 14.sp) } }
         QuickMenu(ed); LayerMenu(ed)
@@ -191,9 +193,9 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
 
 private fun measure(ed: Editor, size: Boolean) = if (size) "${ed.diameter().let { if (it < 10) "%.1f".format(java.util.Locale.ITALY, it) else "${it.roundToInt()}" }} px" else "${(ed.cfg.opacity * 100).roundToInt()}%"
 
-/** Il cerchio del colore: tocco apre il pannello, pressione lunga torna al precedente, trascinamento riempie. */
+/** Il cerchio del colore: tocco apre il pannello, pressione lunga torna al precedente, trascinamento riempie; fermandosi sulla tela e trascinando ancora si regola la soglia. */
 @Composable
-private fun ColorButton(ed: Editor, onDrop: (Offset?) -> Unit) {
+private fun ColorButton(ed: Editor) {
     val paint = LocalPaint.current; var at by remember { mutableStateOf(Offset.Zero) }
     fun toggle() = ed.toggleColor()
     Box(Modifier.size(44.dp).hoverName("Colore").onGloballyPositioned { at = it.positionInRoot() }.semantics { contentDescription = "Colore"; onClick { toggle(); true } }.pointerInput(Unit) {
@@ -201,11 +203,13 @@ private fun ColorButton(ed: Editor, onDrop: (Offset?) -> Unit) {
             val d = awaitFirstDown(); d.consume(); var drag = false; var long = false; val t0 = d.uptimeMillis
             while (true) {
                 val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break
-                if (!c.pressed) { if (drag) { val p = at + c.position; onDrop(null); if (c.position.y > size.height * 1.3f || c.position.y < -size.height * .3f || c.position.x < -size.width * 6) ed.fillDrop(V(p.x, p.y)) } else { long = c.uptimeMillis - t0 > 420; if (long) ed.swapColor() else toggle() }; break }
+                val far = c.position.y > size.height * 1.3f || c.position.y < -size.height * .3f || c.position.x < -size.width * 6
+                if (!c.pressed) { if (drag) { if (far || ed.tintHeld != null) ed.tintDrop() } else { long = c.uptimeMillis - t0 > 420; if (long) ed.swapColor() else toggle() }; break }
                 if (!drag && (c.position - d.position).getDistance() > viewConfiguration.touchSlop * 1.5f) drag = true
-                if (drag) onDrop(at + c.position); c.consume()
+                // Finché è vicino al pulsante il colore non è ancora partito.
+                if (drag) { val p = at + c.position; if (far || ed.tintHeld != null) ed.tintMove(V(p.x, p.y), ed.color) else ed.tintCancel() }; c.consume()
             }
-            onDrop(null)
+            ed.tintCancel()
         }
     }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.colorShown) skin.accent else skin.text.copy(alpha = .55f), CircleShape))
         // Con un pennello a due colori si vede anche il secondario.
@@ -298,7 +302,7 @@ private fun SelectBar(ed: Editor, has: Boolean) = Bar(null, null, {}) { val e = 
 }
 
 @Composable
-private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${degrees(it.angle)}°" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) { val p = ed.prefs; var snap by rememberSaveable { mutableStateOf(false) }
+private fun TransformBar(ed: Editor) = Bar(ed.box?.let { "${it.width.roundToInt()} × ${it.height.roundToInt()} px · ${degrees(it.angle)}° · x ${it.quad.minOf { p -> p.x }.roundToInt()} y ${it.quad.minOf { p -> p.y }.roundToInt()}" } ?: "Trasforma", { ed.endTransform(false) }, { ed.endTransform(true) }) { val p = ed.prefs; var snap by rememberSaveable { mutableStateOf(false) }
     // Un riquadro deformato non ha una larghezza sola: lì i numeri non servono.
     val b = ed.box; val straight = ed.tMode == TMode.FREE || ed.tMode == TMode.UNIFORM; if (ed.boxNumbers && straight && b != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         MeasureField("Larghezza", b.width, Modifier.weight(1f), ed::boxTyped) { if (it >= 1f) ed.boxSize(w = it) }

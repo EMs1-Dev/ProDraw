@@ -2,6 +2,24 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.9 - 2026-12-27
+
+### Novità
+- **Pennelli da riordinare** trascinandoli, dentro la raccolta o verso un'altra. Si riordinano anche le raccolte e le librerie.
+- **Più pennelli insieme**: si scorre verso destra per sceglierli, poi si spostano, copiano, duplicano, condividono o eliminano in una volta.
+- **Librerie intere da condividere**: un solo file `.probrush` tiene raccolte, ordine e icone, e chi lo apre ritrova la libreria com'era. I file con più raccolte dentro si dividono da soli.
+- **Icone delle raccolte**, da scegliere tra una trentina.
+- **Un livello da solo**: tenendo premuto l'occhio di un livello o di un gruppo si vede solo quello, e tenendolo premuto di nuovo torna tutto com'era.
+- **Soglia del riempimento con il dito giù**: ci si ferma sulla tela con un colore in mano, si riempie, e spostandosi di lato si regola la soglia.
+- **Un pixel alla volta** in Trasforma, toccando fuori dal riquadro dalla parte in cui spostarlo. La barra dice anche la posizione.
+- **Passi di Trasforma** nella cronologia anche dopo l'uscita, uno per uno.
+- **Annulla in Fluidifica**, spinta per spinta, con i pulsanti o con i soliti gesti. Comprende il cursore e l'azzeramento.
+- **Tavolozza in vista** in tutte le schede del colore, scelta con la puntina.
+
+### Problemi risolti
+- Un gesto interrotto in Fluidifica lasciava la spinta fatta fino a quel momento.
+- Sul telefono il pannello dei colori copriva la tela mentre si trascinava un colore, e tagliava il bordo del disco.
+
 ## 0.8 - 2026-12-27
 
 ### Novità
