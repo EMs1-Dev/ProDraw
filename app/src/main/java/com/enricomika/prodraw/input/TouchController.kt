@@ -11,6 +11,7 @@ import com.enricomika.prodraw.Drawn
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.Gesture
 import com.enricomika.prodraw.Mode
+import com.enricomika.prodraw.Nav
 import com.enricomika.prodraw.Panel
 import com.enricomika.prodraw.engine.Pt
 import com.enricomika.prodraw.engine.Shape
@@ -39,7 +40,7 @@ class TouchController(private val view: View, private val ed: Editor) {
 
     private class Finger(val x0: Float, val y0: Float, var x: Float, var y: Float, val t0: Long)
 
-    private enum class S { IDLE, STROKE, PICK, TOOL, GESTURE, PAN, TUNE, DEAD }
+    private enum class S { IDLE, STROKE, PICK, TOOL, GESTURE, PAN, REEL, TUNE, DEAD }
 
     private var state = S.IDLE
     private var drawId = -1
@@ -128,6 +129,8 @@ class TouchController(private val view: View, private val ed: Editor) {
         fingers[id] = Finger(x, y, x, y, now)
         if (fingers.size == 1 && state == S.IDLE && ed.panel != null && ed.panel != Panel.STUDIO && ed.prefs.tapOutside && !ed.picking && !ed.finding) { outside = true; gestureStart = now; maxFingers = 1; gestureMoved = false; return }
         when {
+            // Un dito solo sposta o ingrandisce, se lo si è chiesto; la penna continua a disegnare.
+            fingers.size == 1 && state == S.IDLE && ed.nav != Nav.DRAW && !ed.picking && !ed.finding -> { ed.untuck(); camWas = null; state = if (ed.nav == Nav.MOVE) S.PAN else S.REEL; drawId = id; drawPen = false; lastScreen = V(x, y); reeled = 0f; if (state == S.REEL) ed.navRay = lastScreen }
             fingers.size == 1 && state == S.IDLE -> {
                 if (ed.picking || ed.finding || (ed.mode != Mode.DRAW && (!ed.painting || ed.onHandle(V(x, y)))) || fingerDraws()) begin(e, i, id, false)
                 else if (ed.solid) { ed.untuck(); state = S.PAN; drawId = id; drawPen = false; camWas = ed.cam; lastScreen = V(x, y) }
@@ -207,9 +210,15 @@ class TouchController(private val view: View, private val ed: Editor) {
             S.GESTURE -> gestureMove()
             S.TUNE -> tuneMove()
             S.PAN -> if (i >= 0) { val s = V(e.getX(i), e.getY(i)); ed.pan(s - lastScreen); lastScreen = s }
+            S.REEL -> if (i >= 0) { val s = V(e.getX(i), e.getY(i)); val c = ed.middle; val a = s - c; val b = lastScreen - c
+                // Vicino al centro l'angolo salta: lì non si gira. La rotazione parte solo da un giro deciso.
+                var t = if (min(a.len, b.len) < 40 * dp || !ed.prefs.rotate) 0f else (atan2(a.y, a.x) - atan2(b.y, b.x)).let { if (it > PI) it - (2 * PI).toFloat() else if (it < -PI) it + (2 * PI).toFloat() else it }
+                val was = reeled; reeled += t; if (abs(was) < .26f) t = 0f; ed.reel(lastScreen, s, t); lastScreen = s }
             else -> {}
         }
     }
+    /** Di quanto il dito ha girato attorno al centro. */
+    private var reeled = 0f
 
     private fun strokeMove(e: MotionEvent, i: Int) {
         val s = V(e.getX(i), e.getY(i)); if (ed.prefs.ringDraw && ed.ring(true) > 0) ed.nib = s
@@ -267,6 +276,7 @@ class TouchController(private val view: View, private val ed: Editor) {
                 S.STROKE -> if (shape != null) { ed.engine.strokeCommit(); ed.worked(true); if (!ed.painting) shown?.let { ed.drawn = Drawn(it, pressure()) } } else { ed.worked(true)
                      snapper?.let { sn -> sn.snap(point(e, i, -1))?.let { ed.engine.strokeMove(listOf(it), null) } }; ed.engine.strokeEnd(); if (clone) ed.cloneDone(true) }
                 S.PICK -> ed.pickEnd()
+                S.REEL -> { ed.navRay = null; ed.snapRotation() }
                 S.TOOL -> { val s = V(e.getX(i), e.getY(i)); ed.toolUp(ed.view.toCanvas(s.x, s.y), s, !moved && e.eventTime - strokeStart < 400) }
                 else -> {}
             }
@@ -290,7 +300,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     /** Annulla quello che è in corso senza lasciare segni. */
     private fun abort() {
         stopTimers(); if (state == S.STROKE) inked(); if (state == S.TUNE) tuneEnd()
-        when (state) { S.STROKE -> { ed.engine.strokeCancel(); if (clone) ed.cloneDone(false) }; S.PICK -> ed.pickCancel(); S.TOOL -> ed.toolCancel(); S.PAN -> if (ed.solid) camWas?.let(ed::look); else -> {} }; camWas = null
+        when (state) { S.STROKE -> { ed.engine.strokeCancel(); if (clone) ed.cloneDone(false) }; S.PICK -> ed.pickCancel(); S.TOOL -> ed.toolCancel(); S.REEL -> ed.navRay = null; S.PAN -> if (ed.solid) camWas?.let(ed::look); else -> {} }; camWas = null
         shape = null; ed.shapeLabel = null; drawId = -1; drawPen = false; state = S.DEAD
     }
 
@@ -302,7 +312,7 @@ class TouchController(private val view: View, private val ed: Editor) {
 
     private fun startGesture(now: Long) {
         if (state != S.GESTURE) { if (state == S.IDLE || maxFingers == 0) gestureStart = min(gestureStart.takeIf { now - it < 250 } ?: now, now); maxFingers = 0; gestureMoved = false; gestureDone = false; gZoomTotal = 1f; gTurn = 0f; turning = false; scrubs = 0; scrubDir = 0 }
-        state = S.GESTURE; drawId = -1; ed.untuck()
+        state = S.GESTURE; drawId = -1; ed.navRay = null; ed.untuck()
         maxFingers = maxOf(maxFingers, fingers.size)
         measure(); scrubX = gCenter.x
         ui.removeCallbacks(repeatTimer); if (repeats() != null) ui.postDelayed(repeatTimer, (ed.prefs.undoWait * 1000).toLong())

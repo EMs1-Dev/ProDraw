@@ -64,7 +64,11 @@ class StrokeSpec(
     val second: Int = color,
     /** Di quanto è girata la vista, in radianti. */
     val spin: Float = 0f,
+    val hand: Hand = Hand.FREE,
 )
+
+/** Aiuti per la mano, uguali per tutti i pennelli: filtro del movimento, quanto ne torna del gesto, e se il tratto parte sotto la punta. */
+data class Hand(val motion: Float = 0f, val back: Float = 0f, val tip: Boolean = true) { companion object { val FREE = Hand(); /** Da quanti punti si ricava la partenza, se non è sotto la punta. */ const val EARLY = 8 } }
 
 /**
  * Trasforma i punti della penna in timbri. È deterministico: gli stessi punti con lo stesso seme danno
@@ -81,7 +85,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     private val windowSize = 1 + (b[P.STABILIZE] * 24).toInt()
 
     // Filtro del movimento: il percorso degli ultimi [reach] pixel, un punto ogni [grid].
-    private val motion = b[P.MOTION]; private val reach = 12f + 190f * motion * motion; private val grid = max(1f, reach / 48f)
+    private val motion = 1f - (1f - b[P.MOTION]) * (1f - s.hand.motion); private val expr = max(if (b[P.MOTION] > 0f) b[P.MOTION_EXPR] else 0f, if (s.hand.motion > 0f) s.hand.back else 0f); private val reach = 12f + 190f * motion * motion; private val grid = max(1f, reach / 48f)
     private val trail = ArrayDeque<V>()
 
     /** Quanto colore resta, per i soli pennelli bagnati. */
@@ -118,7 +122,12 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         return if (h == 0f && sa == 0f && v == 0f) c else shift(c, h, sa, v)
     }
 
+    /** I primi punti, finché non se ne conosce la media da cui partire. */
+    private var early: ArrayList<Pt>? = if (s.hand.tip) null else ArrayList()
+    private fun depart() { val l = early ?: return; early = null; if (l.isEmpty()) return; var x = 0f; var y = 0f; for (p in l) { x += p.x; y += p.y }; val e = l.last(); add(Pt(x / l.size, y / l.size, e.p, e.tilt, e.az, e.t)) }
+
     fun add(raw: Pt) {
+        early?.let { it += raw; if (it.size >= Hand.EARLY) depart(); return }
         val lr = lastRaw; var ease = 1f
         if (lr != null) {
             val dt = (raw.t - lr.t).coerceIn(1, 100).toFloat()
@@ -152,7 +161,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         if (trail.size < 3) return q
         val c = trail.size - 1; var mx = 0f; var my = 0f; for (v in trail) { mx += v.x; my += v.y }; mx /= trail.size; my /= trail.size
         var sx = 0f; var sy = 0f; var ss = 0f; trail.forEachIndexed { i, v -> val u = i - c / 2f; sx += u * (v.x - mx); sy += u * (v.y - my); ss += u * u }
-        val at = c * .3f; val fx = mx + sx / ss * at; val fy = my + sy / ss * at; val back = b[P.MOTION_EXPR] * (1f - .6f * motion)
+        val at = c * .3f; val fx = mx + sx / ss * at; val fy = my + sy / ss * at; val back = expr * (1f - .6f * motion)
         return Pt(mix(fx, q.x, back), mix(fy, q.y, back), q.p, q.tilt, q.az, q.t)
     }
 
@@ -166,6 +175,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
 
     /** Porta il tratto fino all'ultimo punto reale (la stabilizzazione resta sempre un po' indietro). */
     fun finish() {
+        depart()
         val r = lastRaw ?: return
         if (length == 0f && last != null && hypot(r.x - last!!.x, r.y - last!!.y) < .5f && toNext == 0f) { dab(last!!); return }
         if (windowSize > 1) for (i in 0 until windowSize) add(Pt(r.x, r.y, r.p, r.tilt, r.az, r.t + 1))

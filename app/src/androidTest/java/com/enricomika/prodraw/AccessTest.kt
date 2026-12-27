@@ -1,0 +1,140 @@
+package com.enricomika.prodraw
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.ViewGroup
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.enricomika.prodraw.ui.HintLayer
+import com.enricomika.prodraw.ui.Icons
+import com.enricomika.prodraw.ui.PillButton
+import com.enricomika.prodraw.ui.ProTheme
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.enricomika.prodraw.engine.V
+import com.enricomika.prodraw.input.TouchController
+import com.enricomika.prodraw.input.View2D
+import com.enricomika.prodraw.io.FingerMode
+import com.enricomika.prodraw.ui.CalmLayout
+import com.enricomika.prodraw.ui.Setup
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** L'interfaccia letta come la legge un servizio di accessibilità: ogni comando ha un nome e si usa senza gesti. */
+@RunWith(AndroidJUnit4::class)
+class AccessTest {
+    private val ins = InstrumentationRegistry.getInstrumentation(); private val auto = ins.uiAutomation; private val app = ins.targetContext.applicationContext as App
+    private lateinit var act: MainActivity; private lateinit var ed: Editor; private lateinit var before: com.enricomika.prodraw.io.Prefs
+    private fun ui(f: () -> Unit) = ins.runOnMainSync(f)
+    private fun until(what: String, ms: Long = 20000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (!f()) { if (SystemClock.uptimeMillis() > end) { shot("access-ko"); fail(what) }; SystemClock.sleep(60) } }
+    private fun idle() { val l = CountDownLatch(1); app.engine.whenIdle { l.countDown() }; assertTrue(l.await(60, TimeUnit.SECONDS)); ins.waitForIdleSync() }
+    private fun shot(n: String) { val b = auto.takeScreenshot() ?: return; File(ins.targetContext.getExternalFilesDir(null), "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+
+    @Before fun open() { app.settings.run { fresh = false; lastSeen = BuildConfig.VERSION_CODE }
+        act = ins.startActivitySync(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity; ed = ViewModelProvider(act)[Editor::class.java]; before = ed.prefs
+        ui { ed.create(1000, 1000, 300, -1) }; until("si apre") { ed.openId != null && app.engine.state.value.doc != null }; idle() }
+    @After fun shut() { val id = ed.openId; ui { ed.setup = null; ed.panel = null; ed.leaveMode(); ed.prefs = before; ed.close() }; val end = SystemClock.uptimeMillis() + 20000; while (ed.openId != null && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+        repeat(3) { ins.waitForIdleSync(); SystemClock.sleep(250) }; if (id != null) app.store.delete(id); act.finish(); SystemClock.sleep(300) }
+
+    // ---- albero ----
+    /** Senza un servizio vero in ascolto il sistema non sa che l'albero è cambiato, e ne ridarebbe la copia vecchia: reimpostarlo la butta. */
+    private fun fresh() { auto.serviceInfo = auto.serviceInfo }
+    private fun AccessibilityNodeInfo.kid(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 33) getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID or AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE) else getChild(i)
+    private fun nodes(): List<AccessibilityNodeInfo> { fresh(); val out = ArrayList<AccessibilityNodeInfo>(); fun go(n: AccessibilityNodeInfo?) { if (n == null) return; out += n; for (i in 0 until n.childCount) go(n.kid(i)) }; for (w in 1..3) { out.clear(); if (w > 1) fresh(); go(auto.rootInActiveWindow); if (out.size > 3) break; SystemClock.sleep(150) }; return out }
+    private fun own(n: AccessibilityNodeInfo) = listOfNotNull(n.contentDescription, n.text, n.hintText).joinToString(" ").trim()
+    private fun words(n: AccessibilityNodeInfo): String = (own(n) + " " + (0 until n.childCount).mapNotNull { n.getChild(it) }.joinToString(" ") { words(it) }).trim()
+    private fun find(name: String) = nodes().firstOrNull { it.contentDescription?.toString() == name || it.text?.toString() == name }
+    /** Ciò che sta oltre il bordo di un elenco si raggiunge scorrendolo, come fa la lettura dello schermo. */
+    private fun seek(name: String): AccessibilityNodeInfo? { find(name)?.let { return it }; for (way in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) for (n in nodes().filter { it.isScrollable }) for (k in 1..6) { if (!n.performAction(way)) break; ins.waitForIdleSync(); SystemClock.sleep(250); find(name)?.let { return it } }; return null }
+    private fun node(name: String): AccessibilityNodeInfo { var n: AccessibilityNodeInfo? = null; until("manca “$name” tra ${nodes().map(::own).filter { it.isNotEmpty() }}", 8000) { n = seek(name); n != null }; return n!! }
+    private fun tap(name: String) { var n: AccessibilityNodeInfo? = node(name); while (n != null && !n.isClickable) { if (n.stateDescription?.toString() in listOf("Selected", "Selezionato")) return; n = n.parent }; assertNotNull("“$name” non si tocca", n); assertTrue(name, n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)); ins.waitForIdleSync(); SystemClock.sleep(250) }
+    private fun AccessibilityNodeInfo.does(label: String) { val a = actionList.firstOrNull { it.label?.toString() == label }; assertNotNull("“$label” tra ${actionList.mapNotNull { it.label }}", a); assertTrue(performAction(a!!.id)); ins.waitForIdleSync() }
+
+    // ---- da dentro: più rapido, e vede anche ciò che un elenco tiene fuori dal bordo ----
+    private fun hosts(v: View): List<RootForTest> = (if (v is RootForTest) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { hosts(g.getChildAt(it)) } } ?: emptyList())
+    private fun <T> inside(f: (List<SemanticsNode>) -> T): T { ins.waitForIdleSync(); var r: T? = null; ui { r = f(hosts(act.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(true) }) }; return r!! }
+    private fun name(n: SemanticsNode) = (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + listOfNotNull(n.config.getOrNull(SemanticsProperties.EditableText)?.text)).joinToString(" ").trim()
+    /** I comandi senza nome, e i cursori che non si regolano, nel pezzo di interfaccia aperto adesso. */
+    private fun audit(where: String): List<String> { SystemClock.sleep(450); return inside { l -> assertTrue("$where: ${l.size} nodi", l.size > 8)
+        l.filter { n -> n.config.let { SemanticsActions.OnClick in it || SemanticsActions.OnLongClick in it || SemanticsActions.SetProgress in it || SemanticsProperties.ToggleableState in it } && name(n).isEmpty() }.map { "$where: senza nome in ${it.boundsInRoot} dentro “${generateSequence(it.parent) { p -> p.parent }.map(::name).firstOrNull { t -> t.isNotEmpty() }}”" } +
+            l.filter { SemanticsProperties.ProgressBarRangeInfo in it.config && SemanticsActions.SetProgress !in it.config && name(it).isNotEmpty() }.map { "$where: ${name(it)} non si regola" } } }
+    private fun press(t: String) { until("manca “$t”", 8000) { inside { l -> l.firstOrNull { name(it) == t && SemanticsActions.OnClick in it.config }?.let { it.config[SemanticsActions.OnClick].action!!(); true } ?: false } } }
+
+    private fun sweep(f: ((String) -> Unit) -> Unit) { val bad = ArrayList<String>(); f { bad += audit(it) }; assertTrue(bad.joinToString("\n"), bad.isEmpty()) }
+    private fun panel(p: Panel?) { ui { ed.panel = p }; ins.waitForIdleSync() }
+
+    @Test fun canvasAndPanelsAreNamed() = sweep { look -> ui { ed.prefs = ed.prefs.copy(oneFinger = true); app.engine.addLayer() }; idle(); ui { app.engine.addMask(app.engine.state.value.doc!!.activeId) }; idle(); look("tela")
+        for (p in listOf(Panel.BRUSHES, Panel.LAYERS, Panel.ADJUST, Panel.CLIPBOARD, Panel.SAVED)) { panel(p); look(p.name) } }
+    @Test fun coloursAreNamed() = sweep { look -> panel(Panel.COLOR); for (t in listOf("Classico", "Armonia", "Valori", "Tavolozze", "Disco")) { press(t); look("colori $t") }; press("Tavolozze"); ui { ed.prefs = ed.prefs.copy(swatchNames = true) }; look("tavolozze con i nomi") }
+    @Test fun actionsAreNamed() = sweep { look -> panel(Panel.ACTIONS); for (t in listOf("Aggiungi", "Tela", "Esporta", "Video", "Preferenze", "Accessibilità", "Gesti", "Tastiera")) { press(t); look("azioni $t") } }
+    @Test fun modesAreNamed() = sweep { look -> ui { ed.startSelect() }; look("selezione"); ui { ed.leaveMode(); ed.startText() }; idle(); look("testo"); ui { ed.leaveMode(); ed.panel = null; ed.showReference(true) }; look("riferimento"); ui { ed.showReference(false); ed.run(Act.QUICK) }; look("menu rapido"); ui { ed.quickAt = null } }
+
+    @Test fun galleryAndSetupAreNamed() { val id = ed.openId!!; ui { ed.close() }; until("si chiude") { ed.openId == null }; SystemClock.sleep(600); val bad = ArrayList(audit("galleria"))
+        until("il disegno si presenta") { inside { l -> l.any { SemanticsActions.OnClick in it.config && name(it).contains("1000 per 1000 pixel") } } }
+        for (s in Setup.entries) { ui { ed.setup = s }; bad += audit("impostazioni ${s.label}") }; ui { ed.setup = null; ed.welcome = true }; bad += audit("benvenuto"); ui { ed.closeWelcome() }; app.store.delete(id); assertTrue(bad.joinToString("\n"), bad.isEmpty()) }
+
+    @Test fun slidersMoveWithoutDragging() { val s = node("Dimensione"); val r = s.rangeInfo; assertNotNull(r); val was = ed.cfg.size
+        assertTrue(s.performAction(AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, if (r.current > .5f) .2f else .8f) })); ins.waitForIdleSync(); assertNotEquals(was, ed.cfg.size)
+        ui { ed.panel = Panel.COLOR }; tap("Valori"); node("Rosso").performAction(AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 1f) }); ins.waitForIdleSync(); assertEquals(255, ed.tint shr 16 and 255) }
+
+    @Test fun canvasAndColourSpeak() { val c = nodes().first { own(it).startsWith("Tela “") }; assertTrue(own(c), own(c).contains("1000 per 1000 pixel") && own(c).contains("livello attivo")); val z = ed.view.scale; c.does("Ingrandisci"); assertTrue(ed.view.scale > z * 1.3f); c.does("Adatta allo schermo"); c.does("Nuovo livello"); idle(); assertEquals(2, app.engine.state.value.doc!!.layers.size)
+        ui { ed.chooseTint(0xFFFF0000.toInt()) }; ins.waitForIdleSync(); until("il colore dice come si chiama", 5000) { nodes().any { own(it) == "Colore" && it.stateDescription?.toString() == "Rosso" } } }
+
+    @Test fun layersMoveWithActions() { ui { app.engine.addLayer(); app.engine.addLayer(); ed.panel = Panel.LAYERS }; idle(); val e = app.engine; val top = e.state.value.doc!!.layers.maxBy { l -> e.state.value.doc!!.layers.indexOf(l) }
+        val at = { e.state.value.doc!!.layers.indexOfFirst { it.id == top.id } }; assertEquals(2, at()); fun row() = nodes().first { n -> n.actionList.any { it.label?.toString() == "Sposta giù" } && words(n).contains(top.name) }
+        until("la riga", 6000) { runCatching { row() }.isSuccess }; row().does("Sposta giù"); idle(); assertEquals(1, at()); SystemClock.sleep(300); row().does("Sposta giù"); idle(); assertEquals(0, at()); SystemClock.sleep(300); row().does("Sposta su"); idle(); assertEquals(1, at()) }
+
+    @Test fun shiftLeavesAGroup() { val e = app.engine; ui { e.addLayer() }; idle(); val ids = e.state.value.doc!!.layers.map { it.id }; ui { e.groupNodes(ids) }; idle(); assertEquals(1, e.state.value.doc!!.tree.size); val top = e.state.value.doc!!.layers.last().id
+        ui { com.enricomika.prodraw.ui.shift(ed, top, -1) }; idle(); assertEquals("dal bordo si esce dal gruppo", 2, e.state.value.doc!!.tree.size) }
+
+    @Test fun coloursAreTold() { ui { ed.prefs = ed.prefs.copy(tellColor = true); ed.message = null; ed.tellTint(0xFFFF0000.toInt()) }; assertTrue("${ed.message}", ed.message!!.contains("Rosso")); ui { ed.prefs = ed.prefs.copy(tellColor = false); ed.message = null; ed.tellTint(0xFF0000FF.toInt()) }; assertNull(ed.message)
+        val heard = ArrayList<Cue>(); ui { ed.sound = { heard += it }; ed.prefs = ed.prefs.copy(sounds = true); ed.message = "Copiato"; ed.message = "Sotto non c'è nessun livello" }; assertEquals(listOf(Cue.OK, Cue.NO), heard); ui { ed.message = null } }
+
+    @Test fun oneFingerMovesAndZooms() { var t = SystemClock.uptimeMillis(); val tc = TouchController(View(ins.targetContext), ed); ui { ed.prefs = ed.prefs.copy(oneFinger = true, finger = FingerMode.ALWAYS); ed.moveView(View2D()); ed.navigate(Nav.MOVE) }
+        fun finger(vararg p: V) { val t0 = t; p.forEachIndexed { i, v -> val a = if (i == 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE; ui { MotionEvent.obtain(t0, t, a, v.x, v.y, 0).let { tc.onTouch(it); it.recycle() } }; t += 16 }; ui { MotionEvent.obtain(t0, t, MotionEvent.ACTION_UP, p.last().x, p.last().y, 0).let { tc.onTouch(it); it.recycle() } }; t += 900 }
+        val from = ed.view; finger(V(300f, 300f), V(350f, 320f), V(400f, 340f), V(450f, 360f)); assertTrue("si sposta ${ed.view}", ed.view.tx > from.tx + 100 && ed.view.scale == from.scale); idle(); assertEquals("il dito non dipinge", 0, app.engine.state.value.doc!!.active.tiles.count { it != null })
+        ui { ed.navigate(Nav.ZOOM) }; val m = ed.middle; val z = ed.view.scale; finger(m + V(100f, 0f), m + V(150f, 0f), m + V(200f, 0f), m + V(300f, 0f)); assertTrue("ingrandisce ${ed.view.scale}", ed.view.scale > z * 2f); assertNull(ed.navRay); val k = ed.view.scale; finger(m + V(300f, 0f), m + V(200f, 0f), m + V(150f, 0f)); assertTrue(ed.view.scale < k * .7f)
+        ui { ed.navigate(Nav.ZOOM) }; assertEquals("ritoccandolo si smette", Nav.DRAW, ed.nav) }
+
+    @Test fun calmTouchKeepsTheFirstPoint() { val got = ArrayList<String>(); var on = true
+        val v = object : View(ins.targetContext) { override fun onTouchEvent(e: MotionEvent): Boolean { got += "${e.actionMasked}:${e.x.toInt()}:${e.pointerCount}"; return true } }; val c = CalmLayout(ins.targetContext) { on }.apply { addView(v); layout(0, 0, 1000, 1000) }; ui { v.layout(0, 0, 1000, 1000) }
+        val dp = ins.targetContext.resources.displayMetrics.density; var t = 10000L; var down = t; fun send(a: Int, x: Float) = ui { if (a == MotionEvent.ACTION_DOWN) down = t; MotionEvent.obtain(down, t, a, x, 500f, 0).let { c.dispatchTouchEvent(it); it.recycle() }; t += 16 }
+        send(0, 500f); send(2, 500f + 10 * dp); send(1, 500f + 12 * dp); assertEquals("lo scivolamento non conta", listOf("0:500:1", "1:500:1"), got); got.clear()
+        send(0, 502f); send(1, 502f); assertTrue("un tocco ripetuto subito si perde $got", got.isEmpty()); t += 600; send(0, 502f); send(1, 502f); assertEquals(2, got.size); got.clear(); t += 600
+        send(0, 200f); send(2, 200f + 60 * dp); send(2, 200f + 90 * dp); send(1, 200f + 90 * dp); assertEquals("chi trascina davvero trascina", (200 + 30 * dp).toInt(), got[2].split(":")[1].toInt()); got.clear(); t += 600; on = false; send(0, 500f); send(2, 505f); send(1, 505f); assertEquals(listOf("0:500:1", "2:505:1", "1:505:1"), got) }
+
+    @Test fun keyboardReachesTheButtons() { fun key(k: Int) { ins.sendKeyDownUpSync(k); ins.waitForIdleSync(); SystemClock.sleep(200) }; key(KeyEvent.KEYCODE_F6); key(KeyEvent.KEYCODE_TAB); assertFalse("Tab non nasconde più l'interfaccia", ed.fullscreen); val f = nodes().firstOrNull { it.isFocused && words(it).isNotEmpty() }; assertNotNull("un comando ha il fuoco", f); key(KeyEvent.KEYCODE_F6); key(KeyEvent.KEYCODE_B); assertEquals(com.enricomika.prodraw.engine.Tool.BRUSH, ed.tool) }
+
+    @Test fun holdingAButtonShowsItsNameInLarge() { var clicks = 0; val d = act.resources.displayMetrics.density; val hint = { com.enricomika.prodraw.ui.Hints.current }
+        fun show(scale: Float) = ui { act.setContentView(ComposeView(act).apply { setContent { CompositionLocalProvider(LocalDensity provides Density(d, scale)) { ProTheme(false) { Box(Modifier.fillMaxSize()) { Box(Modifier.align(Alignment.Center)) { PillButton(Icons.Layers, "Livelli") { clicks++ } }; HintLayer() } } } } }) }
+        fun hold(during: () -> Unit) { val v = act.window.decorView; val t = SystemClock.uptimeMillis(); fun send(a: Int) = ui { val e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, v.width / 2f, v.height / 2f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }; act.dispatchTouchEvent(e); e.recycle() }
+            SystemClock.sleep(900); send(MotionEvent.ACTION_DOWN); during(); send(MotionEvent.ACTION_UP); ins.waitForIdleSync() }
+        show(1.8f); hold { until("il nome in grande", 4000) { hint()?.big == true }; assertEquals("Livelli", hint()!!.text); SystemClock.sleep(300); shot("access-big") }; assertNull("alzando il dito sparisce", hint()); assertEquals("e il pulsante fa il suo", 1, clicks)
+        show(1f); hold { SystemClock.sleep(900); assertNull("con i testi normali non serve", hint()) } }
+}

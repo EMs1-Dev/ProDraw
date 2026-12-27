@@ -2,19 +2,18 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.12"
+    const val VERSION = "0.13"
     val news = listOf(
-        "La grana può scorrere sotto la punta: scegli quanto il pennello se la trascina dietro, e se cresce con la dimensione.",
-        "La fine del tratto si assottiglia già mentre disegni, per i pennelli che lo vogliono.",
-        "Pressione graduale: il tratto si ingrossa a poco a poco.",
-        "Soglia di trasparenza, per bordi netti da pixel, e colori che si mescolano come luci.",
-        "Ogni pennello può avere limiti di opacità e una sua forza come sfumino.",
-        "Due pennelli nuovi: Pixel e Carbone strisciato.",
-        "Porta pennelli e tavolozze fuori dal pannello per lasciarli in un'altra app.",
-        "Trasforma: con l'aggancio acceso Adatta riempie la tela, e dalle impostazioni può diventare un passo solo da annullare.",
+        "Una scheda Accessibilità, in Impostazioni e in Azioni, raccoglie tutto ciò che aiuta a vedere, toccare e sentire.",
+        "Comandi a un dito: una pillola da mettere dove vuoi per annullare, ripetere, ingrandire, spostare e adattare la tela.",
+        "Con la lettura dello schermo ogni pulsante, cursore, colore e livello dice il suo nome, e ciò che si faceva trascinando ha un'azione.",
+        "Contrasto alto, anche quando lo chiede il sistema, e pannelli che crescono con la dimensione dei testi.",
+        "Il nome del colore quando lo prendi dalla tela o da una tavolozza, e suoni di conferma.",
+        "Per la mano che trema: filtro del movimento per ogni pennello, partenza del tratto più sicura e tocco tollerante nei menu.",
+        "Tastiera: con F6 si passa dalla tela ai pulsanti.",
     )
     val fixes = listOf(
-        "I pennelli importati la cui grana scorre a metà ora la trascinano quanto voluto dall'autore.",
+        "Il pannello dei colori si apre senza esitazioni: il disco si calcola molto più in fretta.",
     )
 
     enum class Intro { None, Welcome, News }

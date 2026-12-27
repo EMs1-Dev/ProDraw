@@ -1,5 +1,8 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.customActions
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -123,7 +126,7 @@ fun TextPanel(ed: Editor, modifier: Modifier) {
 
 @Composable
 private fun FontChip(ed: Editor, id: String, name: String, on: Boolean, onLong: () -> Unit, onClick: () -> Unit) { val face = remember(id) { runCatching { androidx.compose.ui.text.font.FontFamily(ed.engine.fonts.face(id)) }.getOrNull() }
-    Box(Modifier.height(38.dp).clip(CircleShape).background(if (on) skin.accent else skin.raised).combinedClickable(onLongClick = onLong, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center) { Text(name, color = if (on) skin.onAccent else skin.text, fontSize = 15.sp, maxLines = 1, fontFamily = face) } }
+    Box(Modifier.height(tall(38.dp)).clip(CircleShape).background(if (on) skin.accent else skin.raised).combinedClickable(role = Role.RadioButton, onLongClickLabel = "Togli il carattere", onLongClick = onLong, onClick = onClick).semantics { selected = on }.padding(horizontal = 14.dp), Alignment.Center) { Text(name, color = if (on) skin.onAccent else skin.text, fontSize = 15.sp, maxLines = 1, fontFamily = face) } }
 
 // ==== Selezioni salvate ====
 
@@ -131,7 +134,7 @@ private fun FontChip(ed: Editor, id: String, name: String, on: Boolean, onLong: 
 fun SavedPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.collectAsState(); val d = st.doc ?: return; val e = ed.engine; var rename by remember { mutableStateOf<Int?>(null) }
     PanelCard(modifier, "Selezioni salvate", trailing = { PillButton(Icons.Plus, "Salva la selezione attuale", enabled = d.selection != null, size = 38.dp) { ed.saveSelection() } }) {
         if (d.saved.isEmpty()) Text("Seleziona una zona e tocca + per ritrovarla qui quando serve. Le selezioni si salvano con il disegno.", Modifier.padding(8.dp), fontSize = 13.sp, color = skin.dim)
-        Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { for (s in d.saved.reversed()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(skin.raised).clickable { e.loadSelection(s.id, Masks.Op.REPLACE) }.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { for (s in d.saved.reversed()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(skin.raised).clickable(onClickLabel = "Carica", role = Role.Button) { e.loadSelection(s.id, Masks.Op.REPLACE) }.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(s.name, Modifier.weight(1f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             PillButton(Icons.Plus, "Aggiungi ${s.name} alla selezione", size = 34.dp) { e.loadSelection(s.id, Masks.Op.ADD) }; PillButton(Icons.Minus, "Togli ${s.name} dalla selezione", size = 34.dp) { e.loadSelection(s.id, Masks.Op.SUBTRACT) }
             PillButton(Icons.Pencil, "Rinomina ${s.name}", size = 34.dp) { rename = s.id }; PillButton(Icons.Trash, "Elimina ${s.name}", size = 34.dp, tint = skin.danger) { e.dropSelection(s.id) } } }
@@ -149,16 +152,16 @@ val Act.icon: ImageVector get() = when (this) {
 
 @Composable
 fun ActDialog(title: String, cur: Act, close: () -> Unit, on: (Act) -> Unit) = AlertDialog(close, { TextButton(close) { Text("Annulla") } }, title = { Text(title) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-    for (a in Act.entries) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (a == cur) skin.accent.copy(alpha = .22f) else Color.Transparent).clickable { on(a); close() }.padding(horizontal = 10.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(a.icon, null, Modifier.size(20.dp)); Text(a.label, fontSize = 15.sp) } } })
+    for (a in Act.entries) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (a == cur) skin.accent.copy(alpha = .22f) else Color.Transparent).clickable(role = Role.RadioButton) { on(a); close() }.semantics { selected = a == cur }.padding(horizontal = 10.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(a.icon, null, Modifier.size(20.dp)); Text(a.label, fontSize = 15.sp) } } })
 
 @Composable
 fun GesturesTab(ed: Editor) { var pick by remember { mutableStateOf<Gesture?>(null) }
     Text("Tocca un gesto per scegliere cosa fa.", Modifier.padding(6.dp), fontSize = 12.sp, color = skin.dim)
-    for (g in Gesture.entries) { val a = ed.gestures[g] ?: g.def; Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { pick = g }.padding(horizontal = 8.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    for (g in Gesture.entries) { val a = ed.gestures[g] ?: g.def; Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { pick = g }.padding(horizontal = 8.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Icon(a.icon, null, Modifier.size(20.dp), tint = if (a == Act.NONE) skin.dim else skin.accent); Column(Modifier.weight(1f)) { Text(g.label, fontSize = 14.sp); Text(a.label + if ((a == Act.UNDO || a == Act.REDO) && g.name.startsWith("TAP") && g != Gesture.TAP1) " (tenendo premuto: a raffica)" else "", fontSize = 12.sp, color = skin.dim) } } }
     Chip("Ripristina i gesti", icon = Icons.Reset) { ed.resetGestures() }
     Label("Sempre attivi")
-    for ((g, t) in listOf("Due dita" to "Zoom, spostamento e rotazione", "Due dita con la penna sospesa" to "Allargando, la dimensione del pennello; scorrendo in su o in giù, l'opacità", "Disegna e resta fermo" to "Forma pulita; con un altro dito diventa perfetta. Poi si ritocca con Modifica", "Trascina il colore sulla tela" to "Riempimento", "Tieni premuto il colore" to "Torna al colore precedente", "Scorri un livello verso destra" to "Lo sceglie insieme ad altri, per raggrupparli o spostarli", "Trascina un livello fuori dal pannello" to "Lo prendi in mano per portarlo in un altro disegno", "Tieni premuta una voce del menu rapido" to "La cambia con un'altra azione", "Penna sospesa su un'icona" to "Mostra il suo nome"))
+    for ((g, t) in listOf("Due dita" to "Zoom, spostamento e rotazione", "Due dita con la penna sospesa" to "Allargando, la dimensione del pennello; scorrendo in su o in giù, l'opacità", "Disegna e resta fermo" to "Forma pulita; con un altro dito diventa perfetta. Poi si ritocca con Modifica", "Trascina il colore sulla tela" to "Riempimento", "Tieni premuto il colore" to "Torna al colore precedente", "Scorri un livello verso destra" to "Lo sceglie insieme ad altri, per raggrupparli o spostarli", "Trascina un livello fuori dal pannello" to "Lo prendi in mano per portarlo in un altro disegno", "Tieni premuta una voce del menu rapido" to "La cambia con un'altra azione", "F6 sulla tastiera" to "Dalla tela ai pulsanti e ritorno: lì Tab e le frecce scorrono i comandi", "Penna sospesa su un'icona" to "Mostra il suo nome", "Se più dita sono scomode" to "In Accessibilità ci sono i Comandi a un dito: annulla, ripeti, ingrandisci e sposta con un tocco"))
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) { Text(g, fontSize = 14.sp, fontWeight = FontWeight.Medium); Text(t, fontSize = 13.sp, color = skin.dim) }
     pick?.let { g -> ActDialog(g.label, ed.gestures[g] ?: g.def, { pick = null }) { ed.assign(g, it) } }
 }
@@ -172,7 +175,7 @@ fun KeysTab() { Text("Con una tastiera collegata. In più: Spazio tenuto premuto
 @Composable
 fun QuickMenu(ed: Editor) { val at = ed.quickAt ?: return; var change by remember { mutableStateOf<Int?>(null) }; val close by rememberUpdatedState { ed.quickAt = null }
     Layout({
-        ed.quick.forEachIndexed { i, a -> Row(Modifier.pillSurface().combinedClickable(onLongClick = { change = i }) { ed.quickAt = null; ed.run(a, at) }.semantics { contentDescription = "Menu rapido: ${a.label}" }.padding(horizontal = 15.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(a.icon, null, Modifier.size(20.dp)); Text(a.label, Modifier.widthIn(max = 112.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+        ed.quick.forEachIndexed { i, a -> Row(Modifier.pillSurface().combinedClickable(role = Role.Button, onLongClickLabel = "Cambia questa voce", onLongClick = { change = i }) { ed.quickAt = null; ed.run(a, at) }.semantics { contentDescription = "Menu rapido: ${a.label}" }.padding(horizontal = 15.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(a.icon, null, Modifier.size(20.dp)); Text(a.label, Modifier.widthIn(max = 112.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         PillRow { PillButton(Icons.Close, "Chiudi il menu rapido", size = 38.dp) { ed.quickAt = null } }
         QuickSwitch(ed)
     }, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } }) { m, c ->
@@ -193,7 +196,7 @@ fun QuickMenu(ed: Editor) { val at = ed.quickAt ?: return; var change by remembe
 fun LayerMenu(ed: Editor) { val c = ed.layerChoice ?: return; val st by ed.engine.state.collectAsState(); val thumbs by ed.engine.thumbs.collectAsState(); val close by rememberUpdatedState { ed.layerChoice = null }
     Layout({ Column(Modifier.pillSurface(RoundedCornerShape(26.dp)).widthIn(min = 180.dp, max = 260.dp).heightIn(max = 330.dp).verticalScroll(rememberScrollState()).padding(8.dp), Arrangement.spacedBy(3.dp)) {
         for (l in c.ids.mapNotNull { id -> st.doc?.layers?.firstOrNull { it.id == id } }) { val on = l.id == st.doc?.activeId
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) skin.accent.copy(alpha = .22f) else Color.Transparent).clickable { ed.takeLayer(l.id) }.padding(6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Thumb(thumbs[l.id], false) { ed.takeLayer(l.id) }; Text(l.name, Modifier.weight(1f, false), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } } }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) skin.accent.copy(alpha = .22f) else Color.Transparent).clickable(role = Role.Button) { ed.takeLayer(l.id) }.semantics { chosen(on) }.padding(6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Thumb(thumbs[l.id], false) { ed.takeLayer(l.id) }; Text(l.name, Modifier.weight(1f, false), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } } }
     }, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } }) { m, k -> val p = m[0].measure(Constraints(maxWidth = k.maxWidth, maxHeight = k.maxHeight)); val e = 10.dp.roundToPx(); val gap = 26.dp.roundToPx()
         val x = c.at.x.roundToInt(); val left = if (x + gap + p.width + e <= k.maxWidth) x + gap else x - gap - p.width
         layout(k.maxWidth, k.maxHeight) { p.place(left.coerceIn(e, max(e, k.maxWidth - p.width - e)), (c.at.y.roundToInt() - p.height / 2).coerceIn(e, max(e, k.maxHeight - p.height - e))) } }
@@ -222,14 +225,14 @@ fun ReferenceWindow(ed: Editor, w: Int, h: Int) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(ed::importReference) }
     val b = if (ed.refLive) ed.refCanvas else ed.refImage
     Column(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(with(dens) { ww.toDp() }, with(dens) { hh.toDp() }).pillSurface(RoundedCornerShape(24.dp)).padding(7.dp), Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().pointerInput(w, h) { detectDragGestures(onDragStart = { x = x.coerceIn(0f, max(0f, w - min(sw, w - px(16f)))); y = y.coerceIn(0f, max(0f, h - min(sh, h - px(16f)))) }) { c, d -> c.consume(); x += d.x; y += d.y } }.semantics { contentDescription = "Sposta la finestra di riferimento" }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            for ((live, n) in listOf(true to "Tela", false to "Immagine")) Box(Modifier.height(32.dp).clip(CircleShape).background(if (ed.refLive == live) skin.accent else skin.raised).clickable { ed.chooseReference(live) }.padding(horizontal = 11.dp), Alignment.Center) { Text(n, fontSize = 13.sp, maxLines = 1, color = if (ed.refLive == live) skin.onAccent else skin.text) }
+        Row(Modifier.fillMaxWidth().pointerInput(w, h) { detectDragGestures(onDragStart = { x = x.coerceIn(0f, max(0f, w - min(sw, w - px(16f)))); y = y.coerceIn(0f, max(0f, h - min(sh, h - px(16f)))) }) { c, d -> c.consume(); x += d.x; y += d.y } }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            for ((live, n) in listOf(true to "Tela", false to "Immagine")) Box(Modifier.height(tall(32.dp)).clip(CircleShape).background(if (ed.refLive == live) skin.accent else skin.raised).clickable(role = Role.RadioButton) { ed.chooseReference(live) }.semantics { selected = ed.refLive == live }.padding(horizontal = 11.dp), Alignment.Center) { Text(n, fontSize = 13.sp, maxLines = 1, color = if (ed.refLive == live) skin.onAccent else skin.text) }
             Box(Modifier.weight(1f)); PillButton(Icons.Close, "Chiudi il riferimento", size = 32.dp) { ed.showReference(false) } }
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF8E8E96)), Alignment.Center) {
             if (b != null) RefView(ed, b) else if (!ed.refLive) Chip("Scegli un'immagine", icon = Icons.Image) { pick.launch(arrayOf("image/*")) }
             Row(Modifier.align(Alignment.BottomEnd)) {
                 if (b != null && !ed.refLive) PillButton(Icons.Image, "Cambia immagine di riferimento", size = 34.dp, tint = Color.White) { pick.launch(arrayOf("image/*")) }
-                Box(Modifier.size(34.dp).pointerInput(w, h) { detectDragGestures(onDragStart = { sw = min(sw, w - px(16f)); sh = min(sh, h - px(16f)) }) { c, d -> c.consume(); sw = (sw + d.x).coerceIn(px(190f), w - px(16f)); sh = (sh + d.y).coerceIn(px(150f), h - px(16f)) } }.semantics { contentDescription = "Ridimensiona la finestra di riferimento" }, Alignment.Center) { Icon(Icons.Corner, null, Modifier.size(20.dp), tint = Color.White) } }
+                Box(Modifier.size(34.dp).pointerInput(w, h) { detectDragGestures(onDragStart = { sw = min(sw, w - px(16f)); sh = min(sh, h - px(16f)) }) { c, d -> c.consume(); sw = (sw + d.x).coerceIn(px(190f), w - px(16f)); sh = (sh + d.y).coerceIn(px(150f), h - px(16f)) } }.semantics { contentDescription = "Misura della finestra di riferimento"; customActions = listOf(act("Più grande") { sw = (sw * 1.25f).coerceAtMost(w - px(16f)); sh = (sh * 1.25f).coerceAtMost(h - px(16f)) }, act("Più piccola") { sw = (sw / 1.25f).coerceAtLeast(px(190f)); sh = (sh / 1.25f).coerceAtLeast(px(150f)) }) }, Alignment.Center) { Icon(Icons.Corner, null, Modifier.size(20.dp), tint = Color.White) } }
         }
     }
 }
@@ -239,7 +242,7 @@ private fun RefView(ed: Editor, b: Bitmap) { var zoom by remember(ed.refLive) { 
     fun fit(s: Size) = min(s.width / cur.width, s.height / cur.height) * zoom
     fun hold(s: Size) { val k = fit(s); val mx = max(0f, (cur.width * k - s.width) / 2 + s.width * .3f); val my = max(0f, (cur.height * k - s.height) / 2 + s.height * .3f); pan = Offset(pan.x.coerceIn(-mx, mx), pan.y.coerceIn(-my, my)) }
     fun s(z: IntSize) = Size(z.width.toFloat(), z.height.toFloat())
-    Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Riferimento" }.pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero }, onLongPress = { p -> val k = fit(s(size)); val x = ((p.x - size.width / 2f - pan.x) / k + cur.width / 2f).toInt(); val y = ((p.y - size.height / 2f - pan.y) / k + cur.height / 2f).toInt()
+    Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Immagine di riferimento"; customActions = listOf(act("Ingrandisci") { zoom = (zoom * 1.5f).coerceAtMost(24f) }, act("Riduci") { zoom = (zoom / 1.5f).coerceAtLeast(.5f) }, act("Vedi tutto") { zoom = 1f; pan = Offset.Zero }) }.pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero }, onLongPress = { p -> val k = fit(s(size)); val x = ((p.x - size.width / 2f - pan.x) / k + cur.width / 2f).toInt(); val y = ((p.y - size.height / 2f - pan.y) / k + cur.height / 2f).toInt()
         if (x in 0 until cur.width && y in 0 until cur.height) { ed.haptic(); ed.pickReference(cur.getPixel(x, y)) } }) }
         .pointerInput(Unit) { detectTransformGestures { c, d, z, _ -> val o = Offset(size.width / 2f, size.height / 2f); val z1 = (zoom * z).coerceIn(.5f, 24f); val k = z1 / zoom; pan = (pan + o - c) * k + c - o + d; zoom = z1; hold(s(size)) } }) {
         val k = fit(size); val w = b.width * k; val h = b.height * k
@@ -252,7 +255,7 @@ private fun RefView(ed: Editor, b: Bitmap) { var zoom by remember(ed.refLive) { 
 @Composable
 fun CarriedPill(ed: Editor, inGallery: Boolean, drop: (Offset) -> Unit) { val c = ed.carried ?: return; var d by remember { mutableStateOf(Offset.Zero) }; val done by rememberUpdatedState(drop); val at = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     Row(Modifier.offset { IntOffset(d.x.roundToInt(), d.y.roundToInt()) }.onGloballyPositioned { at[0] = it }.pillSurface().pointerInput(Unit) { var p = Offset.Zero; detectDragGestures(onDragStart = { p = it }, onDragCancel = { d = Offset.Zero }, onDragEnd = { val r = at[0]?.takeIf { it.isAttached }?.localToRoot(p); d = Offset.Zero; if (r != null) done(r) }) { e, v -> e.consume(); d += v } }
-        .semantics { contentDescription = "Livelli in mano" }.padding(5.dp).padding(start = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        .padding(5.dp).padding(start = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Icon(Icons.Hand, null, Modifier.size(20.dp), tint = skin.accent); Column(Modifier.widthIn(max = 230.dp)) { Text(if (c.layers.size == 1) "In mano: ${c.layers[0].name}" else "In mano: ${c.layers.size} livelli", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); if (inGallery) Text("Tocca il disegno in cui lasciarli", fontSize = 11.sp, color = skin.dim) }
         if (!inGallery) { Chip("Lascia qui", true) { ed.dropCarried(true) }; Chip("Galleria", icon = Icons.Gallery) { ed.close() } }
         PillButton(Icons.Close, "Lascia perdere", size = 38.dp) { ed.dropCarried(false) } }

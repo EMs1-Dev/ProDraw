@@ -111,6 +111,8 @@ class Engine(private val app: Context) {
     @Volatile var maskVisible = true
     /** Quanto si vede il velo fuori dalla selezione, in 0..1. */
     @Volatile var veil = .5f
+    /** Aiuti per la mano, dalle preferenze. */
+    @Volatile var hand = Hand.FREE
 
     // ---- esecuzione ----
     private fun post(f: () -> Unit) {
@@ -830,7 +832,7 @@ class Engine(private val app: Context) {
     private inner class Live(val spec: StrokeSpec?, val layerId: Int, val onMask: Boolean, val mode: Int, val opacity: Float, val alphaLock: Boolean) {
         val touched = BitSet(); val raw = ArrayList<Pt>(); var builder = spec?.let { StrokeBuilder(it) }
         /** Seconda punta di un pennello doppio: stesso percorso, timbri suoi. */
-        val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it.grown(s.diameter * s.brush[P.DUAL_SIZE]), s.diameter * s.brush[P.DUAL_SIZE], s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth, second = s.second, spin = s.spin) } }
+        val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it.grown(s.diameter * s.brush[P.DUAL_SIZE]), s.diameter * s.brush[P.DUAL_SIZE], s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth, second = s.second, spin = s.spin, hand = s.hand) } }
         var builder2 = spec2?.let { StrokeBuilder(it) }; val dualMode = spec?.brush?.get(P.DUAL_MODE)?.let { Math.round(it) } ?: 0
         /** Vero se alla fine il tratto è una forma, quindi ritoccabile. */
         var shaped = false
@@ -879,7 +881,7 @@ class Engine(private val app: Context) {
             val d = doc ?: return@post; if (live != null || floatTex != null || filter != null && !fx) return@post
             val l = d.active; if (!d.shown(l)) { main.post { onError("Il livello attivo è nascosto") }; return@post }; if (locked(listOf(l))) return@post
             val clone = tool == Tool.CLONE; val wet = !clone && !fx && !d.editMask && (tool == Tool.SMUDGE || (tool == Tool.BRUSH && brush.on(P.WET)))
-            val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(l.assist), smooth, wet, second, spin)
+            val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(l.assist), smooth, wet, second, spin, hand)
             val so = on3d; val stamp = clone && so != null; so?.look(cam!!, sw, sh)
             live = Live(spec, l.id, d.editMask && !clone && !fx, if (clone && !stamp) 4 else if (wet) 3 else if (tool == Tool.ERASER) 2 else 1, opacity, l.alphaLock && !fx).apply {
                 smudge = tool == Tool.SMUDGE; if (source != null) { cloneX = Math.round(source.x - first.x).toFloat(); cloneY = Math.round(source.y - first.y).toFloat(); if (stamp) from = V(cloneX, cloneY) }

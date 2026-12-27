@@ -56,6 +56,9 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     private val ed: Editor by viewModels()
     private lateinit var touch: TouchController
+    /** L'interfaccia sopra la tela, e la tela. */
+    private lateinit var panes: View
+    private lateinit var sheet: View
 
     // Registrati qui e non in un pannello: la risposta arriva anche se intanto l'attività è stata ricreata.
     private val shoot = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> ed.photoTaken(ok) }
@@ -77,7 +80,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) }
         val canvas = SurfaceView(this); touch = TouchController(canvas, ed)
-        canvas.isFocusable = true; canvas.isFocusableInTouchMode = true; canvas.defaultFocusHighlightEnabled = false
+        sheet = canvas; canvas.isFocusable = true; canvas.isFocusableInTouchMode = true; canvas.defaultFocusHighlightEnabled = false
         canvas.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) canvas.requestFocus(); touch.onTouch(e) }
         canvas.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) {}
@@ -88,9 +91,11 @@ class MainActivity : ComponentActivity() {
         })
         ed.openCamera = ::takePhoto
         ed.openAr = { startActivity(Intent(this, ArActivity::class.java)) }
-        ed.haptic = { canvas.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
-        val ui = ComposeView(this).apply { setContent {
-            ProTheme(ed.prefs.light) {
+        ed.haptic = { canvas.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); if (ed.prefs.sounds) sounds.play(Cue.TICK) }; ed.sound = sounds::play
+        // A chi usa la lettura dello schermo la tela la presenta l'interfaccia, che le sta sopra.
+        canvas.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val ui = ComposeView(this).also { panes = it }.apply { setContent {
+            ProTheme(ed.prefs.light, ed.prefs.contrast || com.enricomika.prodraw.ui.systemContrast()) {
                 LaunchedEffect(ed.openId) { canvas.visibility = if (ed.openId == null) View.INVISIBLE else View.VISIBLE }
                 LaunchedEffect(ed.openId, ed.prefs.project) { project() }
                 LaunchedEffect(ed.space.p3) { window.colorMode = if (ed.space.p3) android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT }
@@ -102,7 +107,7 @@ class MainActivity : ComponentActivity() {
                 ed.busy?.let { androidx.activity.compose.BackHandler { if (ed.canQuit) ed.quitWork() }; Box(Modifier.fillMaxSize().background(Color(0x66000000)).eatTouches(), Alignment.Center) { Box(Modifier.pillSurface().padding(horizontal = 24.dp, vertical = 16.dp)) { androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(it); if (ed.canQuit) androidx.compose.material3.TextButton(ed::quitWork) { Text("Annulla") } } } } }
             }
         } }
-        setContentView(FrameLayout(this).apply { setOnDragListener { _, e -> drop(e) }; addView(canvas, FrameLayout.LayoutParams(-1, -1)); addView(ui, FrameLayout.LayoutParams(-1, -1)) })
+        setContentView(FrameLayout(this).apply { setOnDragListener { _, e -> drop(e) }; addView(canvas, FrameLayout.LayoutParams(-1, -1)); addView(com.enricomika.prodraw.ui.CalmLayout(this@MainActivity) { ed.prefs.calmTouch }.apply { addView(ui, FrameLayout.LayoutParams(-1, -1)) }, FrameLayout.LayoutParams(-1, -1)) })
     }
 
     /** File lasciati da un'altra app. I nostri, che hanno un segno, non rientrano. */
@@ -119,8 +124,13 @@ class MainActivity : ComponentActivity() {
         return super.dispatchGenericMotionEvent(e)
     }
 
+    private val sounds = com.enricomika.prodraw.ui.Sounds()
+    override fun onDestroy() { sounds.release(); super.onDestroy() }
+
     /** I tasti arrivano qui solo se nessun campo di testo li ha usati. */
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        // Dalla tela ai pulsanti e ritorno: lì Tab e le frecce scorrono i comandi, qui sono scorciatoie.
+        if (code == KeyEvent.KEYCODE_F6 && e.repeatCount == 0) { if (panes.hasFocus()) sheet.requestFocus() else panes.requestFocus(View.FOCUS_FORWARD); return true }
         if (ed.openId != null && ed.busy == null) {
             if (code == KeyEvent.KEYCODE_SPACE) { ed.panning = true; return true }
             val v = when (code) { KeyEvent.KEYCODE_VOLUME_UP -> Gesture.VOL_UP; KeyEvent.KEYCODE_VOLUME_DOWN -> Gesture.VOL_DOWN; else -> null }?.let { ed.gestures[it] }

@@ -65,6 +65,16 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,17 +85,19 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
 @Immutable
-class Skin(val bg: Color, val pill: Color, val raised: Color, val line: Color, val text: Color, val dim: Color, val accent: Color, val onAccent: Color, val danger: Color)
+class Skin(val bg: Color, val pill: Color, val raised: Color, val line: Color, val text: Color, val dim: Color, val accent: Color, val onAccent: Color, val danger: Color, /** Contrasto alto: bordi netti anche attorno a ciò che si tocca. */ val strong: Boolean = false)
 
 private val Dark = Skin(Color(0xFF151518), Color(0xF5232328), Color(0xFF33333A), Color(0x1FFFFFFF), Color(0xFFEFEFF3), Color(0xFFA0A0AC), Color(0xFFFFB86B), Color(0xFF2B1700), Color(0xFFFF7B72))
 private val Light = Skin(Color(0xFFD9D9DE), Color(0xFAFFFFFF), Color(0xFFECECF1), Color(0x1A000000), Color(0xFF1C1C21), Color(0xFF666672), Color(0xFFB55A12), Color.White, Color(0xFFC62F26))
+private val DarkStrong = Skin(Color.Black, Color(0xFF0E0E10), Color(0xFF26262C), Color(0xB3FFFFFF), Color.White, Color(0xFFDADAE2), Color(0xFFFFC98A), Color.Black, Color(0xFFFFA9A2), true)
+private val LightStrong = Skin(Color(0xFFC9C9D0), Color.White, Color(0xFFE6E6EC), Color(0xB3000000), Color.Black, Color(0xFF3A3A42), Color(0xFF7A3500), Color.White, Color(0xFF9A1410), true)
 
 val LocalSkin = staticCompositionLocalOf { Dark }
 val skin: Skin @Composable get() = LocalSkin.current
 
 @Composable
-fun ProTheme(light: Boolean, content: @Composable () -> Unit) {
-    val s = if (light) Light else Dark
+fun ProTheme(light: Boolean, strong: Boolean = false, content: @Composable () -> Unit) {
+    val s = if (strong) (if (light) LightStrong else DarkStrong) else if (light) Light else Dark
     val m = if (light) lightColorScheme(primary = s.accent, onPrimary = s.onAccent, surface = Color.White, onSurface = s.text, background = s.bg)
     else darkColorScheme(primary = s.accent, onPrimary = s.onAccent, surface = Color(0xFF232328), onSurface = s.text, background = s.bg, surfaceContainerHigh = Color(0xFF2A2A30))
     MaterialTheme(m) { androidx.compose.runtime.CompositionLocalProvider(LocalSkin provides s, androidx.compose.material3.LocalContentColor provides s.text, content = content) }
@@ -151,6 +163,7 @@ object Icons {
     val Reset = i("M5,8a8,8 0 1 1 -1,5", "M4.500,3.500V8H9")
     val Grip = i("M8,8h8", "M8,12h8", "M8,16h8")
     val Down = i("M6,9.500l6,6l6,-6")
+    val Up = i("M6,14.500l6,-6l6,6")
     val Folder = i("M3.500,7.500a1.500,1.500 0 0 1 1.500,-1.500h4l2,2.500h8a1.500,1.500 0 0 1 1.500,1.500v7.500a1.500,1.500 0 0 1 -1.500,1.500H5a1.500,1.500 0 0 1 -1.500,-1.500z")
     val Next = i("M9.500,6l6,6l-6,6")
     val Back = i("M14.500,6l-6,6l6,6")
@@ -184,13 +197,13 @@ fun Modifier.tapOut(close: () -> Unit): Modifier { val f by rememberUpdatedState
 @Composable
 fun <T : Any> Popup(item: T?, align: Alignment = Alignment.Center, close: () -> Unit, content: @Composable (T, Modifier) -> Unit) { val last = remember { arrayOfNulls<Any>(1) }; if (item != null) last[0] = item; BackHandler(item != null, close)
     AnimatedVisibility(item != null, enter = fadeIn(), exit = fadeOut()) {
-        @Suppress("UNCHECKED_CAST") Box(Modifier.fillMaxSize().background(Color(0x66000000)).tapOut(close).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), align) { content(last[0] as T, Modifier.animateEnterExit(scaleIn(initialScale = .95f), scaleOut(targetScale = .97f))) } }
+        @Suppress("UNCHECKED_CAST") Box(Modifier.fillMaxSize().background(Color(0x66000000)).tapOut(close).semantics { contentDescription = "Chiudi"; onClick { close(); true }; isTraversalGroup = true }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), align) { content(last[0] as T, Modifier.animateEnterExit(scaleIn(initialScale = .95f), scaleOut(targetScale = .97f))) } }
 }
 
 fun Modifier.eatTouches() = pointerInput(Unit) { detectTapGestures { } }
 
 @Composable
-fun Modifier.pillSurface(shape: Shape = RoundedCornerShape(50)) = this.shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(skin.pill).border(1.dp, skin.line, shape).eatTouches().hoverUi()
+fun Modifier.pillSurface(shape: Shape = RoundedCornerShape(50)) = this.shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(skin.pill).border(if (skin.strong) 1.5.dp else 1.dp, skin.line, shape).eatTouches().hoverUi().semantics { isTraversalGroup = true }
 
 @Composable
 fun PillRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(modifier.pillSurface().padding(5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically, content = content)
@@ -199,25 +212,25 @@ fun PillRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> U
 fun PillColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.pillSurface().padding(5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally, content = content)
 
 @Composable
-fun PillButton(icon: ImageVector, label: String, active: Boolean = false, enabled: Boolean = true, size: Dp = 44.dp, tint: Color? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+fun PillButton(icon: ImageVector, label: String, active: Boolean = false, enabled: Boolean = true, size: Dp = 44.dp, tint: Color? = null, onLong: (() -> Unit)? = null, longLabel: String? = null, onClick: () -> Unit) {
     val s = skin; val bg by animateColorAsState(if (active) s.accent else Color.Transparent, label = "pill")
-    Box(Modifier.size(size).hoverName(label).clip(CircleShape).background(bg).combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLong, onClick = onClick).semantics { contentDescription = label; selected = active }, Alignment.Center) {
-        Icon(icon, null, Modifier.size(size * .54f), tint = if (active) s.onAccent else (tint ?: s.text).copy(alpha = if (enabled) 1f else .3f))
+    Box(Modifier.size(size).hoverName(label, icon).clip(CircleShape).background(bg).combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = longLabel, onLongClick = onLong, onClick = onClick).semantics { contentDescription = label; chosen(active) }, Alignment.Center) {
+        Icon(icon, null, Modifier.size(size * .54f), tint = if (active) s.onAccent else (tint ?: s.text).copy(alpha = if (enabled) 1f else if (s.strong) .5f else .3f))
     }
 }
 
 /** Pannello a scomparsa accanto alle pillole. */
 @Composable
 fun PanelCard(modifier: Modifier = Modifier, title: String? = null, trailing: @Composable RowScope.() -> Unit = {}, handle: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.pillSurface(RoundedCornerShape(28.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
-        if (title != null) Row(handle.fillMaxWidth().height(36.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold); trailing() }
+    Column(modifier.pillSurface(RoundedCornerShape(28.dp)).then(if (title != null) Modifier.semantics { paneTitle = title } else Modifier).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+        if (title != null) Row(handle.fillMaxWidth().heightIn(min = 36.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f).semantics { heading() }, fontSize = 19.sp, fontWeight = FontWeight.SemiBold); trailing() }
         content()
     }
 
 @Composable
-fun Chip(text: String, active: Boolean = false, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun Chip(text: String, active: Boolean = false, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit) {
     val s = skin; val fg = if (active) s.onAccent else if (danger) s.danger else s.text
-    Row(Modifier.height(38.dp).clip(CircleShape).background(if (active) s.accent else s.raised).clickable(enabled = enabled, onClick = onClick).semantics { selected = active }.padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.height(tall(38.dp)).clip(CircleShape).background(if (active) s.accent else s.raised).then(if (s.strong) Modifier.border(if (active) 2.dp else 1.dp, if (active) s.text else s.line, CircleShape) else Modifier).clickable(enabled = enabled, role = role, onClick = onClick).semantics { if (role == Role.Button) chosen(active) else selected = active }.padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = fg.copy(alpha = if (enabled) 1f else .35f))
         Text(text, color = fg.copy(alpha = if (enabled) 1f else .35f), fontSize = 14.sp, maxLines = 1)
     }
@@ -225,20 +238,20 @@ fun Chip(text: String, active: Boolean = false, icon: ImageVector? = null, dange
 
 @Composable
 fun <T> Chips(items: List<T>, current: T, label: (T) -> String, modifier: Modifier = Modifier, onPick: (T) -> Unit) =
-    Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { for (i in items) Chip(label(i), i == current) { onPick(i) } }
+    Row(modifier.horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(6.dp)) { for (i in items) Chip(label(i), i == current, role = Role.RadioButton) { onPick(i) } }
 
 @Composable
 fun SwitchRow(text: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!on) }.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(text, fontSize = 15.sp); if (hint != null) Text(hint, fontSize = 12.sp, color = skin.dim) }
-        Spacer(Modifier.width(8.dp)); Switch(on, onChange, colors = SwitchDefaults.colors(uncheckedBorderColor = skin.line, uncheckedTrackColor = skin.raised, uncheckedThumbColor = skin.dim))
+        Spacer(Modifier.width(8.dp)); Switch(on, null, colors = SwitchDefaults.colors(uncheckedBorderColor = if (skin.strong) skin.dim else skin.line, uncheckedTrackColor = skin.raised, uncheckedThumbColor = skin.dim))
     }
 
 /** Cursore orizzontale a pillola: etichetta e valore stanno dentro. */
 @Composable
 fun PillSlider(label: String, value: Float, min: Float, max: Float, modifier: Modifier = Modifier, text: String = pretty(value, min, max), onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
     val s = skin; val cb by rememberUpdatedState(onChange); val end by rememberUpdatedState(onDone); val v by rememberUpdatedState(value)
-    Box(modifier.fillMaxWidth().height(40.dp).clip(CircleShape).background(s.raised).semantics { contentDescription = "$label $text" }.pointerInput(min, max) {
+    Box(modifier.fillMaxWidth().height(tall(40.dp)).adjustable(label, text, value, min, max, onDone, onChange).clip(CircleShape).background(s.raised).then(if (s.strong) Modifier.border(1.dp, s.line, CircleShape) else Modifier).pointerInput(min, max) {
         awaitEachGesture {
             val d = awaitFirstDown(); val x0 = d.position.x; val v0 = v; var on = false
             // Trascinamento relativo: toccare non fa saltare il valore; allontanarsi in verticale lo rende più fine.
@@ -265,7 +278,7 @@ fun pretty(v: Float, min: Float, max: Float): String = if (max - min <= 6f) "${M
 @Composable
 fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Unit, marks: List<Float> = emptyList(), onChange: (Float) -> Unit) {
     val s = skin; val cb by rememberUpdatedState(onChange); val dr by rememberUpdatedState(onDrag); val v by rememberUpdatedState(value); val ms by rememberUpdatedState(marks)
-    Box(Modifier.width(44.dp).height(height).hoverName(label).padding(vertical = 4.dp, horizontal = 7.dp).clip(CircleShape).background(s.raised).semantics { contentDescription = "$label ${Math.round(value * 100)}%" }.pointerInput(Unit) {
+    Box(Modifier.width(44.dp).height(height).hoverName(label).adjustable(label, "${Math.round(value * 100)}%", value, 0f, 1f, {}, onChange).padding(vertical = 4.dp, horizontal = 7.dp).clip(CircleShape).background(s.raised).then(if (s.strong) Modifier.border(1.dp, s.line, CircleShape) else Modifier).pointerInput(Unit) {
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume(); var y = d.position.y; var cur = v; dr(true); var moved = false
             while (true) {
@@ -287,15 +300,16 @@ fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Uni
 
 @Composable
 fun BoxScope.Toast(text: String?, bottom: Dp) {
-    if (text != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom, start = 24.dp, end = 24.dp).pillSurface().padding(horizontal = 18.dp, vertical = 11.dp)) { Text(text, fontSize = 14.sp) }
+    // La lettura dello schermo sente solo ciò che cambia: il posto dell'avviso c'è sempre, anche vuoto.
+    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom, start = 24.dp, end = 24.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; if (text != null) contentDescription = text }) { if (text != null) Box(Modifier.pillSurface(RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 11.dp)) { Text(text, Modifier.clearAndSetSemantics { }, fontSize = 14.sp) } }
 }
 
 @Composable
-fun Label(t: String) = Text(t, Modifier.padding(start = 6.dp, top = 4.dp), fontSize = 13.sp, color = skin.dim, fontWeight = FontWeight.Medium)
+fun Label(t: String) = Text(t, Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() }, fontSize = 13.sp, color = skin.dim, fontWeight = FontWeight.Medium)
 
 @Composable
 fun MenuRow(icon: ImageVector, text: String, hint: String? = null, danger: Boolean = false, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(22.dp), tint = if (danger) skin.danger else skin.text)
         Column(Modifier.weight(1f)) { Text(text, fontSize = 15.sp, color = if (danger) skin.danger else skin.text); if (hint != null) Text(hint, fontSize = 12.sp, color = skin.dim) }
     }

@@ -1,5 +1,11 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onLongClick
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -105,7 +111,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
     LaunchedEffect(ed.drawn) { if (ed.drawn != null) { kotlinx.coroutines.delay(7000); ed.drawn = null } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) { val area = constraints
-        Overlay(ed, sizing)
+        Overlay(ed, sizing, st.doc)
         // Dai pixel e non da maxWidth: così segue anche un cambio di densità a finestra invariata.
         val dens = androidx.compose.ui.platform.LocalDensity.current; val wide = with(dens) { constraints.maxWidth.toDp() } >= 620.dp; val h = with(dens) { constraints.maxHeight.toDp() }
         if (ed.fullscreen) { Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) { PillRow { PillButton(Icons.Fit, "Mostra l'interfaccia", size = 36.dp) { ed.fullscreen = false } } }; return@BoxWithConstraints }
@@ -119,15 +125,15 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 PillButton(Icons.Gallery, "Galleria") { ed.close() }
                 PillButton(Icons.Actions, "Azioni", ed.panel == Panel.ACTIONS) { ed.panel = if (ed.panel == Panel.ACTIONS) null else Panel.ACTIONS }
                 PillButton(Icons.Adjust, "Regolazioni", ed.panel == Panel.ADJUST || ed.mode == Mode.FILTER) { ed.panel = if (ed.panel == Panel.ADJUST) null else Panel.ADJUST }
-                PillButton(Icons.Select, "Selezione", ed.mode == Mode.SELECT, tint = if (st.doc?.selection != null) skin.accent else null, onLong = { ed.haptic(); ed.reselect() }) { ed.startSelect() }
+                PillButton(Icons.Select, "Selezione", ed.mode == Mode.SELECT, tint = if (st.doc?.selection != null) skin.accent else null, onLong = { ed.haptic(); ed.reselect() }, longLabel = "Riprendi l'ultima selezione") { ed.startSelect() }
                 PillButton(Icons.Transform, "Trasforma", ed.mode == Mode.TRANSFORM) { ed.startTransform() }
             }
             // Pillola degli strumenti
             PillRow(Modifier.align(if (wide) Alignment.TopEnd else Alignment.BottomCenter)) {
                 val drawing = ed.mode == Mode.DRAW || ed.painting
-                PillButton(Icons.Brush, "Pennello", drawing && ed.tool == Tool.BRUSH, onLong = { ed.carryBrush(Tool.BRUSH) }) { ed.pickTool(Tool.BRUSH) }
-                PillButton(Icons.Smudge, "Sfumino", drawing && ed.tool == Tool.SMUDGE, onLong = { ed.carryBrush(Tool.SMUDGE) }) { ed.pickTool(Tool.SMUDGE) }
-                PillButton(Icons.Eraser, "Gomma", drawing && ed.tool == Tool.ERASER, onLong = { ed.carryBrush(Tool.ERASER) }) { ed.pickTool(Tool.ERASER) }
+                PillButton(Icons.Brush, "Pennello", drawing && ed.tool == Tool.BRUSH, onLong = { ed.carryBrush(Tool.BRUSH) }, longLabel = "Usa qui il pennello di adesso") { ed.pickTool(Tool.BRUSH) }
+                PillButton(Icons.Smudge, "Sfumino", drawing && ed.tool == Tool.SMUDGE, onLong = { ed.carryBrush(Tool.SMUDGE) }, longLabel = "Usa qui il pennello di adesso") { ed.pickTool(Tool.SMUDGE) }
+                PillButton(Icons.Eraser, "Gomma", drawing && ed.tool == Tool.ERASER, onLong = { ed.carryBrush(Tool.ERASER) }, longLabel = "Usa qui il pennello di adesso") { ed.pickTool(Tool.ERASER) }
                 PillButton(Icons.Layers, "Livelli", ed.panel == Panel.LAYERS) { ed.panel = if (ed.panel == Panel.LAYERS) null else Panel.LAYERS }
                 ColorButton(ed)
             }
@@ -149,6 +155,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
                 PillButton(Icons.Redo, "Ripeti", enabled = if (ed.mode == Mode.TRANSFORM) ed.boxRedo else st.canRedo) { ed.redo() }
                 if (more) PillButton(Icons.Quick, "Menu rapido", ed.quickAt != null) { ed.run(com.enricomika.prodraw.Act.QUICK) }
             }
+            FingerPill(ed, wide, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() }, if (ed.mode == Mode.TRANSFORM) ed.boxUndo else st.canUndo, if (ed.mode == Mode.TRANSFORM) ed.boxRedo else st.canRedo)
             // Barra della modalità in corso, e sotto i fotogrammi
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 66.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 when { ed.filling -> FillBar(ed)
@@ -169,7 +176,7 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             // Posto e misure dipendono dal pannello, non da quello aperto: chi si sta chiudendo resta dov'è mentre svanisce.
             LaunchedEffect(wide, ed.prefs.colorFree) { ed.tintSees = !wide && !ed.prefs.colorFree }
             for (p in Panel.entries) { val left = p == Panel.ACTIONS || p == Panel.ADJUST; val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else if (p == Panel.COLOR) maxOf(h * .62f, minOf(h - 130.dp, 680.dp)) else h * .62f // il disco dei colori deve starci intero
-                val m = if (wide) Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = 64.dp).width(if (p == Panel.BRUSHES || p == Panel.STUDIO) 400.dp else 340.dp).heightIn(max = h - 110.dp)
+                val m = if (wide) Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = 64.dp).width(broad(if (p == Panel.BRUSHES || p == Panel.STUDIO) 400.dp else 340.dp).coerceAtMost(with(dens) { (area.maxWidth * .46f).toDp() })).heightIn(max = h - 110.dp)
                     else Modifier.align(if (left) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (left) 64.dp else 0.dp, bottom = if (left) 0.dp else 64.dp).fillMaxWidth().heightIn(max = tall)
                 // Mentre si regola la soglia con il colore ancora in mano il suo pannello c'è, perché segue il dito, ma non si vede.
                 AnimatedVisibility(ed.panel == p, if (p == Panel.COLOR && (ed.tintHeld != null || !wide && ed.tintDrag != null)) m.graphicsLayer { alpha = 0f } else m, enter = fadeIn() + scaleIn(initialScale = .95f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
@@ -198,7 +205,7 @@ private fun measure(ed: Editor, size: Boolean) = if (size) "${ed.diameter().let 
 private fun ColorButton(ed: Editor) {
     val paint = LocalPaint.current; var at by remember { mutableStateOf(Offset.Zero) }
     fun toggle() = ed.toggleColor()
-    Box(Modifier.size(44.dp).hoverName("Colore").onGloballyPositioned { at = it.positionInRoot() }.semantics { contentDescription = "Colore"; onClick { toggle(); true } }.pointerInput(Unit) {
+    Box(Modifier.size(44.dp).hoverName("Colore").onGloballyPositioned { at = it.positionInRoot() }.semantics { contentDescription = "Colore"; stateDescription = ed.colorName(ed.color); role = androidx.compose.ui.semantics.Role.Button; chosen(ed.colorShown); onClick { toggle(); true }; onLongClick("Torna al colore precedente") { ed.swapColor(); true } }.pointerInput(Unit) {
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume(); var drag = false; var long = false; val t0 = d.uptimeMillis
             while (true) {
@@ -220,9 +227,10 @@ private fun V.o() = Offset(x, y)
 
 /** Tutto ciò che si disegna sopra la tela: tratteggi, maniglie, contagocce, contorno del pennello. */
 @Composable
-private fun Overlay(ed: Editor, sizing: Boolean) {
+private fun Overlay(ed: Editor, sizing: Boolean, doc: com.enricomika.prodraw.engine.Doc?) {
     val acc = skin.accent; val paint = LocalPaint.current
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().semantics { contentDescription = ed.canvasWords(doc); customActions = ed.canvasActions(); traversalIndex = 1f }) {
+        ed.navRay?.let { p -> val m = ed.middle.o(); val q = p.o(); drawLine(Color(0xB0000000), m, q, 5.dp.toPx()); drawLine(acc, m, q, 2.5.dp.toPx()); drawCircle(Color(0xB0000000), 9.dp.toPx(), m); drawCircle(acc, 7.dp.toPx(), m); drawCircle(acc, 26.dp.toPx(), q, style = Stroke(3.dp.toPx())) }
         val view = ed.view; val white = Color.White; val dark = Color(0xB0000000)
         fun outline(p: Path, w: Float = 1.6f) { drawPath(p, dark, style = Stroke((w + 1.6f).dp.toPx())); drawPath(p, white, style = Stroke(w.dp.toPx())) }
         fun handle(v: V, c: Color = acc, r: Dp = 8.dp) { val o = v.o(); drawCircle(dark, (r + 2.dp).toPx(), o); drawCircle(white, (r + .8.dp).toPx(), o); drawCircle(c, (r - 1.5.dp).toPx(), o) }

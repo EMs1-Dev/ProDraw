@@ -1,5 +1,9 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.horizontalScroll
@@ -81,9 +85,10 @@ fun GalleryScreen(ed: Editor, export: (List<Artwork>, Format, Boolean, Boolean) 
             is Item.Many -> { val ids = it.list.map { a -> a.id }; StackCard(ed, it, picking, picked.containsAll(ids), { hold(ids) }) { toggle(ids) } } } } } }
         if (ed.listed && ed.artworks.isEmpty()) Column(Modifier.align(Alignment.Center).widthIn(max = 360.dp).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) { Text("Ancora nessun disegno", fontSize = 20.sp, fontWeight = FontWeight.SemiBold); Text("Crea una tela nuova, oppure importa un'immagine, un PSD, un file OpenRaster o un modello 3D.", color = skin.dim, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center); Chip("Nuova tela", true, Icons.Plus) { create = true } }
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (stack == null) Row(Modifier.pillSurface().padding(start = 9.dp, end = 20.dp, top = 9.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { AppIcon(34.dp); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text("ProDraw", Modifier.alignByBaseline(), fontSize = 18.sp, fontWeight = FontWeight.Bold); Text(com.enricomika.prodraw.BuildConfig.VERSION_NAME, Modifier.alignByBaseline(), fontSize = 12.sp, color = skin.dim) } }
-            else PillRow { PillButton(Icons.Back, "Torna alla galleria") { done(); ed.stackOpen = null }; Text(ed.stacks[stack] ?: "Pila", Modifier.widthIn(max = 150.dp).padding(start = 4.dp, end = 16.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            Box(Modifier.weight(1f))
+            // I pulsanti prendono il loro posto per primi: con i caratteri grandi, su un telefono è il titolo ad accorciarsi.
+            val grown = androidx.compose.ui.platform.LocalDensity.current.fontScale; val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+            Box(Modifier.weight(1f)) { if (stack == null) Row(Modifier.pillSurface().padding(start = 9.dp, end = if (roomy || grown < 1.6f) 20.dp else 9.dp, top = 9.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { AppIcon(34.dp); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { if (roomy || grown < 1.6f) Text("ProDraw", Modifier.alignByBaseline(), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); if (roomy || grown < 1.2f) Text(com.enricomika.prodraw.BuildConfig.VERSION_NAME, Modifier.alignByBaseline(), fontSize = 12.sp, color = skin.dim) } }
+            else PillRow { PillButton(Icons.Back, "Torna alla galleria") { done(); ed.stackOpen = null }; Text(ed.stacks[stack] ?: "Pila", Modifier.widthIn(max = 150.dp).padding(start = 4.dp, end = 16.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             PillRow { if (ed.artworks.isNotEmpty()) PillButton(Icons.Pick, "Scegli più disegni", picking) { if (picking) done() else picking = true }; PillButton(Icons.Gear, "Impostazioni") { ed.setup = Setup.PREFS }; PillButton(Icons.Image, "Importa un file") { import.launch(arrayOf("*/*")) }; PillButton(Icons.Plus, "Nuova tela", true) { create = true } } }
         if (picking) { val some = picked.isNotEmpty(); val multi = picked.size > 1
             Column(Modifier.align(Alignment.BottomCenter).padding(14.dp).pillSurface(RoundedCornerShape(28.dp)).padding(10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
@@ -119,6 +124,7 @@ private fun ExportMany(ed: Editor, l: List<Artwork>, m: Modifier, close: () -> U
         Text("Tocca un formato per condividere, la freccia per salvare. I modelli 3D escono in GLB; nel PDF unico entra la loro anteprima.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), fontSize = 12.sp, color = skin.dim) }
 }
 
+private fun ago(t: Long) = android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
 private fun count(n: Int) = if (n == 1) "1 disegno" else "$n disegni"
 
 @Composable
@@ -126,19 +132,19 @@ private fun DeleteDialog(title: String, n: Int, close: () -> Unit, ok: () -> Uni
 
 @Composable
 private fun Sheet(a: Artwork, modifier: Modifier) { val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, a.thumb.path, a.modified) { value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(a.thumb.path)?.asImageBitmap() } }
-    Box(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFBFBFC6)).border(1.dp, Color(0x55808088), RoundedCornerShape(20.dp))) { img?.let { Image(it, a.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } } }
+    Box(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFBFBFC6)).border(1.dp, Color(0x55808088), RoundedCornerShape(20.dp))) { img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } } }
 
 private fun Artwork.shape() = (w.toFloat() / h).coerceIn(.4f, 2.5f)
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.Tick(on: Boolean) = Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) skin.accent else skin.pill).border(1.5.dp, if (on) skin.accent else skin.dim, androidx.compose.foundation.shape.CircleShape), Alignment.Center) { if (on) androidx.compose.material3.Icon(Icons.Check, "Scelto", Modifier.size(18.dp), tint = skin.onAccent) }
+private fun androidx.compose.foundation.layout.BoxScope.Tick(on: Boolean) = Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) skin.accent else skin.pill).border(1.5.dp, if (on) skin.accent else skin.dim, androidx.compose.foundation.shape.CircleShape), Alignment.Center) { if (on) androidx.compose.material3.Icon(Icons.Check, null, Modifier.size(18.dp), tint = skin.onAccent) }
 
 @Composable
 private fun Card(ed: Editor, a: Artwork, picking: Boolean, on: Boolean, pick: () -> Unit, hold: () -> Unit, lift: () -> Unit, look: () -> Unit, move: () -> Unit) {
     var menu by remember { mutableStateOf(false) }; var rename by remember { mutableStateOf(false) }; var del by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f), Alignment.Center) {
-            Sheet(a, Modifier.aspectRatio(a.shape(), a.h > a.w).dragOut(a.id, lift) { ed.parcel(a) }.combinedClickable(onLongClick = hold, onClick = { if (picking) pick() else ed.open(a.id, ed.carried != null) }))
+            Sheet(a, Modifier.aspectRatio(a.shape(), a.h > a.w).dragOut(a.id, lift) { ed.parcel(a) }.combinedClickable(role = Role.Button, onClickLabel = if (picking) "Scegli" else "Apri", onLongClickLabel = "Scegli insieme ad altri", onLongClick = hold, onClick = { if (picking) pick() else ed.open(a.id, ed.carried != null) }).semantics { contentDescription = "${a.name}, ${a.w} per ${a.h} pixel, modificato ${ago(a.modified)}"; if (picking) selected = on })
             if (picking) Tick(on)
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { if (!picking) PillRow { PillButton(Icons.More, "Opzioni di ${a.name}", size = 28.dp) { menu = true } }
                 DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 210.dp)) { MenuRow(Icons.Eye, "Anteprima") { menu = false; look() }; MenuRow(Icons.Pencil, "Rinomina") { menu = false; rename = true }; MenuRow(Icons.Copy, "Duplica") { menu = false; ed.duplicate(a.id) }
@@ -154,7 +160,7 @@ private fun Card(ed: Editor, a: Artwork, picking: Boolean, on: Boolean, pick: ()
 private fun StackCard(ed: Editor, s: Item.Many, picking: Boolean, on: Boolean, hold: () -> Unit, pick: () -> Unit) {
     var menu by remember { mutableStateOf(false) }; var rename by remember { mutableStateOf(false) }; var del by remember { mutableStateOf(false) }; val ids = s.list.map { it.id }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).combinedClickable(onLongClick = hold, onClick = { if (picking) pick() else ed.stackOpen = s.id }), Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).combinedClickable(role = Role.Button, onClickLabel = if (picking) "Scegli" else "Apri", onLongClickLabel = "Scegli insieme ad altri", onLongClick = hold, onClick = { if (picking) pick() else ed.stackOpen = s.id }).semantics { contentDescription = "Pila “${s.name}”, ${count(s.list.size)}"; if (picking) selected = on }, Alignment.Center) {
             s.list.take(3).withIndex().reversed().forEach { (i, a) -> Sheet(a, Modifier.fillMaxSize(.8f).wrapContentSize().aspectRatio(a.shape(), a.h > a.w).graphicsLayer { rotationZ = listOf(0f, 7f, -7f)[i]; translationX = listOf(0f, 7f, -7f)[i].dp.toPx() }) }
             if (picking) Tick(on)
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { if (!picking) PillRow { PillButton(Icons.More, "Opzioni di ${s.name}", size = 28.dp) { menu = true } }
@@ -182,7 +188,7 @@ private fun NewCanvas(ed: Editor, close: () -> Unit) {
             mine.let { f -> if (f != null) Chip("Togli “${f.name}” dai tuoi formati", icon = Icons.Trash) { ed.removeFormat(f); mine = null } else Chip("Salva questo formato", icon = Icons.Save, enabled = ok) { naming = true } }
             Label("Oppure un solido 3D da dipingere"); Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { for (s in com.enricomika.prodraw.engine.Solids.entries) Chip(s.label, icon = Icons.Cube) { close(); ed.createModel(s) } }
             Text("I tuoi modelli OBJ, GLB, glTF, STL e USDZ si aprono con Importa.", fontSize = 12.sp, color = skin.dim)
-            Label("Sfondo"); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (c in listOf(0xFFFFFFFF, 0xFFF6EFE2, 0xFFB9B9C0, 0xFF24242A).map { it.toInt() }) Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(c)).border(if (c == bg) 3.dp else 1.dp, if (c == bg) skin.accent else skin.line, androidx.compose.foundation.shape.CircleShape).combinedClickable { bg = c; mine = null }) }
+            Label("Sfondo"); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (c in listOf(0xFFFFFFFF, 0xFFF6EFE2, 0xFFB9B9C0, 0xFF24242A).map { it.toInt() }) Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(c)).border(if (c == bg) 3.dp else 1.dp, if (c == bg) skin.accent else skin.line, androidx.compose.foundation.shape.CircleShape).combinedClickable { bg = c; mine = null }.semantics { contentDescription = com.enricomika.prodraw.io.Tints.name(c); chosen(c == bg) }) }
             SpacePicker(ed, space) { space = it; mine = null }; DepthPicker(ed, depth) { depth = it; mine = null }
             Text(if (ok) "Fino a $layers livelli su questo dispositivo" else "Ogni lato deve essere tra 16 e $lim pixel", fontSize = 13.sp, color = if (ok) skin.dim else skin.danger)
         } })

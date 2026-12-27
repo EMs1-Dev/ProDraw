@@ -1,5 +1,9 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -50,10 +54,11 @@ fun GradientEditor(ed: Editor) { val stops = ed.gradient; val cur by rememberUpd
     fun brush(s: List<Pair<Float, Int>>) = Brush.horizontalGradient((0..32).map { show(Curve.colorAt(s, it / 32f)) })
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { val mine = ed.myGradients
         for (g in mine + Editor.gradients) Column(horizontalAlignment = Alignment.CenterHorizontally) { val on = g.stops == stops; val own = g in mine
-            Canvas(Modifier.size(72.dp, 36.dp).clip(RoundedCornerShape(18.dp)).border(if (on) 2.5.dp else 1.dp, if (on) accent else skin.line, RoundedCornerShape(18.dp)).combinedClickable(onLongClickLabel = if (own) "Elimina la sfumatura" else null, onLongClick = if (own) ({ ed.dropGradient(g) }) else null) { sel = -1; ed.chooseGradient(g.stops) }.semantics { contentDescription = "Sfumatura ${g.name}" }) { drawRect(brush(g.stops)) }
-            Text(g.name, fontSize = 11.sp, color = skin.dim) } }
+            Canvas(Modifier.size(72.dp, 36.dp).clip(RoundedCornerShape(18.dp)).border(if (on) 2.5.dp else 1.dp, if (on) accent else skin.line, RoundedCornerShape(18.dp)).combinedClickable(onLongClickLabel = if (own) "Elimina la sfumatura" else null, onLongClick = if (own) ({ ed.dropGradient(g) }) else null) { sel = -1; ed.chooseGradient(g.stops) }.semantics { contentDescription = "Sfumatura ${g.name}"; chosen(on) }) { drawRect(brush(g.stops)) }
+            Text(g.name, Modifier.clearAndSetSemantics { }, fontSize = 11.sp, color = skin.dim) } }
     var hit by remember { mutableStateOf(-1) }
-    Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Colori della sfumatura" }.track(onStart = { p, s -> val pad = s.height / 2f; val x = ((p.x - pad) / (s.width - s.height)).coerceIn(0f, 1f); val c = cur; val i = c.indices.minBy { abs(c[it].first - x) }
+    Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Colori della sfumatura"; stateDescription = stops.joinToString(", ") { com.enricomika.prodraw.io.Tints.name(it.second) }
+        customActions = stops.mapIndexed { i, (x, c) -> act("Modifica ${com.enricomika.prodraw.io.Tints.name(c)}, al ${Math.round(x * 100)}%") { sel = i } } + listOfNotNull(act("Aggiungi un colore a metà") { ed.chooseGradient(cur + (.5f to Curve.colorAt(cur, .5f))); sel = cur.size }.takeIf { stops.size < 10 }) }.track(onStart = { p, s -> val pad = s.height / 2f; val x = ((p.x - pad) / (s.width - s.height)).coerceIn(0f, 1f); val c = cur; val i = c.indices.minBy { abs(c[it].first - x) }
         hit = if (abs(c[i].first - x) * (s.width - s.height) < pad) i else if (c.size < 10) { ed.chooseGradient(c + (x to Curve.colorAt(c, x))); c.size } else -1; sel = hit }) { p, s ->
         val c = cur; if (hit !in c.indices) return@track
         if ((p.y < -s.height || p.y > s.height * 2) && c.size > 2) { val h = hit; hit = -1; sel = -1; ed.chooseGradient(c.filterIndexed { k, _ -> k != h }) }

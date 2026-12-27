@@ -112,6 +112,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
     val settings = a.settings
     val profiles = a.profiles
     var haptic: () -> Unit = {}
+    var sound: (Cue) -> Unit = {}
+    private fun cue(c: Cue) { if (prefs.sounds) sound(c) }
 
     // ---- galleria ----
     var artworks by mutableStateOf<List<Artwork>>(emptyList()); private set
@@ -136,7 +138,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var mode by mutableStateOf(Mode.DRAW); private set
     var panel by mutableStateOf<Panel?>(null)
     var fullscreen by mutableStateOf(false)
-    var message by mutableStateOf<String?>(null)
+    private var messageState by mutableStateOf<String?>(null)
+    var message: String? get() = messageState; set(m) { messageState = m; if (m != null) cue(Cue.of(m)) }
     private var flat by mutableStateOf(View2D())
     /** Dallo schermo alla tela. Guardando un modello 3D si dipinge in pixel dello schermo. */
     val view get() = if (solid) DIRECT else flat
@@ -202,7 +205,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var filling by mutableStateOf(false); private set
     val smudging get() = tool == Tool.SMUDGE
 
-    private fun applyTheme() { engine.background = if (prefs.light) floatArrayOf(.84f, .84f, .86f) else floatArrayOf(.082f, .082f, .094f); engine.veil = prefs.veil; engine.requestFrame() }
+    private fun applyTheme() { engine.background = if (prefs.light) floatArrayOf(.84f, .84f, .86f) else floatArrayOf(.082f, .082f, .094f); engine.veil = prefs.veil; engine.hand = com.enricomika.prodraw.engine.Hand(prefs.motion, prefs.motionBack, prefs.tipStart); if (!prefs.oneFinger) navigate(Nav.DRAW); engine.requestFrame() }
 
     val cfg get() = trialCfg?.takeIf { trying != null } ?: tools.getValue(tool)
     val brush get() = trying ?: brushOf(cfg.brush)
@@ -451,6 +454,10 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Lasciato a metà strada. */
     fun tintCancel() { tintJob?.cancel(); tintDrag = null; if (tintHeld != null) { tintHeld = null; panel = null } }
     fun chooseColor(c: Int) { color = c or (255 shl 24); settings.color = toShared(color) }
+    fun colorName(c: Int) = com.enricomika.prodraw.io.Tints.name(toShared(c))
+    /** Come scegliere un colore, ma dicendone il nome a chi lo ha chiesto. */
+    fun tellTint(c: Int) { chooseTint(c); tell(c) }
+    private fun tell(c: Int) { if (prefs.tellColor) message = colorName(c) }
     fun swapColor() { val p = previousColor; previousColor = color; chooseColor(p) }
     /** La tavolozza che si vede anche nelle altre schede del colore. */
     val palette get() = palettes.firstOrNull { it.main }
@@ -465,7 +472,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private fun useColor() { if (usedColor == color) return; if (usedColor != 0) previousColor = usedColor; usedColor = color; history = (listOf(color) + history.filter { it != color }).take(10); settings.history = history.map(::toShared) }
 
     fun pickAt(s: V, c: V) {  loupe = Loupe(s, loupe?.color ?: color); engine.pick(c.x, c.y, prefs.pickLayer) { if (loupe != null || picking) loupe = Loupe(s, it) } }
-    fun pickEnd() { loupe?.let { if (onMaterial) setFinish((it.color shr 16 and 255) / 255f, (it.color shr 8 and 255) / 255f) else chooseColor(it.color) }; loupe = null; picking = false }
+    fun pickEnd() { loupe?.let { if (onMaterial) setFinish((it.color shr 16 and 255) / 255f, (it.color shr 8 and 255) / 255f) else { chooseColor(it.color); tell(it.color) } }; loupe = null; picking = false }
     fun pickCancel() { loupe = null }
     /** Dal colore dell'immagine a quello del livello attivo e viceversa, anche con la lente aperta. */
     fun pickFrom(layer: Boolean) { prefs = prefs.copy(pickLayer = layer); loupe?.let { pickAt(it.at, view.toCanvas(it.at.x, it.at.y)) } }
@@ -504,6 +511,16 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun pan(d: V) = if (solid) turn(V(0f, 0f), d, 1f, !camPan) else moveView(flat.gesture(V(0f, 0f), d, 1f, 0f))
     /** Barra spaziatrice premuta: si sposta la tela invece di disegnare. */
     var panning = false
+    /** Cosa fa un dito sulla tela, quando lo si è scelto dalla pillola dei comandi a un dito. */
+    var nav by mutableStateOf(Nav.DRAW); private set
+    fun navigate(n: Nav) { nav = if (n == nav) Nav.DRAW else n; navRay = null }
+    /** Il dito che ingrandisce: una linea lo unisce al centro. */
+    var navRay by mutableStateOf<V?>(null)
+    /** Un dito che si allontana dal centro ingrandisce, avvicinandosi riduce; girandogli attorno gira anche la tela. */
+    fun reel(from: V, to: V, turn: Float) { val c = middle; val least = min(screen.first, screen.second) * .06f; val k = max(least, (to - c).len) / max(least, (from - c).len); navRay = to; if (solid) zoom(k) else moveView(view.gesture(c, c, k, turn)) }
+    val middle get() = V(screen.first / 2f, screen.second / 2f)
+    var fingerSpot by mutableStateOf(settings.fingerSpot); private set
+    fun fingerAt(p: Pair<Float, Float>) { fingerSpot = p; settings.fingerSpot = p }
 
     // ---- modello 3D ----
     private var mesh: Mesh? = null
@@ -869,8 +886,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
         val t = if (eraser) Tool.ERASER else tool; val c = if (t == tool) cfg else tools.getValue(t); val b = if (t == tool) brush else brushOf(c.brush); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); if (library.any { it.id == c.brush }) useBrush(c.brush)
         engine.strokeBegin(t, b, diameter(t, d), b.alpha(c.opacity), inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second, spin = if (solid) 0f else view.rot)
     }
-    fun undo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
-    fun redo() { stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
+    fun undo() { if (prefs.sounds) cue(if (mode == Mode.FILTER || (if (mode == Mode.TRANSFORM) boxUndo else engine.state.value.canUndo)) Cue.TICK else Cue.NO); stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
+    fun redo() { if (prefs.sounds) cue(if (mode == Mode.FILTER || (if (mode == Mode.TRANSFORM) boxRedo else engine.state.value.canRedo)) Cue.TICK else Cue.NO); stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
     fun showClipboard() { if (mode == Mode.DRAW || mode == Mode.SELECT) panel = Panel.CLIPBOARD }
 
     // clona: il disco segna da dove si copia e segue il tratto

@@ -2,6 +2,27 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.13 - 2026-12-27
+
+### Novità
+- **Scheda Accessibilità**, nelle impostazioni e nel pannello Azioni: riunisce gli aiuti per vedere, toccare e sentire. Ci si arriva anche dal benvenuto.
+- **Comandi a un dito**: una pillola da trascinare dove si vuole, con annulla, ripeti, ingrandisci, sposta e adatta. Con Ingrandisci attivo un dito che si allontana dal centro avvicina la tela, e girandogli attorno la ruota. Intanto il dito non dipinge; la penna sì.
+- **Lettura dello schermo**: pulsanti, cursori, colori, livelli, pennelli, fotogrammi e disegni della galleria si presentano per nome e dicono il loro stato. Ciò che si fa trascinando o tenendo premuto ha un'azione corrispondente: riordinare livelli, pennelli e colori, regolare curve, sfumature e luci, spostare e ruotare una trasformazione.
+- **Contrasto alto** per il tema chiaro e per quello scuro. Si accende anche da sé, da Android 14, quando lo chiede il sistema.
+- **Testi ingranditi**: righe, schede e cursori crescono con la dimensione scelta nel dispositivo. Se è molto grande, tenendo premuta un'icona se ne vede il nome in grande.
+- **Nome del colore** in un avviso, prendendolo con il contagocce o da una tavolozza.
+- **Suoni di conferma**: un'azione riuscita, una che non si può fare, un gesto riconosciuto.
+- **Filtro del movimento per tutti i pennelli**, con quanta espressione conservare, e **partenza del tratto** dalla media dei primi punti, per la punta che trema mentre si appoggia.
+- **Tocco tollerante** nei menu: conta il primo punto toccato, e un dito che scivola o un tocco ripetuto non fanno scattare altro.
+- **Tastiera**: F6 passa dalla tela ai pulsanti e ritorno; lì Tab e le frecce scorrono i comandi e regolano i cursori.
+- **Sposta su e giù** nelle opzioni dei livelli, con i comandi a un dito accesi, e nel menu delle tavolozze.
+
+### Cambiato
+- I cursori delle componenti di colore, a voce, si chiamano per intero: Tinta, Saturazione, Luminosità, Rosso, Verde, Blu.
+
+### Problemi risolti
+- Aprendo il pannello dei colori l'interfaccia poteva fermarsi per un momento: il disco ora si calcola molto più in fretta.
+
 ## 0.12 - 2026-12-27
 
 ### Novità

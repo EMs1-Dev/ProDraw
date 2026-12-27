@@ -15,6 +15,16 @@ enum class Act(val label: String) {
     companion object { val quickDefaults = listOf(NEW_LAYER, MIRROR, COPY, PASTE, CLEAR, MERGE_DOWN) }
 }
 
+/** Un dito sulla tela: disegna come sempre, oppure la sposta o la ingrandisce. */
+enum class Nav { DRAW, MOVE, ZOOM }
+
+/** I suoni di conferma: un'azione riuscita, una che non si può fare, un gesto riconosciuto. */
+enum class Cue { OK, NO, TICK;
+    companion object { private val bad = Regex("\\b[Nn]on\\b|[Bb]loccat|massimo|[Nn]ascosto|[Ss]ervono|[Tt]roppi|Ci stanno|Gli effetti si|Prima |vuota\\b|[Nn]essun")
+        private val good = Regex("^Privato|nel cestino|^Si vede|^Colore")
+        /** Dal testo di un avviso a come suona. */
+        fun of(m: String) = if (bad.containsMatchIn(m) && !good.containsMatchIn(m)) NO else OK } }
+
 /** Un menu rapido: sei azioni attorno al punto toccato. */
 data class Quick(val name: String, val acts: List<Act> = Act.quickDefaults)
 

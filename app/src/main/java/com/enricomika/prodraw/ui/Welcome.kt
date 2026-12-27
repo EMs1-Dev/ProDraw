@@ -68,7 +68,7 @@ fun WelcomeScreen(ed: Editor) { val p = ed.prefs; BackHandler { ed.closeWelcome(
                 SwitchRow("Barra laterale a destra", p.sideRight, "Comoda se disegni con la sinistra") { ed.prefs = ed.prefs.copy(sideRight = it) }
                 SwitchRow("Interfaccia chiara", p.light) { ed.prefs = ed.prefs.copy(light = it) }
                 Text("Questa è la versione ${BuildConfig.VERSION_NAME}, ancora in prova: esporta una copia dei disegni a cui tieni.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
-            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Chip("Vedi tutti i gesti", icon = Icons.Hand) { ed.closeWelcome(); ed.setup = Setup.HELP }; Chip("Inizia a disegnare", true, Icons.Check) { ed.closeWelcome() } } } }
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Chip("Accessibilità", icon = Icons.Eye) { ed.closeWelcome(); ed.setup = Setup.ACCESS }; Chip("Vedi tutti i gesti", icon = Icons.Hand) { ed.closeWelcome(); ed.setup = Setup.HELP }; Chip("Inizia a disegnare", true, Icons.Check) { ed.closeWelcome() } } } }
 }
 
 /** Le novità, in basso sopra la galleria. */
@@ -93,13 +93,13 @@ fun ArrivedDialog(ed: Editor, l: List<android.net.Uri>) = androidx.compose.mater
 // ==== Impostazioni dalla galleria ====
 
 /** Solo ciò che non dipende da una tela aperta. */
-enum class Setup(val label: String) { PREFS("Preferenze"), HELP("Gesti"), KEYS("Tastiera"), INFO("Informazioni") }
+enum class Setup(val label: String) { PREFS("Preferenze"), ACCESS("Accessibilità"), HELP("Gesti"), KEYS("Tastiera"), INFO("Informazioni") }
 
 @Composable
 fun SetupScreen(ed: Editor) = Popup(ed.setup, close = { ed.setup = null }) { tab, m ->
         PanelCard(m.widthIn(max = 520.dp).fillMaxHeight(.94f), "Impostazioni", trailing = { PillButton(Icons.Close, "Chiudi le impostazioni", size = 38.dp) { ed.setup = null } }) {
             Chips(Setup.entries, tab, { it.label }) { ed.setup = it }
-            androidx.compose.runtime.key(tab) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { when (tab) { Setup.PREFS -> PrefsTab(ed); Setup.HELP -> GesturesTab(ed); Setup.KEYS -> KeysTab(); Setup.INFO -> InfoTab(ed) } } } } }
+            androidx.compose.runtime.key(tab) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { when (tab) { Setup.PREFS -> PrefsTab(ed); Setup.ACCESS -> AccessTab(ed); Setup.HELP -> GesturesTab(ed); Setup.KEYS -> KeysTab(); Setup.INFO -> InfoTab(ed) } } } } }
 
 @Composable
 private fun InfoTab(ed: Editor) = Column(Modifier.padding(6.dp), Arrangement.spacedBy(14.dp)) { val uri = LocalUriHandler.current; fun open(u: String) { runCatching { uri.openUri(u) }.onFailure { ed.message = "Nessuna app può aprire il collegamento" } }

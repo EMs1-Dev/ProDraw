@@ -1,5 +1,10 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import com.enricomika.prodraw.engine.Space
 import com.enricomika.prodraw.engine.Node
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -107,6 +112,11 @@ private fun dropAt(rows: List<Line>, i: Int, pos: Float, side: Int): Drop {
     return Drop(lo?.parent ?: 0, lo?.id, null, k)
 }
 
+/** Un posto più su ([by] -1) o più giù (1), come trascinandolo di una riga; dal bordo di un gruppo se ne esce. */
+internal fun shift(ed: Editor, id: Int, by: Int): Boolean { val d = ed.engine.state.value.doc ?: return false; val rows = lines(d.tree, 0, id); val i = rows.indexOfFirst { it.node.id == id }; if (i < 0) return false; val up = rows[i].node.parent
+    val t = if (i + by in rows.indices) dropAt(rows, i, i + by * .6f, 0) else if (up != 0) Drop(d.groupOf(up)?.parent ?: 0, null, null, null) else return false
+    ed.engine.place(listOf(id), t.parent, t.below); return true }
+
 @Composable
 fun LayersPanel(ed: Editor, modifier: Modifier) {
     val st by ed.engine.state.collectAsState(); val thumbs by ed.engine.thumbs.collectAsState(); val doc = st.doc ?: return; val e = ed.engine; val paint = LocalPaint.current
@@ -152,21 +162,21 @@ fun LayersPanel(ed: Editor, modifier: Modifier) {
                 Chip("Raggruppa", icon = Icons.Folder, enabled = some) { go { e.groupNodes(ids) } }; Chip("Trasforma", icon = Icons.Transform, enabled = some) { ed.startTransform(); go {} }
                 Chip("Porta in un altro disegno", icon = Icons.Hand, enabled = some) { ed.carry(ids); multi = false }; Chip("Unisci", icon = Icons.Merge, enabled = ids.size > 1) { go { e.mergeNodes(ids) } }; Chip("Elimina", icon = Icons.Trash, danger = true, enabled = some) { go { e.deleteNodes(ids) } } } }
         else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(skin.raised).padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp, 34.dp).clip(RoundedCornerShape(10.dp)).background(paint(doc.background)).border(1.dp, skin.line, RoundedCornerShape(10.dp)).clickable { val c = ed.color; e.edit("bg") { it.copy(background = c, backgroundVisible = true) } }.semantics { contentDescription = "Usa il colore attuale come sfondo" })
+            Box(Modifier.size(46.dp, 34.dp).clip(RoundedCornerShape(10.dp)).background(paint(doc.background)).border(1.dp, skin.line, RoundedCornerShape(10.dp)).clickable { val c = ed.color; e.edit("bg") { it.copy(background = c, backgroundVisible = true) } }.semantics { contentDescription = "Usa il colore attuale come sfondo"; stateDescription = ed.colorName(doc.background) })
             Column(Modifier.weight(1f)) { Text("Sfondo", fontSize = 14.sp); Text("Tocca il riquadro per usare il colore attuale", fontSize = 11.sp, color = skin.dim) }
             PillButton(if (doc.backgroundVisible) Icons.Eye else Icons.EyeOff, "Mostra o nascondi lo sfondo", size = 36.dp) { e.edit { it.copy(backgroundVisible = !it.backgroundVisible) } } }
     }
 }
 
 @Composable
-private fun GroupRow(ed: Editor, b: Node.Branch, on: Boolean, picked: Boolean, into: Boolean, onClick: () -> Unit, swipe: Modifier, grip: Modifier) { val s = skin; val sh = RoundedCornerShape(18.dp); val g = b.group
-    Row(Modifier.fillMaxWidth().height(56.dp).clip(sh).background(if (picked) s.accent.copy(alpha = .16f) else s.raised).border(if (on || picked || into) 1.5.dp else 0.dp, if (into) s.accent else if (picked) s.accent.copy(alpha = .7f) else if (on) s.dim else Color.Transparent, sh).then(swipe).clickable(onClick = onClick).padding(horizontal = 7.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+private fun GroupRow(ed: Editor, b: Node.Branch, on: Boolean, picked: Boolean, into: Boolean, onClick: () -> Unit, swipe: Modifier, grip: Modifier) { val s = skin; val tasks = rowActions(ed, b.id, picked); val sh = RoundedCornerShape(18.dp); val g = b.group
+    Row(Modifier.fillMaxWidth().height(tall(56.dp)).clip(sh).background(if (picked) s.accent.copy(alpha = .16f) else s.raised).border(if (on || picked || into) 1.5.dp else 0.dp, if (into) s.accent else if (picked) s.accent.copy(alpha = .7f) else if (on) s.dim else Color.Transparent, sh).then(swipe).clickable(role = Role.Button, onClick = onClick).semantics { chosen(picked); customActions = tasks }.padding(horizontal = 7.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         PillButton(if (g.open) Icons.Down else Icons.Next, if (g.open) "Chiudi ${g.name}" else "Apri ${g.name}", size = 34.dp) { ed.engine.touch { it.updateGroup(g.id) { x -> x.copy(open = !x.open) } } }
-        Icon(Icons.Folder, null, Modifier.size(22.dp), tint = s.accent)
+        Icon(Icons.Folder, "Gruppo", Modifier.size(22.dp), tint = s.accent)
         Column(Modifier.weight(1f)) { Text(g.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold); val n = b.leaves().size
             Text(listOfNotNull(if (n == 1) "1 livello" else "$n livelli", g.blend?.label, "${(g.opacity * 100).roundToInt()}%".takeIf { g.opacity < 1f }).joinToString(" · "), fontSize = 11.sp, color = s.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        PillButton(if (g.visible) Icons.Eye else Icons.EyeOff, if (g.visible) "Nascondi ${g.name}" else "Mostra ${g.name}", size = 34.dp, tint = if (g.visible) null else s.dim, onLong = { ed.solo(g.id) }) { ed.engine.edit { it.updateGroup(g.id) { x -> x.copy(visible = !x.visible) } } }
-        Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, "Trascina per riordinare", Modifier.size(18.dp), tint = s.dim) }
+        PillButton(if (g.visible) Icons.Eye else Icons.EyeOff, if (g.visible) "Nascondi ${g.name}" else "Mostra ${g.name}", size = 34.dp, tint = if (g.visible) null else s.dim, onLong = { ed.solo(g.id) }, longLabel = "Mostra solo questo") { ed.engine.edit { it.updateGroup(g.id) { x -> x.copy(visible = !x.visible) } } }
+        Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, null, Modifier.size(18.dp), tint = s.dim) }
     }
 }
 
@@ -178,29 +188,33 @@ private fun GroupOptions(ed: Editor, b: Node.Branch, hasBelow: Boolean) { val e 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip("Trasforma tutto", icon = Icons.Transform) { ed.startTransform(listOf(g.id)) }; Chip("Duplica", icon = Icons.Copy) { e.duplicateLayer(g.id) }; Chip("Porta in un altro disegno", icon = Icons.Hand) { ed.carry(listOf(g.id)) }
             Chip("Unisci in un livello", icon = Icons.Merge) { e.flattenGroup(g.id) }; if (hasBelow) Chip("Raggruppa col sotto", icon = Icons.Folder) { e.combineDown(g.id) }
+            if (ed.prefs.oneFinger) { Chip("Sposta su", icon = Icons.Up) { shift(ed, g.id, -1) }; Chip("Sposta giù", icon = Icons.Down) { shift(ed, g.id, 1) } }
             Chip("Separa", icon = Icons.Layers) { e.ungroup(g.id) }; Chip("Rinomina", icon = Icons.Pencil) { rename = true }; Chip("Elimina", icon = Icons.Trash, danger = true) { e.deleteLayer(g.id) } }
     }
     if (rename) NameDialog("Nome del gruppo", g.name, { rename = false }) { n -> e.edit { it.updateGroup(g.id) { x -> x.copy(name = n) } } }
 }
 
+/** Ciò che su una riga si fa trascinando o scorrendo. */
+private fun rowActions(ed: Editor, id: Int, picked: Boolean) = listOf(act("Sposta su") { shift(ed, id, -1) }, act("Sposta giù") { shift(ed, id, 1) }, act(if (picked) "Togli dalla scelta" else "Scegli insieme ad altri") { ed.picked = if (id in ed.picked) ed.picked - id else ed.picked + id }, act("Porta in un altro disegno") { ed.carry(listOf(id)) })
+
 @Composable
 private fun LayerRow(ed: Editor, l: Layer, active: Boolean, maskActive: Boolean, picked: Boolean, faded: Boolean, thumb: Bitmap?, mask: Bitmap?, onClick: () -> Unit, swipe: Modifier, grip: Modifier) {
-    val s = skin; val sh = RoundedCornerShape(18.dp)
-    Row(Modifier.fillMaxWidth().padding(start = if (l.clip) 16.dp else 0.dp).height(56.dp).clip(sh).alpha(if (faded) .55f else 1f).background(if (active) s.accent.copy(alpha = .22f) else if (picked) s.accent.copy(alpha = .16f) else s.raised).border(if (active || picked) 1.5.dp else 0.dp, if (active) s.accent else if (picked) s.accent.copy(alpha = .7f) else Color.Transparent, sh).then(swipe).clickable(onClick = onClick).padding(horizontal = 7.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    val s = skin; val sh = RoundedCornerShape(18.dp); val tasks = rowActions(ed, l.id, picked)
+    Row(Modifier.fillMaxWidth().padding(start = if (l.clip) 16.dp else 0.dp).height(tall(56.dp)).clip(sh).alpha(if (faded) .55f else 1f).background(if (active) s.accent.copy(alpha = .22f) else if (picked) s.accent.copy(alpha = .16f) else s.raised).border(if (active || picked) 1.5.dp else 0.dp, if (active) s.accent else if (picked) s.accent.copy(alpha = .7f) else Color.Transparent, sh).then(swipe).clickable(role = Role.Button, onClickLabel = if (active) "Apri le opzioni" else "Rendi attivo", onClick = onClick).semantics { chosen(active || picked); stateDescription = listOfNotNull(if (active) "attivo" else null, if (picked) "scelto" else null, if (!l.visible) "nascosto" else null).joinToString(", ").ifEmpty { "visibile" }; customActions = tasks }.padding(horizontal = 7.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (l.clip) Icon(Icons.Clip, "Maschera di ritaglio", Modifier.size(16.dp), tint = s.dim)
-        Thumb(thumb, active && !maskActive && l.mask != null, Modifier.dragOut(l) { ed.parcel(l, thumb) }) { if (l.mask == null) onClick() else ed.engine.touch { it.copy(activeId = l.id, editMask = false) } }
-        if (l.mask != null) Thumb(mask, maskActive, Modifier.alpha(if (l.maskOn) 1f else .4f)) { ed.engine.touch { it.copy(activeId = l.id, editMask = true) } }
+        Thumb(thumb, active && !maskActive && l.mask != null, Modifier.dragOut(l) { ed.parcel(l, thumb) }, if (l.mask == null) null else "Dipingi su “${l.name}”") { if (l.mask == null) onClick() else ed.engine.touch { it.copy(activeId = l.id, editMask = false) } }
+        if (l.mask != null) Thumb(mask, maskActive, Modifier.alpha(if (l.maskOn) 1f else .4f), "Dipingi sulla maschera di “${l.name}”") { ed.engine.touch { it.copy(activeId = l.id, editMask = true) } }
         Column(Modifier.weight(1f)) {
             Text(l.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
             val info = listOfNotNull(l.blend.label.takeIf { l.blend != Blend.NORMAL }, "${(l.opacity * 100).roundToInt()}%".takeIf { l.opacity < 1f }, "testo".takeIf { l.text != null }, "materiale".takeIf { l.material }, "bloccato".takeIf { l.locked }, "privato".takeIf { l.secret }, "alfa".takeIf { l.alphaLock }, "riferimento".takeIf { l.reference }, "non assistito".takeIf { ed.guide.type != com.enricomika.prodraw.engine.GuideType.NONE && ed.guide.assist && !l.assist }).joinToString(" · ")
             if (info.isNotEmpty()) Text(info, fontSize = 11.sp, color = s.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        PillButton(if (l.visible) Icons.Eye else Icons.EyeOff, if (l.visible) "Nascondi ${l.name}" else "Mostra ${l.name}", size = 34.dp, tint = if (l.visible) null else s.dim, onLong = { ed.solo(l.id) }) { ed.engine.edit { it.update(l.id) { x -> x.copy(visible = !x.visible) } } }
-        Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, "Trascina per riordinare", Modifier.size(18.dp), tint = s.dim) }
+        PillButton(if (l.visible) Icons.Eye else Icons.EyeOff, if (l.visible) "Nascondi ${l.name}" else "Mostra ${l.name}", size = 34.dp, tint = if (l.visible) null else s.dim, onLong = { ed.solo(l.id) }, longLabel = "Mostra solo questo") { ed.engine.edit { it.update(l.id) { x -> x.copy(visible = !x.visible) } } }
+        Box(grip.size(26.dp, 40.dp), Alignment.Center) { Icon(Icons.Grip, null, Modifier.size(18.dp), tint = s.dim) }
     }
 }
 
 @Composable
-internal fun Thumb(b: Bitmap?, ring: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFBFBFC6)).border(if (ring) 2.dp else 0.dp, if (ring) skin.accent else Color.Transparent, RoundedCornerShape(12.dp)).clickable(onClick = onClick), Alignment.Center) { if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Fit) }
+internal fun Thumb(b: Bitmap?, ring: Boolean, modifier: Modifier = Modifier, label: String? = null, onClick: () -> Unit) = Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFBFBFC6)).border(if (ring) 2.dp else 0.dp, if (ring) skin.accent else Color.Transparent, RoundedCornerShape(12.dp)).then(if (label == null) Modifier.clearAndSetSemantics { } else Modifier.semantics { contentDescription = label; chosen(ring) }).clickable(onClick = onClick), Alignment.Center) { if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Fit) }
 
 @Composable
 private fun LayerOptions(ed: Editor, l: Layer, below: Node?) {
@@ -225,6 +239,7 @@ private fun LayerOptions(ed: Editor, l: Layer, below: Node?) {
             Chip("Inverti", icon = Icons.Invert) { e.invert() }
             Chip("Svuota", icon = Icons.Clear) { e.clearLayer() }
             Chip("Duplica", icon = Icons.Copy) { e.duplicateLayer(l.id) }; Chip("Porta in un altro disegno", icon = Icons.Hand) { ed.carry(listOf(l.id)) }
+            if (ed.prefs.oneFinger) { Chip("Sposta su", icon = Icons.Up) { shift(ed, l.id, -1) }; Chip("Sposta giù", icon = Icons.Down) { shift(ed, l.id, 1) } }
             if (hasBelow) { Chip("Unisci giù", icon = Icons.Merge) { e.mergeDown(l.id) }; Chip(if (below is Node.Branch) "Metti in ${below.name}" else "Raggruppa col sotto", icon = Icons.Folder) { e.combineDown(l.id) } }
             Chip("Rinomina", icon = Icons.Pencil) { rename = true }
             Chip("Elimina", icon = Icons.Trash, danger = true) { e.deleteLayer(l.id) }
@@ -376,7 +391,7 @@ fun CurveEditor(ed: Editor) {
     var ch by remember { mutableStateOf(0) }; val names = listOf("Tutti", "Rosso", "Verde", "Blu"); val cols = listOf(skin.text, Color(0xFFFF6B6B), Color(0xFF5BD18B), Color(0xFF6BA8FF)); val curves = ed.curves
     val bars = remember(ed.histogram, ch) { ed.histogram?.heights(if (ch == 0) listOf(0, 1, 2) else listOf(ch - 1)) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CurveBox(curves[ch], cols[ch], Modifier.size(190.dp), ch, draw = {
+        CurveBox(curves[ch], cols[ch], Modifier.size(190.dp), ch, label = "Curva: ${names[ch]}", draw = {
             // Sotto le curve, i colori del livello com'erano: tutti e tre insieme o quello che si sta ritoccando.
             bars?.forEachIndexed { i, b -> val p = androidx.compose.ui.graphics.Path().apply { moveTo(0f, size.height); b.forEachIndexed { n, v -> lineTo((n + .5f) / b.size * size.width, (1 - v) * size.height) }; lineTo(size.width, size.height); close() }; drawPath(p, cols[if (ch == 0) i + 1 else ch].copy(alpha = .38f)) }
             for (k in 0..3) if (k == ch || k == 0 || curves[k].size > 2) curveLine(com.enricomika.prodraw.engine.Curve.eval(curves[k]), cols[k].copy(alpha = if (k == ch) 1f else .35f)) }) { n -> ed.updateCurves(curves.mapIndexed { k, v -> if (k == ch) n else v }) }
@@ -386,7 +401,7 @@ fun CurveEditor(ed: Editor) {
 
 // ==== Azioni ====
 
-private enum class ATab(val label: String) { ADD("Aggiungi"), CANVAS("Tela"), SHARE("Esporta"), VIDEO("Video"), PREFS("Preferenze"), HELP("Gesti"), KEYS("Tastiera") }
+private enum class ATab(val label: String) { ADD("Aggiungi"), CANVAS("Tela"), SHARE("Esporta"), VIDEO("Video"), PREFS("Preferenze"), ACCESS("Accessibilità"), HELP("Gesti"), KEYS("Tastiera") }
 
 @Composable
 fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> Unit) {
@@ -426,6 +441,7 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
                     Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, f.label, f.note) { onExport(f, true) } }; PillButton(Icons.Save, "Salva ${f.label} sul dispositivo", size = 42.dp) { onExport(f, false) } }
                     if (f == Format.PDF) PdfPicker(ed); if (f == Format.GIF) SwitchRow("Retinatura nella GIF", ed.prefs.dither, "Imita con puntini i colori che mancano. Spenta, le zone restano piatte e il file pesa meno") { ed.prefs = ed.prefs.copy(dither = it) } } }
                 ATab.PREFS -> PrefsTab(ed)
+                ATab.ACCESS -> AccessTab(ed)
                 ATab.HELP -> GesturesTab(ed)
                 ATab.KEYS -> KeysTab()
             }

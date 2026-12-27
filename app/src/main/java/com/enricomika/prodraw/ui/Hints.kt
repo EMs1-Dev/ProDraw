@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -40,8 +41,10 @@ import kotlinx.coroutines.launch
 
 /** Nome dell'icona su cui è sospesa la penna. */
 object Hints {
-    class Hint(val owner: Any, val text: String, val at: Rect)
+    class Hint(val owner: Any, val text: String, val at: Rect, /** Tenendo premuto con i testi ingranditi: icona e nome in grande, al centro. */ val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val big: Boolean = false)
     var on = true
+    /** Da quanto ingrandiscono i testi in poi. */
+    const val LARGE = 1.3f
     var current by mutableStateOf<Hint?>(null); private set
     /** La penna è sopra una pillola: il contorno del pennello non serve. */
     var overUi by mutableStateOf(false)
@@ -53,7 +56,7 @@ object Hints {
 }
 
 @Composable
-fun Modifier.hoverName(label: String): Modifier {
+fun Modifier.hoverName(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null): Modifier { val large by rememberUpdatedState(androidx.compose.ui.platform.LocalDensity.current.fontScale >= Hints.LARGE); val pic by rememberUpdatedState(icon)
     val me = remember { Any() }; val at = remember { arrayOfNulls<LayoutCoordinates>(1) }; val scope = rememberCoroutineScope(); val text by rememberUpdatedState(label)
     DisposableEffect(Unit) { onDispose { Hints.hide(me) } }
     return onGloballyPositioned { at[0] = it }.pointerInput(Unit) {
@@ -62,7 +65,8 @@ fun Modifier.hoverName(label: String): Modifier {
             val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.firstOrNull() ?: continue
             when (e.type) {
                 PointerEventType.Enter, PointerEventType.Move -> if (job == null && Hints.on && !c.pressed && c.type != PointerType.Touch) job = scope.launch { delay(Hints.wait()); at[0]?.takeIf { it.isAttached }?.let { Hints.show(Hints.Hint(me, text, it.boundsInRoot())) } }
-                PointerEventType.Exit, PointerEventType.Press -> { job?.cancel(); job = null; Hints.hide(me) }
+                PointerEventType.Exit, PointerEventType.Press, PointerEventType.Release -> { job?.cancel(); job = null; Hints.hide(me)
+                    if (e.type == PointerEventType.Press && large) job = scope.launch { delay(380); at[0]?.takeIf { it.isAttached }?.let { Hints.show(Hints.Hint(me, text, it.boundsInRoot(), pic, true)) } } }
             }
         } }
     }
@@ -75,6 +79,8 @@ fun Modifier.hoverUi() = pointerInput(Unit) { awaitPointerEventScope { while (tr
 @Composable
 fun HintLayer() {
     val h = Hints.current ?: return; val s = skin
+    if (h.big) { Box(Modifier.fillMaxSize(), androidx.compose.ui.Alignment.Center) { androidx.compose.foundation.layout.Column(Modifier.shadow(12.dp, androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(s.text, androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).padding(28.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterHorizontally) {
+        h.icon?.let { androidx.compose.material3.Icon(it, null, Modifier.size(96.dp), tint = s.bg) }; Text(h.text, color = s.bg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }; return }
     Layout({ Box(Modifier.shadow(8.dp, CircleShape).background(s.text, CircleShape).border(1.dp, s.line, CircleShape).padding(horizontal = 13.dp, vertical = 7.dp)) { Text(h.text, color = s.bg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) } }, Modifier.fillMaxSize()) { m, c ->
         val p = m[0].measure(Constraints(maxWidth = c.maxWidth)); val gap = 9.dp.roundToPx(); val w = c.maxWidth; val ht = c.maxHeight; val b = h.at; val cx = b.center.x.toInt() - p.width / 2; val cy = b.center.y.toInt() - p.height / 2
         val side = b.center.y > ht * .2f && b.center.y < ht * .8f && (b.right < w * .12f || b.left > w * .88f)

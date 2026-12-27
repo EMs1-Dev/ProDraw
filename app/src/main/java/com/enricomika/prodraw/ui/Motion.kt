@@ -1,5 +1,8 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -95,7 +98,7 @@ fun Timeline(ed: Editor, d: Doc) { val a = d.anim ?: return; val e = ed.engine; 
             PillButton(if (ed.playing) Icons.Pause else Icons.Play, if (ed.playing) "Ferma" else "Riproduci", ed.playing, size = 42.dp) { ed.play() }
             Row(Modifier.weight(1f, false).horizontalScroll(scroll), Arrangement.spacedBy(5.dp)) { f.forEachIndexed { i, x -> val sel = i == at; val fixed = x === d.backFrame || x === d.frontFrame
                 Box(Modifier.height(cell).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (d.backgroundVisible) paint(d.background) else Color(0xFFB9B9C0)).border(if (sel) 3.dp else 1.dp, if (sel) skin.accent else skin.line, RoundedCornerShape(12.dp)).alpha(if (x.shown) 1f else .35f)
-                    .clickable { if (ed.playing) ed.stop() else if (i == cur) { open = if (open == 1) 0 else 1; return@clickable }; ed.pickFrame(i) }.semantics { contentDescription = "Fotogramma ${i + 1}" }, Alignment.Center) {
+                    .clickable { if (ed.playing) ed.stop() else if (i == cur) { open = if (open == 1) 0 else 1; return@clickable }; ed.pickFrame(i) }.semantics { contentDescription = "Fotogramma ${i + 1} di ${f.size}"; chosen(sel); if (!x.shown) stateDescription = "nascosto" }, Alignment.Center) {
                     for (l in x.leaves()) if (l.visible) thumbs[l.id]?.let { b -> Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit, alpha = l.opacity) }
                     Text(if (fixed) "•" else "${i + 1}" + (a.hold[x.id]?.let { " +$it" } ?: ""), Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 5.dp), fontSize = 10.sp, lineHeight = 13.sp, color = Color.White) } } }
             PillButton(Icons.Plus, "Nuovo fotogramma", size = 42.dp) { ed.stop(); ed.leaveMode(); e.addFrame() }
@@ -118,7 +121,7 @@ fun Pages(ed: Editor, d: Doc) { val a = d.anim ?: return; val e = ed.engine; val
             PillButton(Icons.Back, "Pagina precedente", enabled = cur > 0, size = 40.dp) { ed.pickFrame(cur - 1) }
             Row(Modifier.weight(1f, false).horizontalScroll(scroll), Arrangement.spacedBy(6.dp)) { f.forEachIndexed { i, p -> val sel = i == cur; val fixed = p === back || p === front
                 Box(Modifier.height(cell).aspectRatio(shape).clip(RoundedCornerShape(8.dp)).background(if (d.backgroundVisible) paint(d.background) else Color(0xFFB9B9C0)).border(if (sel) 3.dp else 1.dp, if (sel) skin.accent else skin.line, RoundedCornerShape(8.dp)).alpha(if (p.shown) 1f else .35f)
-                    .clickable { if (sel) open = !open else ed.pickFrame(i) }.semantics { contentDescription = if (fixed) "Pagina fissa" else "Pagina ${number(i)}" }, Alignment.Center) {
+                    .clickable { if (sel) open = !open else ed.pickFrame(i) }.semantics { contentDescription = if (fixed) "Pagina fissa" else "Pagina ${number(i)}"; chosen(sel) }, Alignment.Center) {
                     for (l in p.leaves()) if (l.visible) thumbs[l.id]?.let { b -> Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = l.opacity) }
                     Text(if (fixed) "•" else "${number(i)}", Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 5.dp), fontSize = 10.sp, lineHeight = 13.sp, color = Color.White) } } }
             PillButton(Icons.Next, "Pagina successiva", enabled = cur < f.size - 1, size = 40.dp) { ed.pickFrame(cur + 1) }
@@ -213,11 +216,13 @@ fun LightPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.colle
         SwitchRow("Mostra l'ambiente dietro", s.backdrop, "Sfocato, al posto dello sfondo dell'app") { v -> ed.changeScene { it.copy(backdrop = v) } } } } }
 
 @Composable
-private fun Dot(c: Int, on: Boolean, name: String, onClick: () -> Unit) = Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (on) 3.dp else 1.dp, if (on) skin.accent else skin.line, CircleShape).clickable(onClick = onClick).semantics { contentDescription = "$name #%06X".format(c and 0xFFFFFF) })
+private fun Dot(c: Int, on: Boolean, name: String, onClick: () -> Unit) = Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (on) 3.dp else 1.dp, if (on) skin.accent else skin.line, CircleShape).clickable(onClick = onClick).semantics { contentDescription = "$name: ${com.enricomika.prodraw.io.Tints.name(c)}"; chosen(on) })
 
 @Composable
 private fun LightDisc(lights: List<com.enricomika.prodraw.engine.Light>, sel: Int, modifier: Modifier, pick: (Int) -> Unit, move: (Int, com.enricomika.prodraw.engine.Light) -> Unit, done: () -> Unit) { val s = skin; val now by androidx.compose.runtime.rememberUpdatedState(lights); val mv by androidx.compose.runtime.rememberUpdatedState(move); val pk by androidx.compose.runtime.rememberUpdatedState(pick); val end by androidx.compose.runtime.rememberUpdatedState(done)
-    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "Posizione delle luci" }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); val r = size.width / 2f - 12.dp.toPx(); fun at(o: androidx.compose.ui.geometry.Offset) = com.enricomika.prodraw.engine.V((o.x - size.width / 2f) / r, (o.y - size.height / 2f) / r)
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "Posizione delle luci"; val l = lights.getOrNull(sel); if (l != null) { stateDescription = "scelta la luce ${sel + 1} di ${lights.size}"
+        fun go(n: String, dx: Float, dy: Float) = act(n) { mv(sel, l.toDisc(l.onDisc() + com.enricomika.prodraw.engine.V(dx, dy))); end() }
+        customActions = lights.indices.filter { it != sel }.map { i -> act("Scegli la luce ${i + 1}") { pk(i) } } + listOf(go("Luce a sinistra", -.1f, 0f), go("Luce a destra", .1f, 0f), go("Luce in su", 0f, -.1f), go("Luce in giù", 0f, .1f)) } }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); val r = size.width / 2f - 12.dp.toPx(); fun at(o: androidx.compose.ui.geometry.Offset) = com.enricomika.prodraw.engine.V((o.x - size.width / 2f) / r, (o.y - size.height / 2f) / r)
             if (now.isEmpty()) return@awaitEachGesture; val p = at(d.position); val i = now.indices.minBy { (now[it].onDisc() - p).len }; pk(i); val off = now[i].onDisc() - p; val grab = off.len * r < 26.dp.toPx(); if (!grab) mv(i, now[i].toDisc(p))
             while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; if (c.position != c.previousPosition) mv(i, now[i].toDisc(at(c.position) + if (grab) off else com.enricomika.prodraw.engine.V(0f, 0f))); c.consume() }; end() } }) {
         val r = size.width / 2f - 12.dp.toPx(); drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(s.raised, s.raised, s.bg), center, r), r); drawCircle(s.line, r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())); drawCircle(s.dim.copy(alpha = .5f), r / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f))))

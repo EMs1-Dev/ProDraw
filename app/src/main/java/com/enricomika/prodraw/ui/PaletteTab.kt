@@ -1,5 +1,7 @@
 package com.enricomika.prodraw.ui
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,13 +118,13 @@ internal fun PaletteTab(ed: Editor, scroll: ScrollState, share: (java.io.File, S
                 .clip(RoundedCornerShape(18.dp)).background(skin.raised).border(if (!pal && moving != null && l?.pal == i && moving.pal != i) 1.5.dp else 0.dp, if (!pal && moving != null && l?.pal == i && moving.pal != i) line else Color.Transparent, RoundedCornerShape(18.dp)).padding(10.dp), Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     run { var o by remember { mutableStateOf(Offset.Zero) }
-                        Box(Modifier.onGloballyPositioned { o = it.positionInRoot() }.pointerInput(i) { detectDragGestures(onDragStart = { drag(me, o + it) }, onDragEnd = { drop(true) }, onDragCancel = { drop(false) }) { c, _ -> c.consume(); drag(me, o + c.position) } }.size(26.dp, 34.dp), Alignment.CenterStart) { Icon(Icons.Grip, "Trascina per spostare “${p.name}”", Modifier.size(18.dp), tint = skin.dim) } }
+                        Box(Modifier.onGloballyPositioned { o = it.positionInRoot() }.pointerInput(i) { detectDragGestures(onDragStart = { drag(me, o + it) }, onDragEnd = { drop(true) }, onDragCancel = { drop(false) }) { c, _ -> c.consume(); drag(me, o + c.position) } }.size(26.dp, 34.dp), Alignment.CenterStart) { Icon(Icons.Grip, null, Modifier.size(18.dp), tint = skin.dim) } }
                     BasicTextField(p.name, { n -> upd(i) { it.copy(name = n) } }, Modifier.weight(1f).padding(start = 4.dp), textStyle = TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = SolidColor(skin.accent))
                     PillButton(Icons.Pin, if (p.main) "Non mostrarla nelle altre schede" else "Mostrala in tutte le schede", p.main, size = 34.dp) { ed.choosePalette(i) }
                     PillButton(Icons.Plus, "Aggiungi il colore attuale", size = 34.dp) { if (cur !in p.colors) upd(i) { it.plus(cur) } }
                     Box { PillButton(Icons.More, "Altro su “${p.name}”", size = 34.dp) { menu = true }
                         DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 210.dp)) {
-                            MenuRow(Icons.Copy, "Duplica") { menu = false; ed.copyPalette(i) }; MenuRow(Icons.Share, "Condividi") { menu = false; ed.exportPalette(p, share) }
+                            if (i > 0) MenuRow(Icons.Up, "Sposta su") { menu = false; ed.movePalette(i, i - 1) }; if (i < all.lastIndex) MenuRow(Icons.Down, "Sposta giù") { menu = false; ed.movePalette(i, i + 2) }; MenuRow(Icons.Copy, "Duplica") { menu = false; ed.copyPalette(i) }; MenuRow(Icons.Share, "Condividi") { menu = false; ed.exportPalette(p, share) }
                             MenuRow(Icons.Trash, "Elimina", danger = true) { menu = false; ed.updatePalettes(ed.palettes.filterIndexed { k, _ -> k != i }) } } } } }
                 val swatch = @Composable { k: Int, m: Modifier -> Swatch(ed, p, k, named, cur, m, moving == Spot(i, k), moving != null && !pal && l == Spot(i, k), moving != null && !pal && l == Spot(i, k + 1) && k == p.colors.lastIndex,
                     { places.put(Spot(i, k), it) }, { drag(Spot(i, k), it) }, ::drop, { upd(i) { it.swap(k, cur) } }, { rename = Spot(i, k) }, { upd(i) { it.rename(k, "") } }, { upd(i) { it.minus(k) } }) }
@@ -146,10 +148,12 @@ private fun Swatch(ed: Editor, p: Palette, k: Int, named: Boolean, cur: Int, mod
     val c = p.colors[k]; val here = ed.fromShared(c); val on = c == cur; var menu by remember { mutableStateOf(false) }; val shape = RoundedCornerShape(if (named) 14.dp else 10.dp); val label = p.label(k)
     Box(modifier) {
         val m = Modifier.onGloballyPositioned(place).gapMark(before, after, skin.accent).holdDrag(k, { menu = true }, { menu = false }, drag, drop).swatch(ed, here).alpha(if (going) .35f else 1f)
+        // Il menu e gli spostamenti, che col dito chiedono di tenere premuto e trascinare.
+        val moves = listOf(act("Altro su questo colore") { menu = true }, act("Sposta prima") { ed.moveSwatch(ed.palettes.indexOf(p), k, ed.palettes.indexOf(p), k - 1) }.takeIf { k > 0 }, act("Sposta dopo") { ed.moveSwatch(ed.palettes.indexOf(p), k, ed.palettes.indexOf(p), k + 2) }.takeIf { k < p.colors.lastIndex }).filterNotNull()
         val edge = Modifier.border(if (on) 2.dp else 1.dp, if (on) skin.accent else skin.line, shape)
-        if (named) Column(m.fillMaxWidth().clip(shape).background(skin.pill).then(edge).clickable { ed.chooseTint(here) }) { Box(Modifier.fillMaxWidth().height(44.dp).background(LocalPaint.current(here)))
-            Text(label, Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        else Box(m.size(32.dp).clip(shape).background(LocalPaint.current(here)).then(edge).clickable { ed.chooseTint(here) }.semantics { contentDescription = label })
+        if (named) Column(m.fillMaxWidth().clip(shape).background(skin.pill).then(edge).clickable { ed.tellTint(here) }.semantics { chosen(on); customActions = moves }) { Box(Modifier.fillMaxWidth().height(44.dp).background(LocalPaint.current(here)))
+            Text(label, Modifier.fillMaxWidth().height(tall(34.dp)).padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        else Box(m.size(32.dp).clip(shape).background(LocalPaint.current(here)).then(edge).clickable { ed.tellTint(here) }.semantics { contentDescription = label; chosen(on); customActions = moves })
         DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 230.dp, max = 300.dp)) { fun go(f: () -> Unit) { menu = false; f() }
             Label("$label · #%06X".format(c and 0xFFFFFF)); MenuRow(Icons.Swap, "Sostituisci con il colore attuale") { go(swap) }; MenuRow(Icons.Pencil, "Rinomina") { go(rename) }
             if (p.given(k).isNotEmpty()) MenuRow(Icons.Reset, "Rimetti il nome automatico") { go(auto) }; MenuRow(Icons.Trash, "Togli dalla tavolozza", danger = true) { go(drop1) } } }
