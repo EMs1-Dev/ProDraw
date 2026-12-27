@@ -146,6 +146,8 @@ data class Brush(
     val lively get() = TINTS.any { this[it] != 0f }
     /** Diametro in pixel per una posizione 0..1 del cursore; progressione quadratica per i tratti sottili. */
     fun diameter(s: Float) = this[P.MIN_SIZE] + (this[P.MAX_SIZE] - this[P.MIN_SIZE]).coerceAtLeast(0f) * s * s
+    /** Dove va il cursore perché il pennello sia largo [d]. */
+    fun sizeFor(d: Float) = (this[P.MAX_SIZE] - this[P.MIN_SIZE]).let { if (it <= 0f) 0f else kotlin.math.sqrt(((d - this[P.MIN_SIZE]) / it).coerceIn(0f, 1f)) }
 }
 
 private val SECOND = listOf(P.SEC_J, P.SEC_S, P.PRESS_SEC, P.TILT_SEC)

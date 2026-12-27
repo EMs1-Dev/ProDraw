@@ -480,17 +480,26 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label("Il dito disegna"); Chips(FingerMode.entries, p.finger, { it.label }) { ed.prefs = p.copy(finger = it, penSeen = if (it == FingerMode.AUTO) false else p.penSeen) }
         Text("Automatico: dopo il primo uso della penna le dita servono solo per i gesti, così il palmo non lascia segni.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+        SwitchRow("Dita sotto la penna sospesa", p.hoverTune, "Con la penna sollevata sopra la tela, due dita dell'altra mano: allargale per la dimensione, scorri in su o in giù per l'opacità. Non tutti i dispositivi sentono le dita con la penna vicina") { ed.prefs = p.copy(hoverTune = it) }
         PressureEditor(ed)
         PillSlider("Stabilizzazione per tutti i pennelli", p.smooth, 0f, .95f) { ed.prefs = p.copy(smooth = it) }
         Label("Pulsante della penna"); Chips(listOf(0, 1, 3, 2), p.penButton, { listOf("Contagocce", "Gomma", "Niente", "Menu rapido")[it] }) { ed.prefs = p.copy(penButton = it) }
+        Label("Dimensione del pennello"); Chips(listOf(false, true), p.screenSize, { if (it) "Legata allo schermo" else "Legata alla tela" }) { ed.prefs = p.copy(screenSize = it) }
+        Text(if (p.screenSize) "Ingrandendo la vista il tratto resta largo uguale sotto la penna: per i dettagli basta avvicinarsi." else "Il pennello copre sempre gli stessi pixel, comunque sia ingrandita la vista.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+        SwitchRow("Nascondi l'interfaccia mentre disegni", p.tuck, "Torna poco dopo l'ultimo tratto, o subito toccando con un dito") { ed.prefs = p.copy(tuck = it) }
+        if (p.tuck) PillSlider("Dopo un tratto di", p.tuckWait, 0f, 3f, text = "%.1f s".format(java.util.Locale.ITALY, p.tuckWait)) { ed.prefs = ed.prefs.copy(tuckWait = it) }
         SwitchRow("Tocca fuori per chiudere", p.tapOutside, "Un tocco del dito fuori dal pannello aperto lo chiude senza disegnare") { ed.prefs = p.copy(tapOutside = it) }
         SwitchRow("Nomi delle icone con la penna", p.hints, "Compaiono tenendo la penna sospesa sopra un'icona") { ed.prefs = p.copy(hints = it) }
         PillSlider("Velo fuori dalla selezione", p.veil, 0f, 1f) { ed.prefs = ed.prefs.copy(veil = it) }
         SwitchRow("Forme automatiche", p.holdShape, "Resta fermo a fine tratto") { ed.prefs = p.copy(holdShape = it) }
+        if (p.holdShape) PillSlider("Forme automatiche, attesa", p.shapeWait, .2f, 1.5f, text = "%.2f s".format(p.shapeWait)) { ed.prefs = ed.prefs.copy(shapeWait = it) }
+        PillSlider("Tocco prolungato, attesa", p.holdWait, .2f, 1.5f, text = "%.2f s".format(p.holdWait)) { ed.prefs = ed.prefs.copy(holdWait = it) }
         PillSlider("Annulla continuo, attesa", p.undoWait, .25f, 1.5f, text = "%.2f s".format(p.undoWait)) { ed.prefs = ed.prefs.copy(undoWait = it) }; PillSlider("Annulla continuo, velocità", p.undoRate, 2f, 25f, text = "${p.undoRate.roundToInt()} al secondo") { ed.prefs = ed.prefs.copy(undoRate = it.roundToInt().toFloat()) }
         Text("Tieni ferme due dita per annullare a raffica, tre per ripetere.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
         SwitchRow("Rotazione con due dita", p.rotate) { ed.prefs = p.copy(rotate = it) }
         SwitchRow("Contorno del pennello", p.hover, "Un cerchio grande come il pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta") { ed.prefs = p.copy(hover = it) }
+        SwitchRow("Contorno mentre disegni", p.ringDraw, "Il cerchio segue anche la penna o il dito che disegna") { ed.prefs = p.copy(ringDraw = it) }
+        if (p.hover || p.ringDraw) Chips(listOf(false, true), p.ringColor, { if (it) "Nel colore scelto" else "Bianco" }) { ed.prefs = p.copy(ringColor = it) }
         SwitchRow("Barra laterale a destra", p.sideRight) { ed.prefs = p.copy(sideRight = it) }
         SwitchRow("Interfaccia chiara", p.light) { ed.prefs = p.copy(light = it) }
         SwitchRow("Tela sullo schermo esterno", p.project, "Con un monitor o una TV collegati, lì si vede il disegno intero senza menu") { ed.prefs = p.copy(project = it) }

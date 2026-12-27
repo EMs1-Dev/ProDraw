@@ -2,19 +2,18 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.6"
+    const val VERSION = "0.7"
     val news = listOf(
-        "Pennelli: bordi bruciati, fusione e rotazione della grana, e una punta che si schiaccia con la pressione o l'inclinazione. Prova “Lavis bruciato”.",
-        "Sui modelli 3D un pennello può avere metallo e ruvidità suoi, anche con una grana. Prova “Foglia d'oro” con le luci accese.",
-        "Ogni pennello ha autore, data, firma e un punto di ripristino a cui tornare.",
-        "Il pannello Colore si stacca: trascinalo per il titolo e resta aperto mentre disegni.",
-        "Si scelgono la qualità dei PDF e, nelle GIF, se imitare con puntini i colori che mancano.",
-        "Annulla continuo con attesa e velocità a piacere, nelle Preferenze.",
-        "L'aggancio può lavorare solo quando trascini piano, e il Rumore può aggiungere solo luce.",
+        "Ritaglio: ruota il disegno, blocca le proporzioni e si aggancia ai bordi della tela e dei contenuti.",
+        "Il pennello può restare grande uguale sullo schermo quando ingrandisci la vista. Si sceglie nelle Preferenze.",
+        "L'interfaccia può sparire mentre disegni e tornare da sola. Anche questo si accende nelle Preferenze.",
+        "Con la penna sospesa, due dita dell'altra mano cambiano il pennello: allargale per la dimensione, scorri per l'opacità.",
+        "Si regolano l'attesa del tocco prolungato e quella delle forme automatiche.",
+        "Il contorno del pennello può avere il colore scelto e seguire anche il tratto.",
     )
     val fixes = listOf(
-        "Annullando il primo tratto con un materiale restava un livello “Materiale” vuoto.",
-        "Nel Rumore, “Creste” disegnava solchi: ora fa creste, e i solchi si chiamano “Cumuli”.",
+        "In Ritaglia, con la tastiera, Invio tagliava anche quando avevi scelto di ridimensionare il disegno.",
+        "Una misura non valida chiudeva il ritaglio e faceva perdere il riquadro.",
     )
 
     enum class Intro { None, Welcome, News }

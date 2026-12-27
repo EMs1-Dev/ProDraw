@@ -732,26 +732,20 @@ class Engine(private val app: Context) {
     }
 
     /** Ridisegna ogni livello in una tela nuova. [map] porta un punto della tela nuova in quella vecchia (0..1). */
-    private fun remap(nw: Int, nh: Int, map: (Float, Float) -> Pair<Float, Float>) {
+    private fun remap(nw: Int, nh: Int, interp: Int = 1, map: (Float, Float) -> Pair<Float, Float>) {
         val d = doc!!; val blank = d.copy(w = nw, h = nh)
-        val quad = FloatArray(4 * 5); listOf(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f).forEachIndexed { i, (x, y) -> val (u, v) = map(x, y); floatArrayOf(x * nw, y * nh, 1f, u, v).copyInto(quad, i * 5) }
+        // La trasformazione dai pixel vecchi ai nuovi. I testi la usano per ridisegnarsi invece di deformarsi.
+        val o = map(0f, 0f); val a = map(1f, 0f); val b = map(0f, 1f); val xx = (a.first - o.first) * d.w / nw; val xy = (a.second - o.second) * d.h / nw; val yx = (b.first - o.first) * d.w / nh; val yy = (b.second - o.second) * d.h / nh; val det = xx * yy - xy * yx; val ox = o.first * d.w; val oy = o.second * d.h
+        val t = floatArrayOf(yy / det, -xy / det, -yx / det, xx / det, (yx * oy - yy * ox) / det, (xy * ox - xx * oy) / det)
+        // Si disegna la vecchia tela al suo nuovo posto: fuori resta trasparente.
+        val quad = FloatArray(4 * 5); listOf(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f).forEachIndexed { i, (u, v) -> val x = u * d.w; val y = v * d.h; floatArrayOf(t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5], 1f, u, v).copyInto(quad, i * 5) }
         val color = Tex(nw, nh, cf); val gray by lazy { Tex(nw, nh, Fmt.R8) }
         fun draw(t: Tex, out: Tex) {
             out.clear(); out.bindFbo(); glDisable(GL_BLEND)
-            prog(Shaders.MESH_FS, Shaders.MESH_VS).tex("uTex", 0, t).i("uInterp", 1).f("uSize", nw.toFloat(), nh.toFloat())
+            prog(Shaders.MESH_FS, Shaders.MESH_VS).tex("uTex", 0, t).i("uInterp", interp).f("uSize", nw.toFloat(), nh.toFloat())
             drawMesh(quad, 4, GL_TRIANGLE_STRIP)
-            // Fuori dalla vecchia tela resta trasparente.
-            val (u0, v0) = map(0f, 0f); val (u1, v1) = map(1f, 1f)
-            if (min(u0, u1) < 0 || max(u0, u1) > 1 || min(v0, v1) < 0 || max(v0, v1) > 1) {
-                val x0 = ((0f - u0) / (u1 - u0) * nw); val x1 = ((1f - u0) / (u1 - u0) * nw); val y0 = ((0f - v0) / (v1 - v0) * nh); val y1 = ((1f - v0) / (v1 - v0) * nh)
-                val l = Math.round(x0).coerceIn(0, nw); val r = Math.round(x1).coerceIn(0, nw); val tt = Math.round(y0).coerceIn(0, nh); val b = Math.round(y1).coerceIn(0, nh)
-                listOf(IRect(0, 0, l, nh), IRect(r, 0, nw, nh), IRect(0, 0, nw, tt), IRect(0, b, nw, nh)).forEach { if (!it.isEmpty) out.clear(rect = it) }
-            }
         }
         fun run(t: Tex, out: Tex): Array<Tile?> { draw(t, out); return Array(blank.tileCount) { Tile.of(readPixels(out, blank.tileRect(it))) } }
-        // La stessa trasformazione dai pixel vecchi ai nuovi: i testi si ridisegnano invece di deformarsi.
-        val o = map(0f, 0f); val a = map(1f, 0f); val b = map(0f, 1f); val xx = (a.first - o.first) * d.w / nw; val xy = (a.second - o.second) * d.h / nw; val yx = (b.first - o.first) * d.w / nh; val yy = (b.second - o.second) * d.h / nh; val det = xx * yy - xy * yx; val ox = o.first * d.w; val oy = o.second * d.h
-        val t = floatArrayOf(yy / det, -xy / det, -yx / det, xx / det, (yx * oy - yy * ox) / det, (xy * ox - xx * oy) / det)
         val layers = d.layers.map { l -> val g = gpu[l.id]!!; val s = l.text?.loose(d.w, d.h)?.mapped(t); l.copy(tiles = if (s != null && !s.raster) TextArt.tiles(blank, s, fonts.face(s.font)) else run(g.color, color), mask = g.mask?.let { run(it, gray) }, text = s) }
         val saved = d.saved.map { s -> val m = Tex(d.w, d.h, Fmt.R8); whole(m, s.tiles[0]!!); draw(m, gray); m.release(); SavedSel(s.id, s.name, arrayOf(Tile.of(readPixels(gray, IRect(0, 0, nw, nh))))) }.filter { it.tiles[0] != null }
         color.release(); if (d.saved.isNotEmpty() || d.layers.any { it.mask != null }) gray.release()
@@ -811,6 +805,8 @@ class Engine(private val app: Context) {
     fun rotateCanvas() = post { val d = doc ?: return@post; if (!busy()) remap(d.h, d.w) { x, y -> y to 1 - x } }
     fun resizeCanvas(w: Int, h: Int) = post { if (doc != null && !busy()) remap(w, h) { x, y -> x to y } }
     fun cropCanvas(r: IRect) = post { val d = doc ?: return@post; if (!busy() && !r.isEmpty) remap(r.w, r.h) { x, y -> (r.l + x * r.w) / d.w to (r.t + y * r.h) / d.h } }
+    /** Ritaglia un riquadro di [w] per [h] pixel girato di [turn] radianti attorno al suo centro, [c]. */
+    fun cropCanvas(c: V, w: Int, h: Int, turn: Float) = post { val d = doc ?: return@post; val k = cos(turn); val s = sin(turn); if (!busy() && w > 0 && h > 0) remap(w, h, 2) { x, y -> val a = (x - .5f) * w; val b = (y - .5f) * h; (c.x + a * k - b * s) / d.w to (c.y + a * s + b * k) / d.h } }
 
     // ==== tratto ====
 

@@ -3,7 +3,6 @@ package com.enricomika.prodraw
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Path
-import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -49,6 +48,8 @@ import com.enricomika.prodraw.engine.frameIndex
 import com.enricomika.prodraw.engine.movingFrame
 import com.enricomika.prodraw.engine.sequence
 import com.enricomika.prodraw.input.Aligner
+import com.enricomika.prodraw.input.Frame
+import com.enricomika.prodraw.input.Marks
 import com.enricomika.prodraw.input.SnapLine
 import com.enricomika.prodraw.input.TMode
 import com.enricomika.prodraw.input.TransformBox
@@ -138,6 +139,18 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Dallo schermo alla tela. Guardando un modello 3D si dipinge in pixel dello schermo. */
     val view get() = if (solid) DIRECT else flat
     var hover by mutableStateOf<V?>(null)
+    /** Dove sta disegnando la penna, se il contorno va mostrato anche allora. */
+    var nib by mutableStateOf<V?>(null)
+    /** Due dita stanno cambiando la dimensione, o l'opacità, sotto la penna sospesa in [at]. */
+    class Tune(val at: V, val size: Boolean)
+    var tune by mutableStateOf<Tune?>(null)
+
+    /** L'interfaccia è sparita perché si sta disegnando. */
+    var tucked by mutableStateOf(false); private set
+    private var tuckJob: Job? = null
+    /** Un tratto comincia o finisce. L'interfaccia torna poco dopo l'ultimo, non tra uno e l'altro. */
+    fun inking(on: Boolean) { tuckJob?.cancel(); tuckJob = if (on) { if (!prefs.tuck || tucked || panel != null) null else viewModelScope.launch { delay((prefs.tuckWait * 1000).toLong()); tucked = true } } else if (tucked) viewModelScope.launch { delay(TUCK_BACK); tucked = false } else null }
+    fun untuck() { tuckJob?.cancel(); tuckJob = null; tucked = false }
     var shapeLabel by mutableStateOf<String?>(null)
     private var prefsState by mutableStateOf(settings.prefs)
     var prefs: Prefs get() = prefsState; set(p) { val rec = p.lapse != prefsState.lapse || p.lapseQuality != prefsState.lapseQuality; prefsState = p; settings.prefs = p; applyTheme(); if (rec) startLapse() }
@@ -341,7 +354,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun fitView() { if (solid) { look(Cam(light = cam.light)); return }; val d = engine.state.value.doc; if (openId != null) fit(d?.w ?: docSize.first, d?.h ?: docSize.second) }
     private fun fit(w: Int, h: Int) { moveView(View2D.fit(w, h, screen.first, screen.second, inset.first, inset.second)) }
     /** Vicino a un angolo retto la vista si raddrizza da sola. */
-    fun snapRotation() { if (solid) return; val q = (PI / 2).toFloat(); val t = Math.round(view.rot / q) * q; if (abs(view.rot - t) in 1e-4f..0.07f) { val c = V(screen.first / 2f, screen.second / 2f); moveView(view.gesture(c, c, 1f, t - view.rot)) } }
+    fun snapRotation() { if (solid || mode == Mode.CROP) return; val q = (PI / 2).toFloat(); val t = Math.round(view.rot / q) * q; if (abs(view.rot - t) in 1e-4f..0.07f) { val c = V(screen.first / 2f, screen.second / 2f); moveView(view.gesture(c, c, 1f, t - view.rot)) } }
 
     fun zoom(k: Float, at: V = V(screen.first / 2f, screen.second / 2f)) = if (solid) turn(at, at, k, false) else moveView(flat.gesture(at, at, k, 0f))
     fun pan(d: V) = if (solid) turn(V(0f, 0f), d, 1f, !camPan) else moveView(flat.gesture(V(0f, 0f), d, 1f, 0f))
@@ -696,7 +709,11 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     // ---- tratto ----
     fun penSeen() { if (!prefs.penSeen) prefs = prefs.copy(penSeen = true) }
-    fun diameter(t: Tool = tool, on: Doc? = engine.state.value.doc) = tools.getValue(t).let { brushOf(it.brush).diameter(it.size) } * inkScale(on)
+    fun diameter(t: Tool = tool, on: Doc? = engine.state.value.doc) = tools.getValue(t).let { brushOf(it.brush).diameter(it.size) }.let { d -> val k = zoomScale(on); if (k == 1f) d else max(d * k, min(d, 1f)) } * inkScale(on)
+    /** Larghezza del pennello in uso, come se la vista non contasse. */
+    var brushWidth: Float get() = brushOf(cfg.brush).diameter(cfg.size); set(d) = setCfg(tool, cfg.copy(size = brushOf(cfg.brush).sizeFor(d)))
+    /** Con la dimensione legata allo schermo il pennello è quello di sempre a tela intera, e si stringe ingrandendo la vista. */
+    private fun zoomScale(d: Doc?): Float = if (!prefs.screenSize || d == null) 1f else (if (solid) 1f / cam.zoom else View2D.fit(d.w, d.h, screen.first, screen.second, inset.first, inset.second).scale / view.scale).coerceAtMost(2f)
     /** Sul modello un pennello copre, in media, gli stessi pixel di texture che coprirebbe in piano. */
     private fun inkScale(d: Doc? = engine.state.value.doc): Float { val m = mesh; return if (!solid || m == null || d == null) 1f else m.spread(d.part) / d.w * cam.scale(screen.first, screen.second) }
     fun snapper(threshold: Float): Snapper? { val g = engine.guide; return if (!solid && guided && g.type != GuideType.NONE && g.type != GuideType.SYMMETRY) Snapper(g, threshold) else null }
@@ -724,7 +741,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun cloneFollow(c: V) { cloneAt = c + cloneShift }
     fun cloneDone(ok: Boolean) { if (!ok || cloneLock) cloneAt = cloneHome
         val (w, h) = desk(); cloneAt = V(cloneAt.x.coerceIn(0f, w.toFloat()), cloneAt.y.coerceIn(0f, h.toFloat())) } // mai fuori portata
-    private val px = a.resources.displayMetrics.density
+    private val px get() = a.resources.displayMetrics.density
     /** Vero se il punto dello schermo prende una maniglia (il disco di Clona, il centro della sfocatura) e non la tela. */
     fun onHandle(s: V) = if (cloning) (view.toScreen(cloneAt) - s).len < 26 * px else filter == Filter.PERSPECTIVE && ((view.toScreen(focus) - s).len < 34 * px || filterMode == 1 && (focusArrow() - s).len < 28 * px)
 
@@ -735,7 +752,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Conferma e chiude qualunque modalità aperta. */
     fun leaveMode() {
         fillEnd(true)
-        when (mode) { Mode.TRANSFORM -> endTransform(true); Mode.FILTER -> endFilter(true); Mode.SHAPE -> endShape(true); Mode.RECOLOR -> { recolorEnd(true); mode = Mode.DRAW }; Mode.SELECT -> { closePolygon(); engine.selectAutoEnd(); mode = Mode.DRAW }; else -> mode = Mode.DRAW }
+        when (mode) { Mode.TRANSFORM -> endTransform(true); Mode.FILTER -> endFilter(true); Mode.SHAPE -> endShape(true); Mode.RECOLOR -> { recolorEnd(true); mode = Mode.DRAW }; Mode.CROP -> endCrop(false); Mode.SELECT -> { closePolygon(); engine.selectAutoEnd(); mode = Mode.DRAW }; else -> mode = Mode.DRAW }
         picking = false
     }
 
@@ -760,7 +777,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Dove sono i contenuti degli altri livelli visibili, a cui agganciarsi. */
     private var others = emptyList<IRect>()
     private fun lookAround(moved: Collection<Int>) { others = emptyList(); val d = engine.state.value.doc ?: return; if (solid) return
-        viewModelScope.launch { val r = withContext(Dispatchers.Default) { d.layers.filter { it.id !in moved && !it.material && d.shown(it) }.map { d.extent(it) } }; if (mode == Mode.TRANSFORM) others = r } }
+        viewModelScope.launch { val r = withContext(Dispatchers.Default) { d.layers.filter { it.id !in moved && !it.material && d.shown(it) }.map { d.extent(it) } }; if (mode == Mode.TRANSFORM || mode == Mode.CROP) others = r } }
     var interp by mutableStateOf(1); private set
     private var grab: ((V) -> Unit)? = null
 
@@ -852,12 +869,32 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun endMode() { mode = Mode.DRAW }
 
     // ritaglio
-    var crop by mutableStateOf(RectF()); private set
-    fun startCrop() { if (!keepsShape()) return; leaveMode(); panel = null; val d = engine.state.value.doc ?: return; crop = RectF(0f, 0f, d.w.toFloat(), d.h.toFloat()); mode = Mode.CROP }
-    fun setCropSize(w: Float, h: Float) { val cx = crop.centerX(); val cy = crop.centerY(); crop = RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) }
-    fun endCrop(ok: Boolean) { if (mode != Mode.CROP) return; mode = Mode.DRAW; if (ok) { val r = IRect(Math.round(crop.left), Math.round(crop.top), Math.round(crop.right), Math.round(crop.bottom)); changeSize(r.w, r.h) { engine.cropCanvas(r) } } }
-    fun changeSize(w: Int, h: Int, f: () -> Unit) { val m = min(engine.maxTexture, MAX_SIDE); val n = engine.state.value.doc?.layers?.size ?: 1
-        if (w !in 16..m || h !in 16..m) message = "La tela deve essere tra 16 e $m pixel per lato" else if (n > engine.maxLayers(w, h)) message = "Troppi livelli per una tela così grande" else { f(); engine.whenIdle { viewModelScope.launch { fitView() } } } }
+    var crop by mutableStateOf(Frame(V(0f, 0f), 1f, 1f)); private set
+    /** Larghezza diviso altezza, se il riquadro deve restare in proporzione. */
+    var cropRatio by mutableStateOf<Float?>(null); private set
+    /** Invece di tagliare, porta tutto il disegno alla misura scritta. */
+    var cropScale by mutableStateOf(false); private set
+    fun startCrop() { if (!keepsShape()) return; leaveMode(); panel = null; val d = engine.state.value.doc ?: return; crop = whole(d); cropRatio = null; cropHeld = null; cropScale = false; mode = Mode.CROP; lookAround(emptySet())
+        // La barra è alta: la tela si fa da parte, perché si possano prendere anche i bordi in basso.
+        cropView = view; val bar = min((if (screen.first < 620 * px) 370 else 305) * px, screen.second * .5f).toInt(); moveView(View2D.fit(d.w, d.h, screen.first, screen.second - bar, inset.first, inset.second)) }
+    private var cropView = View2D()
+    private fun whole(d: Doc) = Frame(V(d.w / 2f, d.h / 2f), d.w.toFloat(), d.h.toFloat())
+    fun cropSize(w: Float? = null, h: Float? = null) { val r = cropRatio ?: if (cropScale) crop.ratio else null; crop = crop.copy(w = w ?: if (r != null && h != null) h * r else crop.w, h = h ?: if (r != null && w != null) w / r else crop.h) }
+    /** La proporzione bloccata com'era, senza sceglierne una dall'elenco. */
+    var cropHeld by mutableStateOf<Float?>(null); private set
+    fun holdCrop() { cropHeld = crop.ratio; cropRatio = cropHeld }
+    fun shapeCrop(r: Float?) { cropHeld = null; cropRatio = r; if (r != null) crop = crop.shaped(r) }
+    /** Il riquadro in piedi se era sdraiato, e viceversa. */
+    fun flipCrop() { val d = engine.state.value.doc ?: return; val w = d.w.toFloat(); val h = d.h.toFloat(); val was = crop.fits(w, h); crop = crop.copy(w = crop.h, h = crop.w).let { if (was) it.inside(w, h) else it }; cropRatio = cropRatio?.let { 1 / it }; cropHeld = cropHeld?.let { cropRatio } }
+    /** Gira il disegno sotto al riquadro, che sullo schermo resta dritto. */
+    fun turnCrop(degrees: Float) { val t = if (abs(degrees) < .05f) 0f else -degrees * (PI / 180).toFloat(); val s = view.toScreen(crop.c); val d = crop.turn - t; crop = crop.copy(turn = t); moveView(view.gesture(s, s, 1f, d)) }
+    fun cropInside() { val d = engine.state.value.doc ?: return; crop = crop.inside(d.w.toFloat(), d.h.toFloat()) }
+    fun scaleCrop(on: Boolean) { val d = engine.state.value.doc ?: return; if (on) { turnCrop(0f); cropRatio = null; crop = whole(d) }; cropScale = on }
+    fun endCrop(ok: Boolean) { if (mode != Mode.CROP) return; val f = crop; val w = Math.round(f.w); val h = Math.round(f.h)
+        if (ok && !changeSize(w, h) { if (cropScale) engine.resizeCanvas(w, h) else if (f.turn != 0f) engine.cropCanvas(f.c, w, h, f.turn) else { val l = Math.round(f.c.x - f.w / 2); val t = Math.round(f.c.y - f.h / 2); engine.cropCanvas(IRect(l, t, l + w, t + h)) } }) return
+        if (!ok) moveView(cropView); mode = Mode.DRAW; grab = null; snapLines = emptyList(); others = emptyList() }
+    fun changeSize(w: Int, h: Int, f: () -> Unit): Boolean { val m = min(engine.maxTexture, MAX_SIDE); val n = engine.state.value.doc?.layers?.size ?: 1
+        if (w !in 16..m || h !in 16..m) message = "La tela deve essere tra 16 e $m pixel per lato" else if (n > engine.maxLayers(w, h)) message = "Troppi livelli per una tela così grande" else { f(); engine.whenIdle { viewModelScope.launch { fitView() } }; return true }; return false }
 
     // ---- puntatore nelle modalità diverse dal disegno ----
     private var edgeDir = V(1f, 0f); private var edgeOn = false
@@ -877,7 +914,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
                     else if (filter == Filter.PERSPECTIVE && filterMode == 1 && near(focusArrow(), 28f)) { p -> knob(1, ((p - focus).let { kotlin.math.atan2(it.y, it.x) } + 2 * PI.toFloat()) % (2 * PI.toFloat())) }
                     else if (filter == Filter.PERSPECTIVE && near(view.toScreen(focus), 34f)) { val o = focus; { p -> focus = o + p - c; runFilter() } } else null }
             Mode.GUIDE -> grab = grabGuide(c, s)
-            Mode.CROP -> grab = grabCrop(c, s)
+            Mode.CROP -> grab = grabCrop(c)
             Mode.RECOLOR -> { knobStart = prefs.fillTolerance; recolorAt(c) }
             Mode.SHAPE -> shape?.let { o -> val n = o.nodes(); val i = n.indices.minBy { (view.toScreen(n[it]) - s).len }; val hit = (view.toScreen(n[i]) - s).len < 32 * px; shapeHit = hit
                 grab = if (hit) { p -> reshape(o.moveNode(i, p)) } else { p -> reshape(o.move(p - c)) } }
@@ -935,7 +972,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Mode.SHAPE -> if (tap && !shapeHit) endShape(true)
             Mode.RECOLOR -> recolorEnd(true)
             Mode.FILTER -> if (cloning && tap) { cloneLock = !cloneLock; haptic() } else if (filter == Filter.LIQUIFY && !tap && grab == null) coast(c)
-            Mode.TRANSFORM -> snapLines = emptyList()
+            Mode.TRANSFORM, Mode.CROP -> snapLines = emptyList()
             Mode.GUIDE -> if (tap && guide.type == GuideType.PERSPECTIVE && guideHit == null && guide.vps.size < 3) updateGuide(guide.copy(vps = guide.vps + (c.x to c.y)))
             else -> {}
         }
@@ -951,10 +988,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
         if (g.type == GuideType.PERSPECTIVE) { val i = g.vps.indices.firstOrNull { (view.toScreen(V(g.vps[it].first, g.vps[it].second)) - s).len < r }; guideHit = i; return { p -> if (i != null) updateGuide(guide.copy(vps = guide.vps.mapIndexed { k, v -> if (k == i) p.x to p.y else v })) } }
         return { p -> updateGuide(guide.copy(cx = g.cx + p.x - c.x, cy = g.cy + p.y - c.y)) }
     }
-    private fun grabCrop(c: V, s: V): (V) -> Unit {
-        val r = 34 * a.resources.displayMetrics.density / view.scale; val o = RectF(crop); val l = abs(c.x - o.left) < r; val rt = !l && abs(c.x - o.right) < r; val t = abs(c.y - o.top) < r; val b = !t && abs(c.y - o.bottom) < r
-        return { p -> val d = p - c; crop = if (!l && !rt && !t && !b) RectF(o).apply { offset(d.x, d.y) } else RectF(if (l) min(o.left + d.x, o.right - 16) else o.left, if (t) min(o.top + d.y, o.bottom - 16) else o.top, if (rt) max(o.right + d.x, o.left + 16) else o.right, if (b) max(o.bottom + d.y, o.top + 16) else o.bottom) }
-    }
+    private fun grabCrop(c: V): (V) -> Unit { if (cropScale) return {}
+        val o = crop; val grip = o.grip(c, 34 * px / view.scale); val (w, h) = desk(); val m = if (prefs.cropSnap) Marks(w.toFloat(), h.toFloat(), others, 12 * px / view.scale) else null
+        return { p -> val n = o.drag(grip, c, p, cropRatio != null, m); crop = n; snapLines = m?.touched(n).orEmpty().map { (v, at) -> SnapLine(v, at, 0f, (if (v) h else w).toFloat(), true) } } }
 
     // ---- file ----
     private val io = Executors.newSingleThreadExecutor()
@@ -1155,6 +1191,8 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     companion object { /** I livelli della parte k di un modello hanno numeri da k·PART in poi. */ const val PART = 1000;
         const val HANDLE = 44f
+        /** L'interfaccia nascosta torna dopo tanti millesimi dall'ultimo tratto. */
+        private const val TUCK_BACK = 1200L
         private val DIRECT = View2D()
         const val MAX_SIDE = 8192
         val gradients = listOf(

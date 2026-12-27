@@ -2,6 +2,20 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.7 - 2026-12-27
+
+### Novità
+- **Ritaglio** con rotazione da -45° a 45° e griglia dei terzi, proporzioni bloccate (come la tela, 1:1, 5:4, 4:3, 3:2, 16:9, foglio A, o quelle attuali), scambio tra larghezza e altezza, e aggancio ai bordi e al centro della tela e dei contenuti. Dopo una rotazione “Togli gli angoli vuoti” stringe il riquadro quanto basta.
+- **Dimensione del pennello legata allo schermo**, nelle Preferenze: ingrandendo la vista il tratto resta largo uguale sotto la penna. A tela intera è la stessa di sempre.
+- **Interfaccia che sparisce mentre disegni**, dopo un tempo da scegliere. Torna poco dopo l'ultimo tratto, o subito toccando con un dito. La finestra di riferimento resta.
+- **Dita sotto la penna sospesa**: due dita dell'altra mano cambiano la dimensione, allargandosi, o l'opacità, scorrendo. Dipende dal dispositivo: alcuni non sentono le dita quando la penna è vicina.
+- **Attese** del tocco prolungato e delle forme automatiche regolabili.
+- **Contorno del pennello** nel colore scelto e, volendo, visibile anche mentre si disegna.
+
+### Problemi risolti
+- In Ritaglia, il tasto Invio tagliava anche quando si era scelto di ridimensionare il disegno.
+- Una misura non valida chiudeva il ritaglio e faceva perdere il riquadro.
+
 ## 0.6 - 2026-12-27
 
 ### Novità

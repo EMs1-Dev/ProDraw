@@ -217,4 +217,66 @@ class InputTest {
         ui { ed.play() }; assertTrue(ed.playing); penStroke(2000, 700f); assertFalse("disegnando si ferma", ed.playing)
         for (k in listOf(com.enricomika.prodraw.io.Format.GIF, com.enricomika.prodraw.io.Format.APNG, com.enricomika.prodraw.io.Format.FRAMES)) { var o: java.io.File? = null; ui { ed.export(k) { x, _ -> o = x } }; until(k.label) { o != null && ed.busy == null }; assertTrue(k.label, o!!.length() > 200) }
         ui { ed.animate(false) }; idle(); val l = CountDownLatch(1); com.enricomika.prodraw.io.Lapse.whenWritten { l.countDown() }; l.await(20, TimeUnit.SECONDS); kotlinx.coroutines.runBlocking { ed.lapseReader() }!!.use { assertTrue("${it.count} pose", it.count >= 3) }; ui { ed.removeLapse() }; idle(); assertNull(kotlinx.coroutines.runBlocking { ed.lapseReader() }?.use { r -> r.count.takeIf { it > 0 } }) }
+
+    private fun hover(action: Int, x: Float, y: Float) { val pp = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }); val pc = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y }); val t = SystemClock.uptimeMillis()
+        val e = MotionEvent.obtain(t, t, action, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, 0x4002, 0); ui { tc.onHover(e) }; e.recycle() }
+    private fun now() = SystemClock.uptimeMillis() - t0
+    private val HM = MotionEvent.ACTION_HOVER_MOVE; private val HX = MotionEvent.ACTION_HOVER_EXIT
+
+    /** Due dita che si muovono di (ax, ay) e (bx, by) mentre la penna è sospesa e si sposta di px. */
+    private fun two(ax: Float, ay: Float, bx: Float, by: Float, px: Float = 0f, major: Float = 40f, exit: Boolean = false) { hover(HM, 850f, 850f); if (exit) hover(HX, 850f, 850f); val a = F(0, 200f, 300f, major = major); val b = F(1, 400f, 300f, major = major); send(D, 0, now(), a); send(PD, 1, now(), a, b)
+        for (i in 1..10) { a.x += ax / 10; a.y += ay / 10; b.x += bx / 10; b.y += by / 10; if (px != 0f) hover(HM, 850f + px * i / 10, 850f); send(M, 0, now(), a, b) }; send(PU, 1, now(), a, b); send(U, 0, now(), a) }
+
+    @Test fun fingersUnderTheHoveringPenTuneTheBrush() {
+        val v = ed.view; ui { ed.setCfg(com.enricomika.prodraw.engine.Tool.BRUSH, ed.cfg.copy(size = .4f, opacity = .5f)) }; val d0 = ed.brushWidth
+        two(-100f, 0f, 100f, 0f); assertTrue("allargando cresce: $d0 ${ed.brushWidth}", ed.brushWidth > d0 * 1.4f); assertEquals(.5f, ed.cfg.opacity, 0f); assertNull(ed.tune)
+        val big = ed.brushWidth; two(60f, 0f, -60f, 0f, exit = true); assertTrue("stringendo cala, anche se il sistema dà la penna per lontana", ed.brushWidth < big * .8f)
+        val s = ed.cfg.size; two(0f, -90f, 0f, -90f); assertTrue("in su più opaco: ${ed.cfg.opacity}", ed.cfg.opacity > .6f); assertEquals(s, ed.cfg.size, 0f); val o = ed.cfg.opacity
+        two(0f, 120f, 0f, 120f); assertTrue(ed.cfg.opacity < o); val c = ed.cfg
+        two(0f, 120f, 0f, 120f, px = 100f); assertEquals("la mano intera che si sposta non conta", c, ed.cfg); two(-100f, 0f, 100f, 0f, major = 400f); assertEquals("né il palmo", c, ed.cfg)
+        val palm = F(0, 830f, 860f); hover(HM, 850f, 850f); send(D, 0, now(), palm); val a = F(1, 200f, 300f); val b = F(2, 400f, 300f); send(PD, 1, now(), palm, a); send(PD, 2, now(), palm, a, b); a.x -= 100f; send(M, 0, now(), palm, a, b); send(MotionEvent.ACTION_CANCEL, 0, now(), palm, a, b); assertEquals("né le dita a ridosso della punta", c, ed.cfg)
+        ui { ed.prefs = ed.prefs.copy(hoverTune = false) }; two(-100f, 0f, 100f, 0f); assertEquals(c, ed.cfg); assertEquals("la vista non si muove", v, ed.view); assertFalse(undoable); ui { ed.prefs = ed.prefs.copy(hoverTune = true) } }
+
+    @Test fun interfaceHidesWhileDrawing() {
+        ui { ed.prefs = ed.prefs.copy(tuck = true, tuckWait = .2f, ringDraw = true) }
+        try { val p = pen(200f, 300f); send(D, 0, now(), p); p.x += 40f; send(M, 0, now(), p); assertFalse(ed.tucked); assertNotNull("il contorno segue la penna", ed.nib); SystemClock.sleep(600); assertTrue("durante il tratto sparisce", ed.tucked); p.x += 40f; send(M, 0, now(), p); send(U, 0, now(), p); assertNull(ed.nib)
+            SystemClock.sleep(300); assertTrue("non torna subito", ed.tucked); SystemClock.sleep(1500); assertFalse("poi torna", ed.tucked)
+            val q = pen(200f, 400f); send(D, 0, now(), q); SystemClock.sleep(500); assertTrue(ed.tucked); q.x += 60f; send(M, 0, now(), q); send(U, 0, now(), q); SystemClock.sleep(420); val f = F(0, 500f, 500f); send(D, 0, now(), f); assertFalse("un dito la richiama", ed.tucked); send(U, 0, now(), f)
+            ui { ed.prefs = ed.prefs.copy(tuckWait = 3f) }; penStroke(now()); SystemClock.sleep(300); assertFalse("un tratto breve non la nasconde", ed.tucked)
+        } finally { ui { ed.prefs = ed.prefs.copy(tuck = false, tuckWait = .5f, ringDraw = false) } } }
+
+    @Test fun holdTimeIsAdjustable() {
+        val ink = ed.color; ui { ed.prefs = ed.prefs.copy(holdWait = 1.2f) }
+        try { val p = pen(200f, 300f); send(D, 0, now(), p); SystemClock.sleep(750); assertNull("ancora presto", ed.loupe); SystemClock.sleep(800); assertNotNull(ed.loupe); send(U, 0, now(), p) } finally { ui { ed.chooseColor(ink); ed.prefs = ed.prefs.copy(holdWait = .52f) } } }
+
+    @Test fun brushSizeCanFollowTheScreen() {
+        ui { ed.fitView(); ed.setCfg(com.enricomika.prodraw.engine.Tool.BRUSH, ed.cfg.copy(size = .7f)) }; val d = ed.diameter(); val v = ed.view
+        try { ui { ed.prefs = ed.prefs.copy(screenSize = true) }; assertEquals("a tela intera non cambia nulla", d, ed.diameter(), d * .01f); ui { ed.moveView(v.copy(scale = v.scale * 4)) }; assertEquals(d / 4, ed.diameter(), d * .01f)
+            ui { ed.moveView(v.copy(scale = v.scale / 8)) }; assertEquals("allontanando cresce al massimo del doppio", d * 2, ed.diameter(), d * .02f); ui { ed.prefs = ed.prefs.copy(screenSize = false) }; assertEquals(d, ed.diameter(), 0f) } finally { ui { ed.prefs = ed.prefs.copy(screenSize = false) } } }
+
+    // ---- ritaglio ----
+    private fun picture(): android.graphics.Bitmap { var b: android.graphics.Bitmap? = null; val l = CountDownLatch(1); app.engine.render(true) { x, _ -> b = x; l.countDown() }; assertTrue(l.await(30, TimeUnit.SECONDS)); return b!! }
+    private fun dark(c: Int) = (c shr 8 and 255) < 128
+    private fun drag(x: Float, y: Float, tx: Float, ty: Float) { val p = pen(x, y); send(D, 0, now(), p); for (i in 1..8) { p.x = x + (tx - x) * i / 8; p.y = y + (ty - y) * i / 8; send(M, 0, now(), p) }; send(U, 0, now(), p) }
+
+    @Test fun cropLocksSnapsAndConfirms() {
+        ui { ed.startCrop(); ed.shapeCrop(1.25f) }; assertEquals(1000f, ed.crop.w, 0f); assertEquals(800f, ed.crop.h, 0f)
+        fun pull(x: Float, y: Float, tx: Float, ty: Float) { val a = ed.view.toScreen(com.enricomika.prodraw.engine.V(x, y)); val b = ed.view.toScreen(com.enricomika.prodraw.engine.V(tx, ty)); drag(a.x, a.y, b.x, b.y) }
+        assertTrue("la tela lascia posto alla barra", ed.view.toScreen(com.enricomika.prodraw.engine.V(0f, 1000f)).y < 800f); pull(1000f, 900f, 600f, 700f); assertEquals(1.25f, ed.crop.ratio, .01f); assertTrue(ed.crop.w < 900f)
+        ui { ed.flipCrop() }; assertEquals(.8f, ed.crop.ratio, .01f); assertTrue(ed.crop.fits(1000f, 1000f)); ui { ed.cropSize(w = 400f) }; assertEquals(500f, ed.crop.h, 1f)
+        ui { ed.shapeCrop(null); ed.cropSize(500f, 300f) }; val c = ed.crop.corners[2]; pull(c.x, c.y, 994f, 992f); assertEquals("agganciato al bordo", 1000f, ed.crop.corners[2].x, .01f); assertEquals(1000f, ed.crop.corners[2].y, .01f); assertTrue("le righe spariscono alla fine", ed.snapLines.isEmpty())
+        val w = Math.round(ed.crop.w); val h = Math.round(ed.crop.h); ui { ed.confirm() }; idle(); assertEquals(w to h, app.engine.state.value.doc!!.let { it.w to it.h }); assertEquals(Mode.DRAW, ed.mode)
+        ui { ed.startCrop(); ed.scaleCrop(true); ed.cropSize(w = 300f); ed.confirm() }; idle(); assertEquals("Invio ridimensiona, se si sta ridimensionando", 300, app.engine.state.value.doc!!.w)
+        ui { ed.startCrop(); ed.cropSize(9f, 9f); ed.endCrop(true) }; assertEquals("una misura impossibile non chiude", Mode.CROP, ed.mode); ui { ed.endCrop(false) }; assertEquals(Mode.DRAW, ed.mode) }
+
+    @Test fun turnedCropRotatesTheDrawing() {
+        ui { ed.setCfg(com.enricomika.prodraw.engine.Tool.BRUSH, ToolCfg("china", .8f, 1f)) }
+        val p = pen(300f, 500f, 1f); send(D, 0, now(), p); for (i in 1..40) { p.x += 10f; send(M, 0, now() + i * 8, p) }; send(U, 0, now() + 340, p); idle(); assertTrue(dark(picture().getPixel(500, 500)))
+        ui { ed.startCrop(); ed.turnCrop(30f) }; assertEquals("il disegno gira sullo schermo", Math.toRadians(30.0).toFloat(), ed.view.rot, 1e-3f); val q = ed.crop.corners.map(ed.view::toScreen); assertEquals("e il riquadro resta dritto", q[0].y, q[1].y, .1f); assertFalse(ed.crop.fits(1000f, 1000f))
+        ui { ed.endCrop(false) }; assertEquals(0f, ed.view.rot, 1e-4f); assertEquals(1000, app.engine.state.value.doc!!.w)
+        ui { ed.startCrop(); ed.turnCrop(30f); ed.endCrop(true) }; idle(); val b = picture(); assertEquals(1000, b.width)
+        // La riga orizzontale ora scende verso destra di 30°.
+        val k = Math.cos(Math.toRadians(30.0)); val s = Math.sin(Math.toRadians(30.0)); for (d in listOf(-150, 0, 150)) assertTrue("$d", dark(b.getPixel((500 + d * k).toInt(), (500 + d * s).toInt()))); assertFalse(dark(b.getPixel(350, 500))); assertFalse(dark(b.getPixel(650, 500)))
+        ui { ed.undo() }; idle(); assertTrue(dark(picture().getPixel(350, 500)))
+        ui { ed.startCrop(); ed.turnCrop(-20f); ed.cropInside(); ed.endCrop(true) }; idle(); assertTrue(app.engine.state.value.doc!!.w in 700..850) }
 }
