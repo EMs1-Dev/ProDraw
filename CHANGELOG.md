@@ -2,6 +2,20 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.15 - 2026-12-28
+
+### Novità
+- **Penna inclinata**: l'angolo da cui comincia a contare; la gradazione, che sfuma il timbro verso il bordo come una mina usata di piatto; e quanto la grana cresce insieme al tratto che si allarga.
+- **Ricerca tra punte e grane**, nell'editor del pennello: per nome o per pennello che le usa, con la figura di ognuna. Trova anche quelle dei pennelli importati, da riusare in un altro.
+- **Fusioni dei livelli tra le due punte** di un pennello doppio, oltre alle cinque combinazioni che c'erano.
+- **Anteprima del pennello**: pressione minima e massima, inclinazione, orientamento della penna, e se mostrare il colore bagnato. Cambiano solo il campione nell'elenco, non il tratto.
+- **Grana sui modelli 3D**: segue la vista, com'era finora, oppure è stesa sulla superficie e continua uguale da ogni lato.
+- **Specchi separati**: la punta si specchia a caso in orizzontale, in verticale o in entrambi i modi.
+
+### Cambiato
+- Importando un pennello `.brush` o `.abr` si distinguono i due specchi. Dai `.brush` si leggono anche gradazione, crescita della grana, grana sui modelli e fusione tra le due punte; dagli `.abr` le fusioni Scurisci, Sovrapponi e Colore schiva tra le due punte.
+- Nell'editor del pennello ogni scheda si apre dall'inizio, e mentre si scrive il foglio di prova lascia il posto a ciò che si cerca.
+
 ## 0.14 - 2026-12-28
 
 ### Novità

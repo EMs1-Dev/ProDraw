@@ -48,6 +48,8 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     var view: Tex? = null; private set
     var under: Tex? = null; private set
     private var base: Tex? = null
+    /** Dove cade sulla texture ogni punto dello schermo: per le grane stese sulla superficie. */
+    var spots: Tex? = null; private set
     var sw = 1; private set
     var sh = 1; private set
     private var cam = Cam()
@@ -101,8 +103,8 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     var veil = .5f
     fun select(s: Tex?) { if (s != null) chosen = padded(s, IRect(0, 0, s.w, s.h), chosen) else { chosen?.release(); chosen = null } }
 
-    fun look(c: Cam, w: Int, h: Int) { if (c != cam || w != sw || h != sh) { points = null }; if (w != sw || h != sh) { sw = w; sh = h; inks().forEach { it.release() }; ink = null; ink2 = null; view = null; under = null; depth?.release(); depth = null; stage?.release(); stage = null }; cam = c }
-    private fun inks() = listOfNotNull(ink, ink2, view, under)
+    fun look(c: Cam, w: Int, h: Int) { if (c != cam || w != sw || h != sh) { points = null }; if (w != sw || h != sh) { sw = w; sh = h; inks().forEach { it.release() }; ink = null; ink2 = null; view = null; under = null; spots = null; depth?.release(); depth = null; stage?.release(); stage = null }; cam = c }
+    private fun inks() = listOfNotNull(ink, ink2, view, under, spots)
 
     private fun shade(p: Program, t: Tex, k: Int, c: Cam, w: Int, h: Int, raw: Boolean = false): Program { val d = dress[k]; if (!d.asked && !raw) { d.asked = true; d.relief = runCatching { reliefOf(range(k), min(4096, e.maxTexture)) }.getOrNull() }
         return scene.apply(p.cam(c, w, h), c.rot()).tex("uTex", 0, t).i("uFade", raw).i("uLit", c.light != 0).tex("uMat", 1, d.shine).i("uHasMat", d.shine != null).f("uFinish", d.finish.first, d.finish.second).tex("uSel", 2, null).i("uHasSel", false).tex("uRelief", 3, d.relief).i("uHasRelief", d.relief != null) }
@@ -123,7 +125,9 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     fun cut() { reel.values.forEach { it.release() }; reel.clear(); set?.release(); set = null }
 
     /** Prima di un tratto: chi si vede, e tele pulite. Con [layer] anche il livello com'è visto da qui. */
-    fun begin(fmt: Fmt, two: Boolean, layer: Tex?) { aim()
+    fun begin(fmt: Fmt, two: Boolean, layer: Tex?, laid: Boolean = false) { aim()
+        if (laid) { val t = spots ?: Tex(sw, sh, Fmt.RG32UI, linear = false).also { spots = it }; t.bindFbo(); glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glClearBufferuiv(GL_COLOR, 0, intArrayOf(0, 0, 0, 0), 0)
+            val g = e.prog(Shaders.SPOTS_FS, Shaders.MODEL_VS).cam(cam, sw, sh); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, depth!!.tex); g.i("uDepth", 1); glActiveTexture(GL_TEXTURE0); if (part !in hidden) piece(part) }
         ink = (ink ?: Tex(sw, sh, fmt)).also { it.clear() }; if (two) ink2 = (ink2 ?: Tex(sw, sh, fmt)).also { it.clear() }
         if (layer != null) { val b = base?.takeIf { it.w == layer.w && it.h == layer.h && it.fmt == layer.fmt } ?: Tex(layer.w, layer.h, layer.fmt).also { base?.release(); base = it }; b.copyFrom(layer)
             view?.release(); view = shot(layer, 1f, false); if (under?.fmt != layer.fmt) { under?.release(); under = Tex(sw, sh, layer.fmt) } }
@@ -165,6 +169,6 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
         e.prog(Shaders.LINE_FS, Shaders.LINE_VS).f("uCanvas", w.toFloat(), h.toFloat()).f("uScreen", sw.toFloat(), sh.toFloat()).f("uT", inv[6], inv[7]).f("uM", inv[4] / det, -inv[1] / det, -inv[3] / det, inv[0] / det); draw(3, borders, GL_LINES); glDisable(GL_BLEND) }
 
     /** Il contesto non c'è più: tutto si ricrea alla prossima occasione. */
-    fun lost() { ready = false; dress = Array(mesh.pieces.size) { Dress() }; chosen = null; reel.clear(); set = null; fills.clear(); depth = null; stage = null; ink = null; ink2 = null; view = null; under = null; base = null }
+    fun lost() { ready = false; dress = Array(mesh.pieces.size) { Dress() }; chosen = null; reel.clear(); set = null; fills.clear(); depth = null; stage = null; ink = null; ink2 = null; view = null; under = null; spots = null; base = null }
     fun release() { inks().forEach { it.release() }; cut(); dress.forEach { it.release() }; chosen?.release(); fills.forEach { it.t.release() }; base?.release(); depth?.release(); stage?.release(); if (ready) glDeleteBuffers(4, ids, 0); lost() }
 }

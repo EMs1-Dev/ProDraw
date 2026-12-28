@@ -19,17 +19,17 @@ class Pt(val x: Float, val y: Float, val p: Float, val tilt: Float = 0f, val az:
 /** Un tratto sul foglio di prova dell'editor dei pennelli; [done]: il dito si è alzato; [ink] e [second]: i suoi colori, se sono stati scelti. */
 class Scrawl(val points: List<Pt>, val pen: Boolean, val done: Boolean = true, val ink: Int? = null, val second: Int? = null)
 
-/** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione e profondità della grana, sfocatura, carica. */
+/** Elenco piatto di timbri: x, y, raggio, rotazione | rotondità, alfa, grana x, y | r, g, b, verso | rotazione e profondità della grana, sfocatura, carica | gradazione, quanto è cresciuta la grana. */
 class Dabs {
     var data = FloatArray(STRIDE * 256)
     /** Per ogni timbro, a che distanza dall'inizio del tratto sta e con quale pressione. */
     var from = FloatArray(512)
     var n = 0
-    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f, deep: Float = 1f, blur: Float = 0f, load: Float = 1f, at: Float = 0f, press: Float = 1f) {
+    fun add(x: Float, y: Float, r: Float, rot: Float, round: Float, alpha: Float, gx: Float, gy: Float, cr: Float, cg: Float, cb: Float, flip: Float, turn: Float = 0f, deep: Float = 1f, blur: Float = 0f, load: Float = 1f, soft: Float = 0f, grow: Float = 1f, at: Float = 0f, press: Float = 1f) {
         room(1); from[n * 2] = at; from[n * 2 + 1] = press
         val i = n++ * STRIDE
         data[i] = x; data[i + 1] = y; data[i + 2] = r; data[i + 3] = rot; data[i + 4] = round; data[i + 5] = alpha
-        data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip; data[i + 12] = turn; data[i + 13] = deep; data[i + 14] = blur; data[i + 15] = load
+        data[i + 6] = gx; data[i + 7] = gy; data[i + 8] = cr; data[i + 9] = cg; data[i + 10] = cb; data[i + 11] = flip; data[i + 12] = turn; data[i + 13] = deep; data[i + 14] = blur; data[i + 15] = load; data[i + 16] = soft; data[i + 17] = grow; data[i + 18] = 0f; data[i + 19] = 0f
     }
     private fun room(k: Int) { while ((n + k) * STRIDE > data.size) { data = data.copyOf(data.size * 2); from = from.copyOf(from.size * 2) } }
     /** Aggiunge i timbri di [o] da [a] a [b], con le distanze spostate di [ahead]. */
@@ -37,7 +37,7 @@ class Dabs {
     /** Toglie i primi [k]. */
     fun drop(k: Int) { if (k <= 0) return; System.arraycopy(data, k * STRIDE, data, 0, (n - k) * STRIDE); System.arraycopy(from, k * 2, from, 0, (n - k) * 2); n -= k }
     fun clear() { n = 0 }
-    companion object { const val STRIDE = 16 }
+    companion object { const val STRIDE = 20 }
 }
 
 /** Copia speculare o ruotata attorno a (cx, cy). */
@@ -229,6 +229,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     }
 
     private var dabAt = 0f
+    /** Da che inclinazione, in radianti, la penna comincia a contare come di piatto. */
+    private val lean = b[P.TILT_FROM] * DEG
 
     // La grana che scorre sotto la punta: quanta ne è già passata, in pixel, girata come la punta.
     private val slides = b.on(P.GRAIN_MOVING) && b[P.GRAIN_START] > .5f
@@ -274,7 +276,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         var alpha = b[P.FLOW] * mix(1f, by(cOpacity), b[P.PRESS_OPACITY])
         val sp = min(1f, speed)
         size *= speedFactor(b[P.SPEED_SIZE], sp); alpha *= speedFactor(b[P.SPEED_FLOW], sp)
-        val k = if (s.pen) ((q.tilt - .5f) / .7f).coerceIn(0f, 1f) else 0f
+        val k = if (s.pen) ((q.tilt - lean) / (FLAT - lean)).coerceIn(0f, 1f) else 0f
         if (k > 0f) {
             size *= 1f + b[P.TILT_SIZE] * k; alpha *= 1f - b[P.TILT_OPACITY] * k
         }
@@ -294,6 +296,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         if (slides) { val o = slid; val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (q.x - (o?.x ?: 0f)) * rest; val dy = (q.y - (o?.y ?: 0f)) * rest; val c = cos(rot0 + turn); val n = sin(rot0 + turn); grainX += dx * c + dy * n; grainY += dy * c - dx * n; slid = V(q.x, q.y) }
         val most = b[P.COUNT].toInt().coerceAtLeast(1)
         val count = if (b[P.COUNT_J] > 0f && most > 1) (most - (rnd.nextFloat() * (most * b[P.COUNT_J] + 1f)).toInt()).coerceIn(1, most) else most
+        val soft = b[P.TILT_GRADE] * k; val grow = 1f + b[P.TILT_SIZE] * k * b[P.TILT_GRAIN]
         repeat(count) {
             var r = size * .5f; var al = alpha
             if (b[P.SIZE_J] > 0) r *= 1f - rnd.nextFloat() * b[P.SIZE_J]
@@ -305,7 +308,9 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             val lat = if (b[P.JITTER] > 0) (rnd.nextFloat() - .5f) * size * b[P.JITTER] else 0f
             val lin = if (b[P.JITTER_LINEAR] > 0) (rnd.nextFloat() - .5f) * size * b[P.JITTER_LINEAR] else 0f
             val x = q.x - sin(dir) * lat + cos(dir) * lin; val y = q.y + cos(dir) * lat + sin(dir) * lin
-            val flip = if (b.on(P.FLIP) && rnd.nextBoolean()) -1f else 1f
+            var flip = if (b.on(P.FLIP) && rnd.nextBoolean()) -1f else 1f
+            // Specchiare dall'alto in basso è specchiare di lato e poi fare mezzo giro.
+            if (b.on(P.FLIP_Y) && rnd.nextBoolean()) { flip = -flip; rot += PI.toFloat() }
             var gx = rnd.nextFloat(); var gy = rnd.nextFloat()
             if (slides) { val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (x - q.x) * rest; val dy = (y - q.y) * rest; val c = cos(rot + turn); val n = sin(rot + turn); gx = (grainX + dx * c + dy * n) / 512f; gy = (grainY + dy * c - dx * n) / 512f }
             val c = if (lively) tint(k) else tone
@@ -313,8 +318,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             val deep = mix(b[P.GRAIN_MIN], 1f, bleed * if (b[P.GRAIN_J] > 0f) 1f - rnd.nextFloat() * b[P.GRAIN_J] else 1f)
             val blur = if (b[P.BLUR_J] > 0f) b[P.BLUR] * (1f - rnd.nextFloat() * b[P.BLUR_J]) else b[P.BLUR]
             val load = if (b[P.WET_J] > 0f) 1f - rnd.nextFloat() * b[P.WET_J] else 1f
-            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn, deep, blur, load, dabAt, q.p)
-            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn, deep, blur, load, dabAt, q.p)
+            out.add(x, y, r, rot, round, al, gx, gy, cr, cg, cb, flip, turn, deep, blur, load, soft, grow, dabAt, q.p)
+            for (sy in s.syms) out.add(sy.x(x, y), sy.y(x, y), r, sy.rot(rot), round, al, gx, gy, cr, cg, cb, sy.flip(flip), turn, deep, blur, load, soft, grow, dabAt, q.p)
         }
         val loose = if (b[P.SPACING_J] > 0f) 1f + (rnd.nextFloat() * 2f - 1f) * .9f * b[P.SPACING_J] else 1f
         return max(if (s.wetMinSpacing) 1f else .4f, size * gap * loose)
@@ -323,6 +328,8 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     private fun speedFactor(k: Float, sp: Float) = if (k >= 0) 1f - k + k * (.3f + .7f * sp) else 1f + k * sp
 
     companion object {
+        /** L'inclinazione a cui la penna è del tutto di piatto. */
+        const val FLAT = 1.2f
         const val DEG = (PI / 180).toFloat()
         fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
         /** L'alfa di un timbro perché quelli sovrapposti, distanti [gap] diametri, coprano in tutto [f]. */

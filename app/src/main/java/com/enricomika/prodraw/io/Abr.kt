@@ -116,7 +116,7 @@ internal object Abr {
     private val blends = mapOf("Mltp" to Blend.MULTIPLY, "Scrn" to Blend.SCREEN, "Ovrl" to Blend.OVERLAY, "Drkn" to Blend.DARKEN, "Lghn" to Blend.LIGHTEN, "CBrn" to Blend.COLOR_BURN, "linearBurn" to Blend.LINEAR_BURN, "CDdg" to Blend.COLOR_DODGE, "linearDodge" to Blend.ADD, "SftL" to Blend.SOFT_LIGHT, "HrdL" to Blend.HARD_LIGHT,
         "Dfrn" to Blend.DIFFERENCE, "Xclu" to Blend.EXCLUSION, "H   " to Blend.HUE, "Strt" to Blend.SATURATION, "Clr " to Blend.COLOR, "Lmns" to Blend.LUMINOSITY, "blendSubtraction" to Blend.SUBTRACT)
     /** Come la seconda punta agisce sulla prima, tra le nostre combinazioni. */
-    private val duals = mapOf("CBrn" to 3f, "linearHeight" to 3f, "Hght" to 3f, "linearBurn" to 4f, "hardMix" to 4f, "Sbtr" to 2f)
+    private val duals = mapOf("CBrn" to 3f, "linearHeight" to 3f, "Hght" to 3f, "linearBurn" to 4f, "hardMix" to 4f, "Sbtr" to 2f, "Drkn" to com.enricomika.prodraw.brush.dualOf(Blend.DARKEN), "Ovrl" to com.enricomika.prodraw.brush.dualOf(Blend.OVERLAY), "CDdg" to com.enricomika.prodraw.brush.dualOf(Blend.COLOR_DODGE))
 
     /** Punta, spaziatura, angolo e distribuzione: uguali per la prima e la seconda punta. */
     private fun shape(o: Obj, from: Obj, tips: Map<String, Pair<Int, Tip>>, p: HashMap<P, Float>): Triple<Float, String, Tip?> { val s = o.str("sampledData")?.let { tips[it] }; var name = ""
@@ -134,7 +134,7 @@ internal object Abr {
             val a = o.obj("angleDynamics"); when (a.by()) { 5, 6 -> p[P.FOLLOW] = 1f; 3, 7, 8 -> p[P.AZIMUTH] = 1f }; p.put(P.SCATTER, a.jitter())
             // A mano leggera la punta si chiude fino al minimo, premendo si apre.
             val round = o.obj("roundnessDynamics"); val flat = 1 - (o.num("minimumRoundness") ?: 100.0) / 100; if (round.by() == 2) p.put(P.PRESS_ROUND, -flat) else if (round.by() == 3) p.put(P.TILT_ROUND, flat); p.put(P.ROUND_J, round.jitter() * flat)
-            if (o.on("flipX") || o.on("flipY")) p[P.FLIP] = 1f }
+            if (o.on("flipX")) p[P.FLIP] = 1f; if (o.on("flipY")) p[P.FLIP_Y] = 1f }
         else if (tool?.on("usePressureOverridesSize") == true) p[P.PRESS_SIZE] = 1f
         // Lì flusso e opacità rispondono alla penna separatamente, qui insieme: vale il più deciso dei due.
         val op = o.obj("opVr"); val fl = o.obj("prVr")

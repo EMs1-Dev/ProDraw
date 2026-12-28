@@ -17,6 +17,8 @@ enum class Fmt(val internal: Int, val format: Int, val type: Int, val bpp: Int) 
     RGBA16F(GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, 8),
     RG16F(GL_RG16F, GL_RG, GL_HALF_FLOAT, 4),
     R8(GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1),
+    /** Interi: servono a portare numeri esatti, qui le coordinate di una texture. */
+    RG32UI(GL_RG32UI, GL_RG_INTEGER, GL_UNSIGNED_INT, 8),
 }
 
 /** Texture con il suo framebuffer. La riga 0 è sempre il bordo alto della tela. */

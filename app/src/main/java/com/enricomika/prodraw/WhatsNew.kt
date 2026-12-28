@@ -2,15 +2,18 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.14"
+    const val VERSION = "0.15"
     val news = listOf(
-        "Pressione: dimensione, opacità, flusso, grana, schiacciamento e colore possono avere ognuno la propria curva, da modellare nell'editor del pennello.",
-        "Filtro della punta e della grana: morbido, nitido o netto, per decidere quanto dettaglio resta.",
-        "Foglio di prova a colori: scegli il colore di ogni tratto, quello attuale, il secondario o uno della tavolozza.",
-        "Più tavolozze insieme: si scelgono, si riordinano, si condividono e si trascinano in un'altra app in un file solo.",
+        "Penna inclinata: si sceglie da che angolo comincia a contare, quanto il tratto si sfuma verso il bordo e se la grana cresce con lui.",
+        "Cerca tra punte e grane: per nome o per pennello che le usa, comprese quelle dei pennelli importati.",
+        "Pennelli doppi: le due punte si combinano anche con le fusioni dei livelli.",
+        "Anteprima del pennello: pressione minima e massima, inclinazione e colore bagnato si regolano nelle Proprietà.",
+        "Modelli 3D: la grana può restare stesa sulla superficie invece di seguire la vista.",
+        "La punta si specchia a caso in orizzontale, in verticale o in entrambi i modi.",
     )
     val fixes = listOf(
-        "Importando un pennello, le sue curve di pressione restano com'erano disegnate, invece di diventare una sola.",
+        "Importando un pennello si distinguono i due specchi, e restano la gradazione dell'inclinazione e la fusione tra le due punte.",
+        "Nell'editor del pennello ogni scheda si apre dall'inizio.",
     )
 
     enum class Intro { None, Welcome, News }

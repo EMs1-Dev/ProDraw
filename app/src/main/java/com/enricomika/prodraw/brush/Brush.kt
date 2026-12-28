@@ -55,7 +55,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     COUNT(Group.SHAPE, "Timbri per punto", 1f, 16f, 1f),
     /** Al 50% dieci timbri diventano da cinque a dieci. */
     COUNT_J(Group.SHAPE, "Numero di timbri casuale", 0f, 1f, 0f),
-    FLIP(Group.SHAPE, "Specchia a caso", 0f, 1f, 0f, true),
+    FLIP(Group.SHAPE, "Specchia a caso in orizzontale", 0f, 1f, 0f, true),
+    FLIP_Y(Group.SHAPE, "Specchia a caso in verticale", 0f, 1f, 0f, true),
     /** Come si legge l'immagine della punta quando il timbro è più piccolo o più grande di lei: vedi [tipFilters]. */
     SHAPE_FILTER(Group.SHAPE, "Filtro della punta", 0f, 2f, 0f),
 
@@ -79,6 +80,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     /** Solo se la grana segue la punta: sotto lo zero gira al contrario. */
     GRAIN_TURN(Group.GRAIN, "Rotazione con il tratto", -1f, 1f, 0f),
 
+    /** Sui modelli: acceso, la grana sta ferma davanti a chi guarda e cambia girando il modello; spento, è stesa sulla superficie e si ripete uguale. */
+    GRAIN_CAMERA(Group.GRAIN, "Sui modelli 3D segue la vista", 0f, 1f, 1f, true),
     GRAIN_FILTER(Group.GRAIN, "Filtro della grana", 0f, 2f, 0f),
 
     FLOW(Group.RENDER, "Flusso", .01f, 1f, 1f),
@@ -140,8 +143,14 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     /** Premendo il colore entra anche dove la grana lo fermava. */
     PRESS_BLEED(Group.PEN, "Pressione → riempie la grana", 0f, 1f, 0f),
     PRESS_CURVE(Group.PEN, "Curva di pressione comune", .3f, 3f, 1f),
+    /** In gradi dalla verticale: sotto questo angolo la penna conta come dritta. */
+    TILT_FROM(Group.PEN, "Inclinazione: comincia da", 0f, 60f, 28.64789f),
     TILT_SIZE(Group.PEN, "Inclinazione → dimensione", 0f, 5f, 0f),
     TILT_OPACITY(Group.PEN, "Inclinazione → trasparenza", 0f, 1f, 0f),
+    /** Inclinando il timbro si sfuma verso il bordo, come la mina usata di piatto. */
+    TILT_GRADE(Group.PEN, "Inclinazione → gradazione", 0f, 1f, 0f),
+    /** Di quanto la trama si allarga insieme al timbro inclinato; a zero resta della sua misura. */
+    TILT_GRAIN(Group.PEN, "Inclinazione → la grana cresce", 0f, 1f, 0f),
     TILT_FLOW(Group.PEN, "Inclinazione → meno flusso", 0f, 1f, 0f),
     TILT_BLEED(Group.PEN, "Inclinazione → riempie la grana", 0f, 1f, 0f),
     /** Sopra lo zero premendo la punta si schiaccia; sotto è schiacciata a mano leggera e premendo si apre. */
@@ -149,7 +158,7 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     TILT_ROUND(Group.PEN, "Inclinazione → schiacciamento", 0f, 1f, 0f),
 
     /** Come si combina la seconda punta: vedi [Brush.dual]. */
-    DUAL_MODE(Group.DUAL, "Combinazione", 1f, 5f, 1f),
+    DUAL_MODE(Group.DUAL, "Combinazione", 1f, 31f, 1f),
     DUAL_SIZE(Group.DUAL, "Dimensione della seconda punta", .1f, 3f, 1f),
 
     // Sui modelli 3D: il tratto lascia anche questo materiale. La grana lo toglie dove è scura.
@@ -170,6 +179,12 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     STAMP(Group.PROPS, "Anteprima con un timbro solo", 0f, 1f, 0f, true),
     /** 0 = la sceglie l'app. */
     SHOW(Group.PROPS, "Dimensione nell'anteprima", 0f, 1f, 0f),
+    // La pressione dell'anteprima va dalla minima alla massima.
+    SHOW_LOW(Group.PROPS, "Pressione minima nell'anteprima", 0f, 1f, 0f),
+    SHOW_HIGH(Group.PROPS, "Pressione massima nell'anteprima", 0f, 1f, 1f),
+    SHOW_TILT(Group.PROPS, "Inclinazione nell'anteprima", 0f, 70f, 0f),
+    SHOW_TURN(Group.PROPS, "Orientamento della penna nell'anteprima", -180f, 180f, 0f),
+    SHOW_WET(Group.PROPS, "Colore bagnato nell'anteprima", 0f, 1f, 1f, true),
     /** Il contorno sotto la penna: vedi [outlines]. */
     OUTLINE(Group.PROPS, "Contorno", 0f, 3f, 0f),
 }
@@ -251,6 +266,10 @@ val outlines = listOf("Come nelle preferenze", "Nessuno", "Bianco", "Nel colore 
 val grainStarts = listOf("Diversa a ogni timbro", "Diversa a ogni tratto", "Sempre uguale")
 /** Morbido: media i dettagli troppo fini. Nitido: li tiene quasi tutti. Netto: un punto dell'immagine o l'altro, senza sfumature. */
 val tipFilters = listOf("Morbido", "Nitido", "Netto")
+/** Da qui in su la combinazione è una fusione dei livelli: il suo numero più questo. */
+const val DUAL_BLEND = 10
+/** Il numero della combinazione che fa quella fusione: tre delle nostre sono la stessa cosa con un altro nome. */
+fun dualOf(b: com.enricomika.prodraw.engine.Blend) = when (b) { com.enricomika.prodraw.engine.Blend.MULTIPLY -> 1f; com.enricomika.prodraw.engine.Blend.COLOR_BURN -> 3f; com.enricomika.prodraw.engine.Blend.LINEAR_BURN -> 4f; else -> DUAL_BLEND + b.id.toFloat() }
 val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
 
 object Defaults {
@@ -327,3 +346,19 @@ object Defaults {
     val smudge = brushes.first { it.id == "aero-medio" }
     val eraser = brushes.first { it.id == "aero-duro" }
 }
+
+/** Una punta o una grana trovata, con i pennelli che la usano. */
+class TipHit(val key: String, val name: String, val brushes: List<String>)
+
+private fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+/**
+ * Cerca tra quelle pronte ([base]) e tra le immagini dei pennelli, sia per nome sia per pennello che le usa:
+ * tutte le parole devono comparire. Prima chi ce l'ha nel nome. [of]: quali porta un pennello.
+ */
+fun tipHits(base: Map<String, String>, brushes: List<Brush>, query: String, of: (Brush) -> List<String>): List<TipHit> {
+    val users = LinkedHashMap<String, MutableList<Brush>>(); for (k in base.keys) users[k] = ArrayList()
+    for (b in brushes) for (x in listOfNotNull(b, b.dual)) for (k in of(x)) if (k in base && k.isNotEmpty() || k.startsWith("file:")) users.getOrPut(k) { ArrayList() }.let { if (b !in it) it.add(b) }
+    val words = plain(query).split(' ').filter { it.isNotBlank() }
+    return users.mapNotNull { (k, l) -> val name = base[k] ?: l.first().name; val own = plain(name); val all = own + "\n" + l.joinToString("\n") { plain(it.name + " " + it.category) }
+        if (words.all { it in all }) TipHit(k, name, l.map { it.name }.distinct()) to words.all { it in own } else null }.sortedByDescending { it.second }.map { it.first } }

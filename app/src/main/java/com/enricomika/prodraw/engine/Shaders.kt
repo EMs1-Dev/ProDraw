@@ -2,7 +2,7 @@ package com.enricomika.prodraw.engine
 
 /** Sorgenti GLSL. Convenzione: colore premoltiplicato, riga 0 in alto, gl_FragCoord = pixel della tela. */
 object Shaders {
-    private const val HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
+    private const val HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp usampler2D;\n"
 
     const val RECT_VS = "#version 300 es\n" + """
 uniform vec4 uRect; uniform vec2 uSize; out vec2 vPx;
@@ -19,11 +19,11 @@ void main(){ vec2 t=vec2(textureSize(uTex,0)); vec2 st=t/uOutSize; vec2 p=gl_Fra
 
     // ---- Timbri ----
     const val DAB_VS = "#version 300 es\n" + """
-layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d;
-uniform vec2 uSize; out vec2 vUv; out vec2 vPx; flat out vec4 vCol; flat out vec3 vG; flat out vec2 vTurn; flat out float vDeep,vRound;
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d; layout(location=4) in vec4 e;
+flat out vec2 vTilt; uniform vec2 uSize; out vec2 vUv; out vec2 vPx; flat out vec4 vCol; flat out vec3 vG; flat out vec2 vTurn; flat out float vDeep,vRound;
 void main(){ vec2 k=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; float r=max(a.z,.5); float pad=1.+1.5/r; vec2 l=k*pad;
  float ry=max(r*b.x,.5); vec2 q=l*vec2(r,ry); float cs=cos(a.w),sn=sin(a.w); vec2 p=a.xy+vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);
- vUv=vec2(l.x*(c.w<0.?-1.:1.),l.y); vPx=p; vCol=vec4(c.rgb,b.y*min(1.,a.z*a.z*4.)); vG=vec3(b.zw,r); vTurn=vec2(cos(d.x),sin(d.x)); vDeep=d.y; vRound=b.x; gl_Position=vec4(p/uSize*2.-1.,0.,1.); }"""
+ vUv=vec2(l.x*(c.w<0.?-1.:1.),l.y); vPx=p; vCol=vec4(c.rgb,b.y*min(1.,a.z*a.z*4.)); vG=vec3(b.zw,r); vTurn=vec2(cos(d.x),sin(d.x)); vDeep=d.y; vRound=b.x; vTilt=e.xy; gl_Position=vec4(p/uSize*2.-1.,0.,1.); }"""
 
     private const val BLEND = """
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
@@ -49,21 +49,25 @@ vec3 blend(int m,vec3 b,vec3 s){
 """
 
     private const val TIP = BLEND + """
-uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving,uSlide; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; uniform int uShapeF,uGrainF; flat in vec2 vTurn; flat in float vDeep,vRound;
+uniform sampler2D uShape,uGrain; uniform bool uHasShape,uHasGrain,uMoving,uSlide; uniform float uHard; uniform vec4 uGr; uniform int uGrMode; uniform int uShapeF,uGrainF; uniform bool uLaid; uniform usampler2D uSpots; uniform vec2 uSheet; flat in vec2 vTurn,vTilt; flat in float vDeep,vRound;
+// Stesa sul modello la grana salta da un'isola all'altra della texture: lì la media dei vicini farebbe una riga grigia.
+bool leap(vec2 p){ return max(length(dFdx(p)),length(dFdy(p)))>.25; }
 // 0: media i dettagli più fini di un pixel. 1: ne tiene di più. 2: il punto più vicino, senza sfumare.
-float pick(sampler2D t,vec2 p,int f){ if(f==2){ ivec2 n=textureSize(t,0); return texelFetch(t,min(ivec2(fract(p)*vec2(n)),n-1),0).r; } return texture(t,p,f==1?-1.5:0.).r; }
+float pick(sampler2D t,vec2 p,int f){ if(f==2){ ivec2 n=textureSize(t,0); return texelFetch(t,min(ivec2(fract(p)*vec2(n)),n-1),0).r; } if(uLaid&&leap(p)) return textureLod(t,p,1.).r; return texture(t,p,f==1?-1.5:0.).r; }
 float tip(vec2 uv,vec2 px,vec3 g){ float m;
  if(uHasShape){ vec2 t=uv*.5+.5; m=(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))?0.:pick(uShape,t,uShapeF); }
  else { float d=length(uv); float cov=clamp((1.-d)/max(fwidth(d),1e-4)+.5,0.,1.); float t=clamp((d-uHard)/max(1.-uHard,1e-3),0.,1.); float f=1.-t*t*(3.-2.*t); m=mix(f*f*cov,cov,step(.985,uHard)); }
- if(uHasGrain){ vec2 s=uMoving?uv*g.z:px; if(uSlide)s.y*=vRound; s=vec2(s.x*vTurn.x+s.y*vTurn.y,s.y*vTurn.x-s.x*vTurn.y); if(uMoving)s+=g.xy*512.; float v=pick(uGrain,s/(512.*uGr.y),uGrainF); v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.);
+ // Di piatto: pieno al centro, sfumato verso il bordo.
+ if(vTilt.x>0.){ float e=1.-min(dot(uv,uv),1.); m*=mix(1.,e*e,vTilt.x); }
+ if(uHasGrain){ if(uLaid) px=uintBitsToFloat(texelFetch(uSpots,ivec2(gl_FragCoord.xy),0).xy)*uSheet; vec2 s=uMoving?uv*g.z:px; if(uSlide)s.y*=vRound; s=vec2(s.x*vTurn.x+s.y*vTurn.y,s.y*vTurn.x-s.x*vTurn.y); if(uMoving)s+=g.xy*512.; float v=pick(uGrain,s/(512.*uGr.y*vTilt.y),uGrainF); v=clamp((v-.5)*uGr.z+.5+uGr.w,0.,1.);
   // Le fusioni che schiariscono non devono riempire il vuoto attorno alla punta.
   float D=uGr.x*vDeep; if(uGrMode<2)m*=mix(1.,v,D); else m=mix(m,clamp(blend(uGrMode,vec3(m),vec3(v)).r,0.,1.)*min(1.,m*4.),D); }
  return m; }
 """
-    /** Pennelli doppi: come la copertura b della seconda punta cambia quella a della prima. 5 = si sommano. */
+    /** Pennelli doppi: come la copertura b della seconda punta cambia quella a della prima. 5 = si sommano, da 10 in su una fusione dei livelli. */
     private const val DUAL = """
 uniform sampler2D uDual; uniform int uDualMode;
-float dual(float a,float b){ if(uDualMode==1)return a*b; if(uDualMode==2)return a*(1.-b); if(uDualMode==3)return b<=0.?0.:clamp(1.-(1.-a)/b,0.,1.); if(uDualMode==4)return clamp(a+b-1.,0.,1.); return a; }
+float dual(float a,float b){ if(uDualMode==1)return a*b; if(uDualMode==2)return a*(1.-b); if(uDualMode==3)return b<=0.?0.:clamp(1.-(1.-a)/b,0.,1.); if(uDualMode==4)return clamp(a+b-1.,0.,1.); if(uDualMode>=10)return clamp(blend(uDualMode-10,vec3(a),vec3(b)).r,0.,1.); return a; }
 """
     const val DAB_FS = HEAD + TIP + """
 in vec2 vUv; in vec2 vPx; flat in vec4 vCol; flat in vec3 vG; out vec4 o;
@@ -75,7 +79,7 @@ in vec2 vUv; in vec2 vPx; flat in vec4 vCol; flat in vec3 vG; out vec4 o;
 uniform sampler2D uUnder,uCarry,uSel; uniform bool uHasSel,uAlphaLock; uniform float uCharge,uGrade,uBlur,uMelt;
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uUnder,q,0); float m=tip(vUv,vPx,vG);
  // Il grado indurisce la trama: dove la punta è chiara il colore non attacca, dove è scura copre.
- if(uGrade>0.){ float w=.5-.44*uGrade; m=mix(m,smoothstep(.5-w,.5+w,m),uGrade); } float cover=m; m*=vCol.a; if(uDualMode!=0)m=dual(m,min(texelFetch(uDual,q,0).a,1.)); if(uHasSel){ float k=texelFetch(uSel,q,0).r; m*=k; cover*=k; }
+ if(uGrade>0.){ float w=.5-.44*uGrade; m=mix(m,smoothstep(.5-w,.5+w,m),uGrade); } float cover=m; m*=vCol.a; if(uDualMode!=0)m=dual(m,min(texelFetch(uDual,q,0).a,1.))*(uDualMode>=10?min(1.,m*8.):1.); if(uHasSel){ float k=texelFetch(uSel,q,0).r; m*=k; cover*=k; }
  // Sfocatura: sotto il timbro il colore già sul livello si scioglie nei vicini (raggio uBlur in pixel).
  if(uBlur>.3){ vec4 B=L; vec2 z=vec2(textureSize(uUnder,0)); for(int i=0;i<14;i++){ float a=float(i)*2.39996+1.,r=uBlur*sqrt((float(i)+.5)/14.); B+=textureLod(uUnder,clamp(gl_FragCoord.xy+vec2(cos(a),sin(a))*r,vec2(.5),z-.5)/z,0.); } B/=15.; if(uAlphaLock)B=B.a>.001?B/B.a*L.a:L; L=mix(L,B,cover*uMelt); }
  vec4 C=texture(uCarry,clamp(vUv*.5+.5,0.,1.)); C=mix(C,vec4(vCol.rgb,1.),uCharge);
@@ -102,7 +106,7 @@ uniform sampler2D uLayer,uMask,uStroke,uSel,uBack,uFx,uFxMask; uniform bool uFxO
 float wet(ivec2 q,float R,int N){ ivec2 z=textureSize(uStroke,0)-1; float s=0.; for(int i=0;i<N;i++){ float a=float(i)*2.39996,r=R*sqrt((float(i)+.5)/float(N)); s+=min(texelFetch(uStroke,clamp(q+ivec2(round(vec2(cos(a),sin(a))*r)),ivec2(0),z),0).a,1.);} return smoothstep(.05,.62,1.-s/float(N)); }
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uLayer,q,0); float m=uHasMask?texelFetch(uMask,q,0).r:1.;
  vec4 S=vec4(0.);
- if(uStrokeMode!=0){ S=clamp(texelFetch(uStroke,q,0),0.,1.); if(uDualMode!=0){ vec4 T=clamp(texelFetch(uDual,q,0),0.,1.); if(uDualMode==5)S+=T*(1.-S.a); else S*=S.a>0.?dual(S.a,T.a)/S.a:0.; } if(uCut>0.)S=S.a>=uCut?S/S.a:vec4(0.); if(uWetEdge>0.||uBurn>0.){ if(uWetEdge>0.)S*=mix(1.,.42+.58*wet(q,uEdgeR,16),uWetEdge); if(uBurn>0.&&S.a>0.){ float e=wet(q,uBurnR,40)*uBurn; vec3 k=min(S.rgb/S.a,1.),c=k; for(int i=0;i<2;i++)c=mix(c,clamp(blend(uBurnMode,c,k),0.,1.),e); float a=mix(S.a,1.-(1.-S.a)*(1.-S.a),e); S=vec4(c*a,a); } } S*=uStrokeOpacity;
+ if(uStrokeMode!=0){ S=clamp(texelFetch(uStroke,q,0),0.,1.); if(uDualMode!=0){ vec4 T=clamp(texelFetch(uDual,q,0),0.,1.); if(uDualMode==5)S+=T*(1.-S.a); else if(uDualMode>=10){ vec4 U=S+T*(1.-S.a); S=U.a>0.?U/U.a*dual(S.a,T.a):vec4(0.); } else S*=S.a>0.?dual(S.a,T.a)/S.a:0.; } if(uCut>0.)S=S.a>=uCut?S/S.a:vec4(0.); if(uWetEdge>0.||uBurn>0.){ if(uWetEdge>0.)S*=mix(1.,.42+.58*wet(q,uEdgeR,16),uWetEdge); if(uBurn>0.&&S.a>0.){ float e=wet(q,uBurnR,40)*uBurn; vec3 k=min(S.rgb/S.a,1.),c=k; for(int i=0;i<2;i++)c=mix(c,clamp(blend(uBurnMode,c,k),0.,1.),e); float a=mix(S.a,1.-(1.-S.a)*(1.-S.a),e); S=vec4(c*a,a); } } S*=uStrokeOpacity;
   if(uFlatOn){ vec2 k=uFlatC.rg; if(uSheen.x+uSheen.y>0.)k*=mix(vec2(1.),vec2(texture(uSheenTex,gl_FragCoord.xy/(512.*uSheen.z)).r),uSheen.xy); S.rgb=vec3(k,uFlatC.b)*S.a; } if(uHasSel)S*=texelFetch(uSel,q,0).r;
   if(uFxOn){}
   else if(uOnMask){ m=uStrokeMode==2?m*(1.-S.a):m*(1.-S.a)+lum(S.rgb); }
@@ -191,6 +195,8 @@ vec2 here(){ vec2 s=vE.xy/vE.w/uScreen; if(any(lessThan(s,vec2(0.)))||any(greate
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; out vec4 vE; out vec3 vN; uniform bool uFlat;
 """+EYE+"""
 void main(){ vE=uFlat?vec4(0.,0.,0.,1.):eye(p); vN=uFlat?n:uRot*n; gl_Position=vec4(t*2.-1.,0.,1.); }"""
+    /** In ogni punto dello schermo, dove cade sulla texture: i numeri passano come interi, per non perdere precisione. */
+    const val SPOTS_FS = HEAD + "in vec2 vUv; uniform highp sampler2D uDepth; out uvec2 o; void main(){ if(gl_FragCoord.z>texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r+.0012) discard; o=floatBitsToUint(vUv); }"
     const val COVER_FS = HEAD + "in vec4 vE; out vec4 o; void main(){ o=vec4(vE.w); }"
     const val PROJECT_FS = HEAD + """
 in vec4 vE; in vec3 vN; uniform sampler2D uInk,uView,uBase,uSel; uniform highp sampler2D uDepth; uniform vec2 uScreen,uShift; uniform bool uWet,uHasSel,uCopy; out vec4 o;

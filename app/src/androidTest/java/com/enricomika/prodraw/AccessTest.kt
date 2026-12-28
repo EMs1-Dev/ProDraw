@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.ViewGroup
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -80,12 +81,13 @@ class AccessTest {
     // ---- da dentro: più rapido, e vede anche ciò che un elenco tiene fuori dal bordo ----
     private fun hosts(v: View): List<RootForTest> = (if (v is RootForTest) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { hosts(g.getChildAt(it)) } } ?: emptyList())
     private fun <T> inside(f: (List<SemanticsNode>) -> T): T { ins.waitForIdleSync(); var r: T? = null; ui { r = f(hosts(act.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(true) }) }; return r!! }
-    private fun name(n: SemanticsNode) = (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + listOfNotNull(n.config.getOrNull(SemanticsProperties.EditableText)?.text)).joinToString(" ").trim()
-    /** I comandi senza nome, e i cursori che non si regolano, nel pezzo di interfaccia aperto adesso. */
-    private fun audit(where: String): List<String> { SystemClock.sleep(450); return inside { l -> assertTrue("$where: ${l.size} nodi", l.size > 8)
-        l.filter { n -> n.config.let { SemanticsActions.OnClick in it || SemanticsActions.OnLongClick in it || SemanticsActions.SetProgress in it || SemanticsProperties.ToggleableState in it } && name(n).isEmpty() }.map { "$where: senza nome in ${it.boundsInRoot} dentro “${generateSequence(it.parent) { p -> p.parent }.map(::name).firstOrNull { t -> t.isNotEmpty() }}”" } +
-            l.filter { SemanticsProperties.ProgressBarRangeInfo in it.config && SemanticsActions.SetProgress !in it.config && name(it).isNotEmpty() }.map { "$where: ${name(it)} non si regola" } } }
-    private fun press(t: String) { until("manca “$t”", 8000) { inside { l -> l.firstOrNull { name(it) == t && SemanticsActions.OnClick in it.config }?.let { it.config[SemanticsActions.OnClick].action!!(); true } ?: false } } }
+    private fun name(c: SemanticsConfiguration) = (c.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + c.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + listOfNotNull(c.getOrNull(SemanticsProperties.EditableText)?.text)).joinToString(" ").trim()
+    private fun name(n: SemanticsNode) = name(n.config)
+    /** I comandi senza nome, e i cursori che non si regolano, nel pezzo di interfaccia aperto adesso. La descrizione di un nodo si ricalcola a ogni lettura: si legge una volta sola. */
+    private fun audit(where: String): List<String> { SystemClock.sleep(450); return inside { l -> assertTrue("$where: ${l.size} nodi", l.size > 8); val all = l.map { it to it.config }
+        all.filter { (_, c) -> (SemanticsActions.OnClick in c || SemanticsActions.OnLongClick in c || SemanticsActions.SetProgress in c || SemanticsProperties.ToggleableState in c) && name(c).isEmpty() }.map { (n, _) -> "$where: senza nome in ${n.boundsInRoot} dentro “${generateSequence(n.parent) { p -> p.parent }.map { name(it) }.firstOrNull { t -> t.isNotEmpty() }}”" } +
+            all.filter { (_, c) -> SemanticsProperties.ProgressBarRangeInfo in c && SemanticsActions.SetProgress !in c && name(c).isNotEmpty() }.map { (_, c) -> "$where: ${name(c)} non si regola" } } }
+    private fun press(t: String) { until("manca “$t”", 8000) { inside { l -> l.firstNotNullOfOrNull { n -> n.config.takeIf { SemanticsActions.OnClick in it && name(it) == t } }?.let { it[SemanticsActions.OnClick].action!!(); true } ?: false } } }
 
     private fun sweep(f: ((String) -> Unit) -> Unit) { val bad = ArrayList<String>(); f { bad += audit(it) }; assertTrue(bad.joinToString("\n"), bad.isEmpty()) }
     private fun panel(p: Panel?) { ui { ed.panel = p }; ins.waitForIdleSync() }
@@ -98,6 +100,10 @@ class AccessTest {
         until("la curva si alza senza trascinare", 5000) { inside { l -> l.firstOrNull { name(it) == "Curva di “Pressione → dimensione”" }?.config?.getOrNull(SemanticsActions.CustomActions)?.firstOrNull { it.label == "Alza a metà" }?.action?.invoke() == true } }; ins.waitForIdleSync(); assertTrue(P.PRESS_SIZE in ed.editing!!.curves); press("Torna alla comune"); assertTrue(ed.editing!!.curves.isEmpty())
         press("Grana"); press("Netto"); assertEquals(2f, ed.editing!![P.GRAIN_FILTER]); press("Colori del foglio di prova"); look("colori di prova"); press("Attuale"); ui { ed.endStudio(false) }
         ui { ed.updatePalettes(listOf("Uno", "Due", "Tre").map { com.enricomika.prodraw.io.Palette(it, listOf(red)) }); ed.panel = Panel.COLOR }; press("Tavolozze"); press("Scegli"); press("Scegli “Uno”"); press("Scegli “Tre”"); look("tavolozze scelte"); press("Elimina"); SystemClock.sleep(400); look("conferma") } } finally { ui { ed.updatePalettes(old); ed.padInk = 0 } } }
+    @Test fun tipSearchAndBrushDetailsAreNamed() = sweep { look -> val b = com.enricomika.prodraw.brush.Defaults.brushes.first { it.id == "carbone-tela" }.copy(grain = "carta").with(P.WET, 1f).with(P.TILT_SIZE, 1f)
+        fun pick(start: String) = until("manca la figura “$start”", 8000) { inside { l -> l.firstNotNullOfOrNull { n -> n.config.takeIf { SemanticsActions.OnClick in it && name(it).startsWith("$start, usata da") } }?.let { it[SemanticsActions.OnClick].action!!(); true } ?: false } }
+        ui { ed.editing = b; ed.panel = Panel.STUDIO }; press("Forma"); look("forma"); press("Cerca una punta"); look("cerca punte"); pick("Spugna"); ins.waitForIdleSync(); assertEquals("spugna", ed.editing!!.shape); press("Cerca una punta"); press("Grana"); press("Cerca una grana"); look("cerca grane"); pick("Tela"); ins.waitForIdleSync(); assertEquals("tela", ed.editing!!.grain); press("Cerca una grana"); look("grana")
+        press("Penna"); look("penna"); press("Doppio"); press("Scolora"); ins.waitForIdleSync(); assertEquals(com.enricomika.prodraw.brush.dualOf(com.enricomika.prodraw.engine.Blend.SCREEN), ed.editing!![P.DUAL_MODE]); look("doppio"); press("Sottrai"); press("Proprietà"); look("anteprima"); ui { ed.endStudio(false) } }
     @Test fun actionsAreNamed() = sweep { look -> panel(Panel.ACTIONS); for (t in listOf("Aggiungi", "Tela", "Esporta", "Video", "Preferenze", "Accessibilità", "Gesti", "Tastiera")) { press(t); look("azioni $t") } }
     @Test fun modesAreNamed() = sweep { look -> ui { ed.startSelect() }; look("selezione"); ui { ed.leaveMode(); ed.startText() }; idle(); look("testo"); ui { ed.leaveMode(); ed.panel = null; ed.showReference(true) }; look("riferimento"); ui { ed.showReference(false); ed.run(Act.QUICK) }; look("menu rapido"); ui { ed.quickAt = null } }
 
