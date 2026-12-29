@@ -91,6 +91,7 @@ import com.enricomika.prodraw.input.TMode
 import com.enricomika.prodraw.io.Format
 import kotlin.math.PI
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 @Composable
@@ -229,6 +230,7 @@ private fun V.o() = Offset(x, y)
 @Composable
 private fun Overlay(ed: Editor, sizing: Boolean, doc: com.enricomika.prodraw.engine.Doc?) {
     val acc = skin.accent; val paint = LocalPaint.current
+    val nibMask = if (ed.prefs.ringFill) tipMask(ed, ed.brush.shape) else null
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = ed.canvasWords(doc); customActions = ed.canvasActions(); traversalIndex = 1f }) {
         ed.navRay?.let { p -> val m = ed.middle.o(); val q = p.o(); drawLine(Color(0xB0000000), m, q, 5.dp.toPx()); drawLine(acc, m, q, 2.5.dp.toPx()); drawCircle(Color(0xB0000000), 9.dp.toPx(), m); drawCircle(acc, 7.dp.toPx(), m); drawCircle(acc, 26.dp.toPx(), q, style = Stroke(3.dp.toPx())) }
         val view = ed.view; val white = Color.White; val dark = Color(0xB0000000)
@@ -257,10 +259,13 @@ private fun Overlay(ed: Editor, sizing: Boolean, doc: com.enricomika.prodraw.eng
         val tune = ed.tune; val sizing = sizing || tune != null; val center = tune?.at?.o() ?: center
         if (ed.mode == Mode.FILTER && ed.filter == Filter.LIQUIFY || sizing) { val r = if (sizing) ed.diameter() / 2 * view.scale else ed.knobs[0] / 2 * view.scale
             if (sizing) { drawCircle(paint(ed.color).copy(alpha = if (ed.tool == Tool.BRUSH) ed.brush.alpha(ed.cfg.opacity) else .15f), r, center) }; drawCircle(dark, r + 1.dp.toPx(), center, style = Stroke(3.dp.toPx())); drawCircle(white, r, center, style = Stroke(1.5.dp.toPx())) }
-        (ed.nib ?: ed.hover?.takeIf { tune == null && (ed.mode == Mode.DRAW || ed.painting && !ed.onHandle(it)) && !Hints.overUi })?.let { h -> val r = max(2f, ed.diameter() / 2 * view.scale)
+        (ed.nib ?: ed.hover?.takeIf { tune == null && (ed.mode == Mode.DRAW || ed.painting && !ed.onHandle(it)) && !Hints.overUi })?.let { h -> val n = ed.nibNow(); val r = max(2f, n.r * view.scale); val turn = n.rot + view.rot; val c = h.o()
+            // Una punta che gira a caso, o con il tratto, non ha un verso da mostrare: vale il cerchio che la contiene.
+            val round = if (n.loose) 1f else max(n.round, min(1f, 2f / r))
+            if (ed.prefs.ringFill && ed.nib == null) { val brush = ed.tool == Tool.BRUSH; footprint(ed.brush, nibMask, c, r, if (n.loose) n.round else round, turn, if (brush) paint(ed.color).copy(alpha = (ed.brush.alpha(ed.cfg.opacity) * n.cover).coerceIn(.08f, 1f)) else white.copy(alpha = .3f)) }
             // Nel colore scelto serve comunque un filo chiaro e uno scuro, o su una zona dello stesso colore sparirebbe.
-            if (ed.ring(true) == 2) { drawCircle(dark.copy(alpha = .35f), r + 1.5.dp.toPx(), h.o(), style = Stroke(1f)); drawCircle(white.copy(alpha = .5f), max(1f, r - 1.5.dp.toPx()), h.o(), style = Stroke(1f)); drawCircle(paint(ed.color), r, h.o(), style = Stroke(2.dp.toPx())) }
-            else { drawCircle(dark.copy(alpha = .4f), r + 1f, h.o(), style = Stroke(1.dp.toPx())); drawCircle(white, r, h.o(), style = Stroke(1.dp.toPx())) } }
+            if (ed.ring(true) == 2) { contour(c, r + 1.5.dp.toPx(), round, turn, dark.copy(alpha = .35f), 1f); contour(c, max(1f, r - 1.5.dp.toPx()), round, turn, white.copy(alpha = .5f), 1f); contour(c, r, round, turn, paint(ed.color), 2.dp.toPx()) }
+            else { contour(c, r + 1f, round, turn, dark.copy(alpha = .4f), 1.dp.toPx()); contour(c, r, round, turn, white, 1.dp.toPx()) } }
         if (ed.cloning) { val o = view.toScreen(ed.cloneAt).o(); val r = max(12.dp.toPx(), ed.diameter(Tool.BRUSH) / 2 * view.scale); val c = if (ed.cloneLock) acc else white
             drawCircle(dark, r, o, style = Stroke(4.dp.toPx())); drawCircle(c, r, o, style = Stroke(2.dp.toPx())); val k = 7.dp.toPx(); for ((w, cc) in listOf(4.dp to dark, 2.dp to c)) { drawLine(cc, o - Offset(k, 0f), o + Offset(k, 0f), w.toPx()); drawLine(cc, o - Offset(0f, k), o + Offset(0f, k), w.toPx()) } }
         if (ed.mode == Mode.FILTER && ed.filter == Filter.PERSPECTIVE) { val o = view.toScreen(ed.focus); if (ed.filterMode == 1) { val a = ed.focusArrow(); drawLine(dark, o.o(), a.o(), 4.dp.toPx()); drawLine(white, o.o(), a.o(), 2.dp.toPx()); handle(a, Color(0xFF7FD1C7)) }

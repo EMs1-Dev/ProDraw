@@ -832,7 +832,7 @@ class Engine(private val app: Context) {
     private inner class Live(val spec: StrokeSpec?, val layerId: Int, val onMask: Boolean, val mode: Int, val opacity: Float, val alphaLock: Boolean) {
         val touched = BitSet(); val raw = ArrayList<Pt>(); var builder = spec?.let { StrokeBuilder(it) }
         /** Seconda punta di un pennello doppio: stesso percorso, timbri suoi. */
-        val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it.grown(s.diameter * s.brush[P.DUAL_SIZE]), s.diameter * s.brush[P.DUAL_SIZE], s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth, second = s.second, spin = s.spin, hand = s.hand) } }
+        val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it.grown(s.brush.secondWidth(s.diameter)), s.brush.secondWidth(s.diameter), s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth, second = s.second, spin = s.spin, hand = s.hand) } }
         var builder2 = spec2?.let { StrokeBuilder(it) }; val dualMode = spec?.brush?.get(P.DUAL_MODE)?.let { Math.round(it) } ?: 0
         /** Vero se alla fine il tratto è una forma, quindi ritoccabile. */
         var shaped = false
@@ -1596,14 +1596,14 @@ class Engine(private val app: Context) {
             paper.clear((c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f, 1f, IRect(x(i), (h * .12f).toInt(), x(i + 1), (h * .88f).toInt())) }
         else if (wet) { val d = Dabs(); for ((x, c) in listOf(.3f to 0xF2C14E, .68f to 0xD1495B)) for (i in 0..40) d.add(w * x, h * (.14f + .72f * i / 40), minOf(w * .055f, h * .13f), 0f, 1f, 1f, 0f, 0f, (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f, 1f, 0f, 1f, 0f, 1f); drawDabs(d, paper, Brush("", "", "")) }
         (lines ?: listOf(wave())).forEachIndexed { i, l -> if (l.points.isEmpty()) return@forEachIndexed
-            val k = (if (l.pen) b else b.forFinger()).let { if (smudge && it[P.ATTACK] < 1f) it.with(P.ATTACK, 1f) else it }.small().let { x -> x.dual?.let { x.copy(dual = it.small()) } ?: x }.let { if (lines != null) it.grown(dia) else it }; val seed = 7 + i * 131
+            val k = (if (l.pen) b else b.forFinger()).let { if (smudge && it[P.ATTACK] < 1f) it.with(P.ATTACK, 1f) else it }.small().let { x -> x.dual?.let { x.copy(dual = it.small()) } ?: x }.let { if (lines != null) it.grown(dia) else it.scaled(dia / b.diameter(b.size).coerceAtLeast(.1f)) }; val seed = 7 + i * 131
             if (i > 0) { st.clear(); two?.clear() }
             if (wet) { val s = Live(StrokeSpec(k, dia, l.ink ?: color, seed, l.pen, extraSmooth = smooth, wetMinSpacing = true, second = l.second ?: second), -1, false, 3, opacity, false); s.soak(smudge, k)
                 for (x in listOfNotNull(s.builder, s.builder2)) { l.points.forEach(x::add); if (l.done) x.finish() }
                 s.builder2?.let { drawDabs(it.out, two!!, k.dual!!) }; wetDabs(s, s.builder!!.out, bench = Bench(paper, spare, two)); s.free() }
             else { fun ink(x: Brush, d: Float, t: Tex) { fun build(total: Float) = StrokeBuilder(StrokeSpec(x, d, l.ink ?: color, seed, l.pen, extraSmooth = smooth, second = l.second ?: second), total).apply { l.points.forEach { add(it) }; if (l.done) finish() }
                     drawDabs(build(-1f).let { if ((l.done || x.on(P.TAPER_LIVE)) && x[P.TAPER_OUT] > 0f) build(it.length) else it }.out, t, x) }
-                ink(k, dia, st); if (two != null) ink(k.dual!!.let { if (lines != null) it.grown(dia * k[P.DUAL_SIZE]) else it }, dia * k[P.DUAL_SIZE], two); press(paper, spare, true, k); val t = paper; paper = spare; spare = t } }
+                ink(k, dia, st); if (two != null) ink(k.dual!!.let { if (lines != null) it.grown(k.secondWidth(dia)) else it }, k.secondWidth(dia), two); press(paper, spare, true, k); val t = paper; paper = spare; spare = t } }
         press(paper, out, false, b)
         val bmp = bitmap(out); for (t in listOfNotNull(st, two, out, paper, spare)) t.release(); reply(cb, bmp)
     }

@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.enricomika.prodraw.engine.Tool
 import com.enricomika.prodraw.ui.Hints
 import java.io.File
 import org.junit.Assert.*
@@ -44,6 +45,23 @@ class HoverTest {
             ins.runOnMainSync { ed.prefs = ed.prefs.copy(hints = false) }; SystemClock.sleep(300); over(w / 2, 600f, 200); assertNull("spento dalle preferenze", over(w - 86 * d, top)); ins.runOnMainSync { ed.prefs = ed.prefs.copy(hints = true) }
         } finally { val id = ed.openId; ins.runOnMainSync { ed.close() }; val stop = SystemClock.uptimeMillis() + 20000; while (ed.openId != null && SystemClock.uptimeMillis() < stop) SystemClock.sleep(100)
             // Chiudere mentre la galleria si sta ancora componendo farebbe scadere il tempo del sistema su un emulatore lento.
+            repeat(3) { ins.waitForIdleSync(); SystemClock.sleep(300) }; if (id != null) (ins.targetContext.applicationContext as App).store.delete(id); act.finish() }
+    }
+
+    @Test fun theNibShowsBeforeTouching() {
+        (ins.targetContext.applicationContext as App).settings.run { fresh = false; lastSeen = BuildConfig.VERSION_CODE }
+        val act = ins.startActivitySync(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity; SystemClock.sleep(2500)
+        val ed = ViewModelProvider(act)[Editor::class.java]; val was = ed.prefs; ins.runOnMainSync { ed.create(1000, 1000, 300, -1) }
+        val end = SystemClock.uptimeMillis() + 20000; while (ed.openId == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(100); SystemClock.sleep(3000); val old = ed.tools.toMap(); val tint = ed.tint
+        try { ins.runOnMainSync { ed.prefs = was.copy(hover = true, ringFill = true, ringPress = 1f); ed.setCfg(Tool.BRUSH, ToolCfg("punta-tronca", 1f, 1f)); ed.chooseTint(0xFFFF0000.toInt()) }; SystemClock.sleep(800)
+            val x = act.window.decorView.width / 2f; val y = act.window.decorView.height / 2f; send(MotionEvent.ACTION_HOVER_ENTER, x, y); send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); shot("nib1"); val r = ed.diameter() / 2 * ed.view.scale
+            fun look() = ins.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+            fun red(b: Bitmap, dx: Float, dy: Float) = b.getPixel((x + dx).toInt(), (y + dy).toInt()).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 90 }
+            val a = look(); val k = r * .5f; assertTrue("la punta si vede piena, larga $r", red(a, 0f, 0f) && red(a, k, -k)); assertFalse("ed è di taglio", red(a, k, k)); assertEquals("sulla tela non resta niente", 0, ed.engine.state.value.let { if (it.canUndo) 1 else 0 })
+            ins.runOnMainSync { ed.setCfg(Tool.BRUSH, ToolCfg("china", 1f, 1f)); ed.prefs = ed.prefs.copy(ringPress = .2f) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); shot("nib2"); val w = ed.diameter() / 2 * ed.view.scale; val b = look(); assertTrue(red(b, 0f, 0f)); assertFalse("a mano leggera è più stretta", red(b, w * .7f, 0f))
+            ins.runOnMainSync { ed.prefs = ed.prefs.copy(ringPress = 1f) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); assertTrue("premendo è larga $w", red(look(), w * .7f, 0f))
+            ins.runOnMainSync { ed.prefs = ed.prefs.copy(ringFill = false) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); assertFalse("spenta resta il contorno", red(look(), 0f, 0f)); send(MotionEvent.ACTION_HOVER_EXIT, x, y)
+        } finally { val id = ed.openId; ins.runOnMainSync { ed.prefs = was; ed.chooseTint(tint); old.forEach { (t, c) -> ed.setCfg(t, c) }; ed.close() }; val stop = SystemClock.uptimeMillis() + 20000; while (ed.openId != null && SystemClock.uptimeMillis() < stop) SystemClock.sleep(100)
             repeat(3) { ins.waitForIdleSync(); SystemClock.sleep(300) }; if (id != null) (ins.targetContext.applicationContext as App).store.delete(id); act.finish() }
     }
 }

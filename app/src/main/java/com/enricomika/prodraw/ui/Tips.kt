@@ -60,9 +60,13 @@ internal fun TipPicker(ed: Editor, title: String, items: Map<String, String>, cu
 private const val MOST = 40
 
 private val thumbs = mutableStateMapOf<String, ImageBitmap>()
+/** L'immagine della punta [k], appena è pronta. */
+@Composable
+internal fun tipMask(ed: Editor, k: String): ImageBitmap? { LaunchedEffect(k) { ready(ed, k, false) }; return thumbs["s$k"] }
+private suspend fun ready(ed: Editor, k: String, grain: Boolean) { val id = (if (grain) "g" else "s") + k; if (id !in thumbs) withContext(Dispatchers.Default) { runCatching { thumb(ed, k, grain) }.getOrNull() }?.let { if (thumbs.size > 200) thumbs.clear(); thumbs[id] = it } }
 @Composable
 private fun Tile(ed: Editor, h: TipHit, grain: Boolean, sel: Boolean, pick: () -> Unit) { val id = (if (grain) "g" else "s") + h.key; val s = skin; val r = RoundedCornerShape(18.dp)
-    LaunchedEffect(id) { if (id !in thumbs) withContext(Dispatchers.Default) { runCatching { thumb(ed, h.key, grain) }.getOrNull() }?.let { if (thumbs.size > 200) thumbs.clear(); thumbs[id] = it } }
+    LaunchedEffect(id) { ready(ed, h.key, grain) }
     Column(Modifier.width(84.dp).clip(r).background(if (sel) s.accent.copy(alpha = .24f) else s.raised).border(if (sel) 2.dp else if (s.strong) 1.dp else 0.dp, if (sel) s.accent else if (s.strong) s.line else Color.Transparent, r).clickable(role = Role.Button, onClick = pick)
         .semantics(true) { chosen(sel); if (h.brushes.isNotEmpty()) contentDescription = "${h.name}, usata da ${h.brushes.take(3).joinToString()}" }.padding(6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         Box(Modifier.size(56.dp), Alignment.Center) { thumbs[id]?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), colorFilter = ColorFilter.tint(s.text)) } }

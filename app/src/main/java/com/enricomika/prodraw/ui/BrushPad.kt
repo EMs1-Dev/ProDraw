@@ -70,7 +70,7 @@ internal fun BrushPad(ed: Editor, b: Brush) {
     val smudge = ed.tool == Tool.SMUDGE; val dia = (ed.diameter() * if (ed.solid) 1f else ed.view.scale).coerceIn(1f, (size.height * .8f).coerceAtLeast(1f))
     // Con dei tratti a colori il foglio è come la tela: così si vede come verranno. Chi non ha un colore suo resta leggibile.
     val doc = ed.engine.state.collectAsState().value.doc; val dyed = lines.any { it.ink != null }; val paper = if (dyed && doc != null && doc.backgroundVisible) LocalPaint.current(doc.background) else skin.raised; val text = if (paper.luminance() > .35f) 0xFF1C1C20.toInt() else 0xFFF4F4F6.toInt()
-    val now by rememberUpdatedState(Sheet(b, lines, size, dia, b.alpha(ed.cfg.opacity), smudge, text))
+    val now by rememberUpdatedState(Sheet(b.scaled(dia / ed.brushWidth.coerceAtLeast(.1f)), lines, size, dia, b.alpha(ed.cfg.opacity), smudge, text))
     // Un'immagine alla volta: se intanto cambia ancora qualcosa si salta direttamente all'ultimo stato.
     LaunchedEffect(Unit) { snapshotFlow { now }.conflate().collect { s -> val shown = shows(s.b, s.smudge); val tinted = shown || s.lines.any { it.ink != null }
         shot = if (s.lines.isEmpty() || s.size.width == 0) null else suspendCancellableCoroutine { c -> ed.engine.sketch(s.b, s.size.width, s.size.height, if (shown) TRY else if (tinted) s.text else -1, TRY2, s.smudge, s.lines, s.diameter, s.opacity, ed.prefs.smooth) { if (c.isActive) c.resume(it to tinted) } } } }

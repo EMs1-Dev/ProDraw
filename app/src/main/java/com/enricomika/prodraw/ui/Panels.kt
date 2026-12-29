@@ -282,7 +282,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
     var tip by remember { mutableStateOf(0) }; var second by remember { mutableStateOf(false) }
     // Di un pennello doppio si ritocca una punta alla volta, con gli stessi comandi.
     val two = second && b.dual != null; val t = if (two) b.dual else b; fun set(n: Brush) { ed.editing = if (two) b.copy(dual = n) else n }
-    var loom by remember { mutableStateOf<String?>(null) }; var bent by remember { mutableStateOf<P?>(null) }
+    var loom by remember { mutableStateOf<String?>(null) }; var leant by remember { mutableStateOf<P?>(null) }; var bent by remember { mutableStateOf<P?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> if (tip == 1) loom = n; set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
     PanelCard(modifier, "Editor pennello", trailing = { PillButton(Icons.Close, "Chiudi senza salvare", size = 38.dp) { ed.endStudio(false) }; PillButton(Icons.Check, "Salva pennello", true, size = 38.dp) { ed.endStudio(true) } }) {
         // Con la tastiera aperta lo spazio è poco: resta solo ciò che si sta scrivendo o cercando.
@@ -294,6 +294,9 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
         if (!typing) Chips(if (two) Group.entries - whole else Group.entries, group, { it.label }) { group = it }
         Column(Modifier.weight(1f, false).onFocusChanged { writing = it.hasFocus }.verticalScroll(roll), Arrangement.spacedBy(7.dp)) {
             if (group == Group.SHAPE) { TipPicker(ed, "Punta", Textures.shapes, t.shape, { set(t.copy(shape = it)) }) { tip = 0; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+            if (group == Group.SHAPE) { Label("Rotondità e angolo"); TipBox(ed, t, ::set) }
+            if (group == Group.RENDER || group == Group.WET && !two) { val list = com.enricomika.prodraw.brush.renders.filter { !two || it.of(t)[P.WET] == 0f }; val cur = list.find { it.on(t) }
+                Label("Resa"); Chips(list, cur, { it!!.name }) { set(it!!.put(t)) }; Text(cur?.note ?: "Su misura: scegline una per ripartire da valori già pronti.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
             if (group == Group.GRAIN) { TipPicker(ed, "Texture", Textures.grains, t.grain, { g -> set(t.copy(grain = g).let { if (g.isNotEmpty() && it[P.GRAIN_DEPTH] == 0f) it.with(P.GRAIN_DEPTH, .8f) else it }) }) { tip = 1; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 if (t.grain.startsWith("file:")) Chip("Rendi ripetibile", icon = Icons.Adjust) { loom = t.grain } }
             loom?.let { n -> LoomDialog(ed, n, { loom = null }) { set(t.copy(grain = it)) } }
@@ -316,7 +319,14 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
                 else if (p == P.GRAIN_BLEND || p == P.BURN_MODE) { Label(p.label); Chips(tipBlends, com.enricomika.prodraw.engine.Blend.entries[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } }
                 // Dove i valori vanno dal minuscolo all'enorme il cursore è più fine in basso.
                 else if (p == P.JITTER || p == P.MIN_SIZE || p == P.MAX_SIZE) PillSlider(p.label, kotlin.math.sqrt(t[p]), kotlin.math.sqrt(p.min), kotlin.math.sqrt(p.max), text = if (p == P.JITTER) "${(t[p] * 100).roundToInt()}%" else "${t[p].roundToInt()} px") { v -> set(t.with(p, v * v)) }
-                else PillSlider(if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito"), t[p], p.min, p.max, text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.CUT -> if (t[p] == 0f) "spenta" else pretty(t[p], p.min, p.max); P.TILT_FROM, P.SHOW_TILT, P.SHOW_TURN -> "${t[p].roundToInt()}°"; P.SHOW -> if (t[p] == 0f) "automatica" else pretty(t[p], p.min, p.max); P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }) { v -> set(t.with(p, v)) }
+                else { val name = if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito")
+                    val text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.CUT -> if (t[p] == 0f) "spenta" else pretty(t[p], p.min, p.max); P.TILT_FROM, P.SHOW_TILT, P.SHOW_TURN -> "${t[p].roundToInt()}°"; P.SHOW -> if (t[p] == 0f) "automatica" else pretty(t[p], p.min, p.max); P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }
+                    if (p !in com.enricomika.prodraw.brush.leaning) PillSlider(name, t[p], p.min, p.max, text = text) { v -> set(t.with(p, v)) }
+                    else { val open = leant == p && t[p] != 0f; val own = p in t.leans
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { PillSlider(name, t[p], p.min, p.max, text = text) { v -> set(t.with(p, v)) } }
+                            if (t[p] != 0f) PillButton(Icons.Lean, "Angolo di “${p.label}”" + if (own) ", proprio" else ", quello comune", own || open, size = 38.dp) { leant = if (open) null else p } }
+                        if (open) { PillSlider("Comincia da", t.lean(p), P.TILT_FROM.min, P.TILT_FROM.max, text = "${t.lean(p).roundToInt()}°") { v -> set(t.leanTo(p, v)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { Text(if (own) "Vale solo per questo effetto." else "È quello comune: spostalo per darne uno proprio a questo effetto.", Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim); if (own) Chip("Torna al comune", icon = Icons.Reset) { set(t.leanTo(p, null)) } } } } }
             }
             if (group == Group.MATTER && t.on(P.MATTER)) { TipPicker(ed, "Grana del materiale", Textures.grains, t.sheen, { set(sheened(t, it)) }) { tip = 2; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (t.sheen.isEmpty()) Text("Se non ne scegli una vale quella del tratto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
             if (group == Group.WET) Text("Attacco: quanto colore resta sulla tela a ogni passaggio. Grado: fa risaltare la trama della punta. Grado e sfocatura valgono anche per lo sfumino; la sfocatura scioglie il colore già steso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
@@ -326,7 +336,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             if (group == Group.SHAPE && t.shape.isNotEmpty() || group == Group.GRAIN && t.grain.isNotEmpty()) Text("Filtro: morbido media i dettagli troppo fini per vedersi; nitido ne conserva di più; netto non sfuma mai, e ingrandendo si vedono i quadretti.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.STABLE) Text("Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte. Con la pressione graduale il tratto si ingrossa a poco a poco.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.GRAIN && useful(P.GRAIN_CAMERA, t)) Text("Sui modelli 3D: se segue la vista, la grana sta ferma davanti a te e girando il modello i tratti si coprono a vicenda, come su stoffa e pieghe. Spento, è stesa sulla superficie e continua uguale da ogni lato, come i mattoni di un muro.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
-            if (group == Group.PEN) Text("L'inclinazione si misura dalla penna dritta: sotto l'angolo scelto non succede niente, e l'effetto è pieno quando la penna è quasi sdraiata. La gradazione sfuma il timbro verso il bordo, come la mina usata di piatto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+            if (group == Group.PEN) Text("L'inclinazione si misura dalla penna dritta: sotto l'angolo scelto non succede niente (ogni effetto può averne uno suo, con il pulsante accanto al cursore), e l'effetto è pieno quando la penna è quasi sdraiata. La gradazione sfuma il timbro verso il bordo, come la mina usata di piatto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PEN) Text("La curva comune vale per tutti gli effetti che non ne hanno una propria: si modella con il pulsante accanto al cursore. Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.COLOR) Text("Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.PROPS) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
@@ -370,7 +380,7 @@ private fun AboutBrush(ed: Editor, b: Brush) { val dim = Modifier.padding(horizo
     if (!mine) { Text("Per firmare serve il tuo nome o la tua firma: li chiede una volta sola.", dim, fontSize = 12.sp, color = skin.dim); SignRow(ed) }
     Label("Punto di ripristino"); Text(if (b.back == null) "Conserva il pennello com'è adesso: dopo averlo ritoccato potrai tornarci." else if (b.back.look == b.look) "Il pennello è com'era quando l'hai conservato." else "Il pennello è cambiato da quando l'hai conservato.", dim, fontSize = 12.sp, color = skin.dim)
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (b.back == null) "Conserva com'è" else "Aggiorna", icon = Icons.Save) { ed.editing = b.copy(back = b.copy(back = null)) }
-        b.back?.let { k -> Chip("Torna a com'era", icon = Icons.Reset, enabled = k.look != b.look) { ed.editing = b.copy(shape = k.shape, grain = k.grain, values = k.values, size = k.size, opacity = k.opacity, dual = k.dual, sheen = k.sheen, curves = k.curves) }; Chip("Togli", icon = Icons.Close) { ed.editing = b.copy(back = null) } } } }
+        b.back?.let { k -> Chip("Torna a com'era", icon = Icons.Reset, enabled = k.look != b.look) { ed.editing = b.copy(shape = k.shape, grain = k.grain, values = k.values, size = k.size, opacity = k.opacity, dual = k.dual, sheen = k.sheen, curves = k.curves, leans = k.leans) }; Chip("Togli", icon = Icons.Close) { ed.editing = b.copy(back = null) } } } }
 
 /** Dove comincia ogni parte della variazione di colore. */
 private val colorParts = mapOf(P.HUE_J to "A caso, a ogni timbro", P.HUE_S to "A caso, a ogni tratto", P.PRESS_HUE to "Premendo", P.TILT_HUE to "Inclinando la penna")
@@ -382,7 +392,9 @@ private fun DualTab(ed: Editor, b: Brush, edit: () -> Unit) { val d = b.dual; va
         Label("Seconda punta: " + d.name); StrokePreview(ed, d, Modifier.fillMaxWidth().height(46.dp))
         val mode = b[P.DUAL_MODE].roundToInt(); Chips(com.enricomika.prodraw.brush.dualModes.indices.toList(), mode - 1, { com.enricomika.prodraw.brush.dualModes[it] }) { ed.editing = b.with(P.DUAL_MODE, it + 1f) }
         Label("Oppure una fusione dei livelli"); Chips(dualBlends, dualBlends.find { it?.id == mode - DUAL_BLEND }, { it!!.label }) { ed.editing = b.with(P.DUAL_MODE, DUAL_BLEND + it!!.id.toFloat()) }
-        PillSlider(P.DUAL_SIZE.label, b[P.DUAL_SIZE], P.DUAL_SIZE.min, P.DUAL_SIZE.max) { v -> ed.editing = b.with(P.DUAL_SIZE, v) }
+        val free = b.on(P.DUAL_FREE); SwitchRow("Dimensioni legate", !free, if (free) "La seconda punta ha una misura sua, che il cursore della dimensione non cambia" else "La seconda punta cresce e si stringe insieme alla prima") { ed.editing = b.linked(it, ed.brushWidth) }
+        if (free) PillSlider(P.DUAL_OWN.label, kotlin.math.sqrt(b[P.DUAL_OWN]), 1f, kotlin.math.sqrt(P.DUAL_OWN.max), text = "${b[P.DUAL_OWN].roundToInt()} px") { v -> ed.editing = b.with(P.DUAL_OWN, v * v) }
+        else PillSlider(P.DUAL_SIZE.label, b[P.DUAL_SIZE], P.DUAL_SIZE.min, P.DUAL_SIZE.max) { v -> ed.editing = b.with(P.DUAL_SIZE, v) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Modifica la seconda punta", icon = Icons.Pencil, onClick = edit); Chip("Cambia", choose, Icons.Brush) { choose = !choose }; Chip("Togli", icon = Icons.Trash, danger = true) { ed.editing = b.copy(dual = null) } }
     } else Text("Aggiungi una seconda punta: la sua traccia ritaglia, scava o rinforza quella principale. Scegli da quale pennello partire.", Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim)
     if (choose) { val sets = ed.brushSets.filter { s -> ed.library.any { it.category == s } }; Chips(sets, set, { it }) { set = it }
@@ -524,9 +536,13 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
         PillSlider("Annulla continuo, attesa", p.undoWait, .25f, 1.5f, text = "%.2f s".format(p.undoWait)) { ed.prefs = ed.prefs.copy(undoWait = it) }; PillSlider("Annulla continuo, velocità", p.undoRate, 2f, 25f, text = "${p.undoRate.roundToInt()} al secondo") { ed.prefs = ed.prefs.copy(undoRate = it.roundToInt().toFloat()) }
         Text("Tieni ferme due dita per annullare a raffica, tre per ripetere.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
         SwitchRow("Rotazione con due dita", p.rotate) { ed.prefs = p.copy(rotate = it) }
-        SwitchRow("Contorno del pennello", p.hover, "Un cerchio grande come il pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta. Ogni pennello può avere il suo, dalle Proprietà") { ed.prefs = p.copy(hover = it) }
-        SwitchRow("Contorno mentre disegni", p.ringDraw, "Il cerchio segue anche la penna o il dito che disegna") { ed.prefs = p.copy(ringDraw = it) }
+        SwitchRow("Contorno del pennello", p.hover, "La sagoma del pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta. Ogni pennello può avere il suo, dalle Proprietà") { ed.prefs = p.copy(hover = it) }
+        SwitchRow("Contorno mentre disegni", p.ringDraw, "Segue anche la penna o il dito che disegna") { ed.prefs = p.copy(ringDraw = it) }
         if (p.hover || p.ringDraw) Chips(listOf(false, true), p.ringColor, { if (it) "Nel colore scelto" else "Bianco" }) { ed.prefs = p.copy(ringColor = it) }
+        // Un pennello può mostrare il contorno anche se qui è spento.
+        if (p.ringDraw || ed.ring(p.hover) > 0) { SwitchRow("Punta dentro il contorno", p.ringFill, "Sotto la penna sospesa si vede già il segno che lascerebbe: forma, colore e opacità") { ed.prefs = p.copy(ringFill = it) }
+            PillSlider("Pressione stimata", p.ringPress, .05f, 1f) { ed.prefs = ed.prefs.copy(ringPress = it) }
+            Text("Il contorno è largo come il tratto a quella pressione. Conta solo con i pennelli che cambiano premendo.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
         SwitchRow("Barra laterale a destra", p.sideRight) { ed.prefs = p.copy(sideRight = it) }
         SwitchRow("Interfaccia chiara", p.light) { ed.prefs = p.copy(light = it) }
         SwitchRow("Tela sullo schermo esterno", p.project, "Con un monitor o una TV collegati, lì si vede il disegno intero senza menu") { ed.prefs = p.copy(project = it) }

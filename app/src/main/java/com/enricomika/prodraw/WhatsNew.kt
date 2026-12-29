@@ -2,18 +2,17 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.15"
+    const val VERSION = "0.16"
     val news = listOf(
-        "Penna inclinata: si sceglie da che angolo comincia a contare, quanto il tratto si sfuma verso il bordo e se la grana cresce con lui.",
-        "Cerca tra punte e grane: per nome o per pennello che le usa, comprese quelle dei pennelli importati.",
-        "Pennelli doppi: le due punte si combinano anche con le fusioni dei livelli.",
-        "Anteprima del pennello: pressione minima e massima, inclinazione e colore bagnato si regolano nelle Proprietà.",
-        "Modelli 3D: la grana può restare stesa sulla superficie invece di seguire la vista.",
-        "La punta si specchia a caso in orizzontale, in verticale o in entrambi i modi.",
+        "La penna sospesa mostra già il segno: dentro il contorno si vede la punta, con forma, colore e opacità. Si accende dalle Preferenze.",
+        "Il contorno segue la sagoma del pennello e, se vuoi, è largo come il tratto a una pressione scelta da te.",
+        "Rotondità e angolo della punta si regolano trascinando la sua figura, nella scheda Forma.",
+        "Rese pronte: velo, strati, coprente o impasto, con un tocco.",
+        "Penna inclinata: ogni effetto può cominciare da un angolo suo.",
+        "Pennelli doppi: la seconda punta può avere una dimensione sua, che non segue la prima.",
     )
     val fixes = listOf(
-        "Importando un pennello si distinguono i due specchi, e restano la gradazione dell'inclinazione e la fusione tra le due punte.",
-        "Nell'editor del pennello ogni scheda si apre dall'inizio.",
+        "Con le punte piatte il contorno del pennello non è più un cerchio.",
     )
 
     enum class Intro { None, Welcome, News }

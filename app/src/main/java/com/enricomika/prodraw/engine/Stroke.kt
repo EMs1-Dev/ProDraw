@@ -50,6 +50,16 @@ class Sym(private val cx: Float, private val cy: Float, private val angle: Float
     fun flip(f: Float) = if (mirror) -f else f
 }
 
+/** L'impronta della punta: mezza larghezza, rotondità, rotazione in radianti, copertura di una passata e se la direzione cambia a caso o con il tratto. */
+class Nib(val r: Float, val round: Float, val rot: Float, val cover: Float, val soft: Float, val loose: Boolean)
+
+/** L'impronta che lascerebbe il pennello largo [d] toccando in [q], senza ciò che va a caso o dipende dal cammino. La calcola chi fa i tratti veri, così coincide. */
+fun nib(b: Brush, d: Float, q: Pt, spin: Float = 0f): Nib {
+    val calm = b.copy(values = b.values - NOISE, dual = null); val o = StrokeBuilder(StrokeSpec(calm, d, -1, 1, true, spin = spin)).run { add(q); finish(); out.data }
+    val a = o[5].coerceIn(0f, 1f); val one = b.on(P.GLAZE) || b.on(P.WET)
+    return Nib(o[2], o[4], o[3], if (one) a else 1f - (1f - a).pow(1f / b[P.SPACING].coerceIn(.01f, 1f)), o[16], b[P.SCATTER] > .2f || b.on(P.FOLLOW)) }
+private val NOISE = setOf(P.TAPER_IN, P.TAPER_OUT, P.JITTER, P.JITTER_LINEAR, P.COUNT, P.COUNT_J, P.SCATTER, P.SIZE_J, P.FLOW_J, P.ROUND_J, P.ROUND_W, P.FLIP, P.FLIP_Y, P.FOLLOW, P.FADE, P.STABILIZE, P.MOTION, P.STREAMLINE, P.SPEED_SIZE, P.SPEED_FLOW)
+
 class StrokeSpec(
     val brush: Brush,
     val diameter: Float,
@@ -121,12 +131,12 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     private fun by(c: FloatArray?) = if (c == null) soft else look(c, force)
 
     /** Il colore di un timbro, con inclinazione [k] in 0..1. */
-    private fun tint(k: Float): Int {
-        val w = 1f - (1f - part(b[P.PRESS_SEC], by(cSec))) * (1f - b[P.TILT_SEC] * k) * (1f - if (b[P.SEC_J] > 0f) rnd.nextFloat() * b[P.SEC_J] else 0f)
+    private fun tint(): Int {
+        val w = 1f - (1f - part(b[P.PRESS_SEC], by(cSec))) * (1f - b[P.TILT_SEC] * flat(P.TILT_SEC)) * (1f - if (b[P.SEC_J] > 0f) rnd.nextFloat() * b[P.SEC_J] else 0f)
         val c = if (w > 0f) blend(tone, s.second, w) else tone
-        val h = (rnd.nextFloat() - .5f) * b[P.HUE_J] + (b[P.PRESS_HUE] * by(cHue) + b[P.TILT_HUE] * k) * .5f
-        val sa = (rnd.nextFloat() - .5f) * 2f * b[P.SAT_J] + b[P.PRESS_SAT] * by(cSat) + b[P.TILT_SAT] * k
-        val v = (rnd.nextFloat() - .5f) * 2f * b[P.VAL_J] + b[P.PRESS_VAL] * by(cVal) + b[P.TILT_VAL] * k
+        val h = (rnd.nextFloat() - .5f) * b[P.HUE_J] + (b[P.PRESS_HUE] * by(cHue) + b[P.TILT_HUE] * flat(P.TILT_HUE)) * .5f
+        val sa = (rnd.nextFloat() - .5f) * 2f * b[P.SAT_J] + b[P.PRESS_SAT] * by(cSat) + b[P.TILT_SAT] * flat(P.TILT_SAT)
+        val v = (rnd.nextFloat() - .5f) * 2f * b[P.VAL_J] + b[P.PRESS_VAL] * by(cVal) + b[P.TILT_VAL] * flat(P.TILT_VAL)
         return if (h == 0f && sa == 0f && v == 0f) c else shift(c, h, sa, v)
     }
 
@@ -229,8 +239,12 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
     }
 
     private var dabAt = 0f
-    /** Da che inclinazione, in radianti, la penna comincia a contare come di piatto. */
-    private val lean = b[P.TILT_FROM] * DEG
+    /** Da che inclinazione, in radianti, la penna comincia a contare come di piatto, per ogni effetto. */
+    private val leans = FloatArray(P.entries.size).also { a -> for (p in com.enricomika.prodraw.brush.leaning) a[p.ordinal] = b.lean(p) * DEG }
+    /** L'inclinazione della penna in questo timbro. */
+    private var tilt = 0f
+    /** Quanto pesa l'inclinazione sull'effetto [p]: da 0, penna dritta, a 1. */
+    private fun flat(p: P): Float { val from = leans[p.ordinal]; return if (s.pen) ((tilt - from) / (FLAT - from)).coerceIn(0f, 1f) else 0f }
 
     // La grana che scorre sotto la punta: quanta ne è già passata, in pixel, girata come la punta.
     private val slides = b.on(P.GRAIN_MOVING) && b[P.GRAIN_START] > .5f
@@ -276,18 +290,15 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         var alpha = b[P.FLOW] * mix(1f, by(cOpacity), b[P.PRESS_OPACITY])
         val sp = min(1f, speed)
         size *= speedFactor(b[P.SPEED_SIZE], sp); alpha *= speedFactor(b[P.SPEED_FLOW], sp)
-        val k = if (s.pen) ((q.tilt - lean) / (FLAT - lean)).coerceIn(0f, 1f) else 0f
-        if (k > 0f) {
-            size *= 1f + b[P.TILT_SIZE] * k; alpha *= 1f - b[P.TILT_OPACITY] * k
-        }
+        tilt = q.tilt; val wide = b[P.TILT_SIZE] * flat(P.TILT_SIZE); size *= 1f + wide; alpha *= 1f - b[P.TILT_OPACITY] * flat(P.TILT_OPACITY)
         if (tp < 1f) { size *= mix(b[P.TAPER_SIZE], 1f, tp); alpha *= mix(1f - b[P.TAPER_OPACITY], 1f, tp) }
         if (b[P.FADE] > 0f) alpha *= (1f - dabAt / (s.diameter * (8f + 80f * (1f - b[P.FADE])))).coerceIn(0f, 1f)
         size = max(size, .6f)
         val hurry = b[P.SPEED_SPACING].let { if (it >= 0f) 1f + 3f * it * sp else 1f + .8f * it * sp }
         val gap = (if (s.wetMinSpacing) max(.07f, b[P.SPACING]) else b[P.SPACING]) * hurry
-        val flow = mix(1f, by(cFlow), b[P.PRESS_FLOW]) * (1f - b[P.TILT_FLOW] * k) * attack; if (flow < 1f) alpha *= thin(flow, gap)
-        val bleed = (1f - b[P.PRESS_BLEED] * by(cBleed)) * (1f - b[P.TILT_BLEED] * k)
-        val flat = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], by(cRound))) * (1f - b[P.TILT_ROUND] * k)
+        val flow = mix(1f, by(cFlow), b[P.PRESS_FLOW]) * (1f - b[P.TILT_FLOW] * flat(P.TILT_FLOW)) * attack; if (flow < 1f) alpha *= thin(flow, gap)
+        val bleed = (1f - b[P.PRESS_BLEED] * by(cBleed)) * (1f - b[P.TILT_BLEED] * flat(P.TILT_BLEED))
+        val thick = b[P.ROUNDNESS] * (1f - part(b[P.PRESS_ROUND], by(cRound))) * (1f - b[P.TILT_ROUND] * flat(P.TILT_ROUND))
         var rot0 = b[P.ANGLE] * DEG
         if (b.on(P.FOLLOW)) rot0 += dir
         if (b.on(P.AZIMUTH) && s.pen) rot0 += q.az
@@ -296,12 +307,12 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
         if (slides) { val o = slid; val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (q.x - (o?.x ?: 0f)) * rest; val dy = (q.y - (o?.y ?: 0f)) * rest; val c = cos(rot0 + turn); val n = sin(rot0 + turn); grainX += dx * c + dy * n; grainY += dy * c - dx * n; slid = V(q.x, q.y) }
         val most = b[P.COUNT].toInt().coerceAtLeast(1)
         val count = if (b[P.COUNT_J] > 0f && most > 1) (most - (rnd.nextFloat() * (most * b[P.COUNT_J] + 1f)).toInt()).coerceIn(1, most) else most
-        val soft = b[P.TILT_GRADE] * k; val grow = 1f + b[P.TILT_SIZE] * k * b[P.TILT_GRAIN]
+        val soft = b[P.TILT_GRADE] * flat(P.TILT_GRADE); val grow = 1f + wide * b[P.TILT_GRAIN]
         repeat(count) {
             var r = size * .5f; var al = alpha
             if (b[P.SIZE_J] > 0) r *= 1f - rnd.nextFloat() * b[P.SIZE_J]
             if (b[P.FLOW_J] > 0) al *= 1f - rnd.nextFloat() * b[P.FLOW_J]
-            var round = (if (b[P.ROUND_J] > 0) flat * (1f - rnd.nextFloat() * b[P.ROUND_J]) else flat).coerceAtLeast(.05f)
+            var round = (if (b[P.ROUND_J] > 0) thick * (1f - rnd.nextFloat() * b[P.ROUND_J]) else thick).coerceAtLeast(.05f)
             if (b[P.ROUND_W] > 0) { val w = (1f - rnd.nextFloat() * b[P.ROUND_W]).coerceAtLeast(.05f); r *= w; round /= w }
             var rot = rot0
             if (b[P.SCATTER] > 0) rot += (rnd.nextFloat() - .5f) * 2f * PI.toFloat() * b[P.SCATTER]
@@ -313,7 +324,7 @@ class StrokeBuilder(private val s: StrokeSpec, private val totalLength: Float = 
             if (b.on(P.FLIP_Y) && rnd.nextBoolean()) { flip = -flip; rot += PI.toFloat() }
             var gx = rnd.nextFloat(); var gy = rnd.nextFloat()
             if (slides) { val rest = 1f - b[P.GRAIN_FOLLOW]; val dx = (x - q.x) * rest; val dy = (y - q.y) * rest; val c = cos(rot + turn); val n = sin(rot + turn); gx = (grainX + dx * c + dy * n) / 512f; gy = (grainY + dy * c - dx * n) / 512f }
-            val c = if (lively) tint(k) else tone
+            val c = if (lively) tint() else tone
             val cr = (c shr 16 and 255) / 255f; val cg = (c shr 8 and 255) / 255f; val cb = (c and 255) / 255f
             val deep = mix(b[P.GRAIN_MIN], 1f, bleed * if (b[P.GRAIN_J] > 0f) 1f - rnd.nextFloat() * b[P.GRAIN_J] else 1f)
             val blur = if (b[P.BLUR_J] > 0f) b[P.BLUR] * (1f - rnd.nextFloat() * b[P.BLUR_J]) else b[P.BLUR]

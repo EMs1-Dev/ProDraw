@@ -160,6 +160,9 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     /** Come si combina la seconda punta: vedi [Brush.dual]. */
     DUAL_MODE(Group.DUAL, "Combinazione", 1f, 31f, 1f),
     DUAL_SIZE(Group.DUAL, "Dimensione della seconda punta", .1f, 3f, 1f),
+    /** Acceso, la seconda punta è larga [DUAL_OWN] pixel, qualunque sia la dimensione della prima. */
+    DUAL_FREE(Group.DUAL, "Dimensioni indipendenti", 0f, 1f, 0f, true),
+    DUAL_OWN(Group.DUAL, "Dimensione della seconda punta (px)", 1f, 2000f, 40f),
 
     // Sui modelli 3D: il tratto lascia anche questo materiale. La grana lo toglie dove è scura.
     MATTER(Group.MATTER, "Dipingi anche il materiale", 0f, 1f, 0f, true),
@@ -218,6 +221,8 @@ data class Brush(
     val photo: String = "",
     /** Le curve proprie degli effetti in [bendable]: come ognuno risponde alla pressione, da 0 a 1. Chi non ne ha segue [P.PRESS_CURVE]. */
     val curves: Map<P, List<Pair<Float, Float>>> = emptyMap(),
+    /** L'angolo, in gradi, da cui comincia ciascun effetto in [leaning]. Chi non ne ha uno suo segue [P.TILT_FROM]. */
+    val leans: Map<P, Float> = emptyMap(),
 ) {
     /** Le curve già calcolate, 256 valori ciascuna. */
     internal val bends: Map<P, FloatArray> by lazy { curves.mapValues { com.enricomika.prodraw.engine.Curve.eval(it.value) } }
@@ -225,6 +230,16 @@ data class Brush(
     fun bend(p: P, c: List<Pair<Float, Float>>?) = copy(curves = if (c == null) curves - p else curves + (p to c))
     /** Da dove si parte a modellare la curva di [p]: la sua, o quella comune. */
     fun handles(p: P) = curves[p] ?: this[P.PRESS_CURVE].let { g -> (if (g in .97f..1.03f) listOf(0f, .5f, 1f) else listOf(0f, .25f, .5f, .75f, 1f)).map { it to it.pow(g) } }
+    /** Da che inclinazione comincia l'effetto [p]. */
+    fun lean(p: P) = leans[p] ?: this[P.TILT_FROM]
+    /** Dà all'effetto [p] un angolo suo; nullo per tornare a quello comune. */
+    fun leanTo(p: P, v: Float?) = copy(leans = if (v == null) leans - p else leans + (p to v.coerceIn(P.TILT_FROM.min, P.TILT_FROM.max)))
+    /** Quanto è larga la seconda punta quando la prima è larga [d]. */
+    fun secondWidth(d: Float) = if (on(P.DUAL_FREE)) this[P.DUAL_OWN] else d * this[P.DUAL_SIZE]
+    /** Lega o slega le due punte, senza che si veda differenza quando la prima è larga [d]. */
+    fun linked(on: Boolean, d: Float) = if (on) with(P.DUAL_FREE, 0f).with(P.DUAL_SIZE, (secondWidth(d) / d).coerceIn(P.DUAL_SIZE.min, P.DUAL_SIZE.max)) else with(P.DUAL_OWN, secondWidth(d).coerceIn(P.DUAL_OWN.min, P.DUAL_OWN.max)).with(P.DUAL_FREE, 1f)
+    /** Lo stesso pennello su un foglio in cui tutto è [k] volte più grande: una misura che non dipende dalla prima punta va adattata a parte. */
+    fun scaled(k: Float) = if (k == 1f || dual == null || !on(P.DUAL_FREE)) this else with(P.DUAL_OWN, this[P.DUAL_OWN] * k)
     /** Solo ciò che cambia il tratto. */
     val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null, shelf = "", photo = "")
     /** Le immagini che usa, con quelle della seconda punta e del punto di ripristino. */
@@ -254,6 +269,24 @@ data class Brush(
 
 /** Gli effetti della pressione che possono avere una curva propria. */
 val bendable = listOf(P.PRESS_SIZE, P.PRESS_OPACITY, P.PRESS_FLOW, P.PRESS_BLEED, P.PRESS_ROUND, P.PRESS_HUE, P.PRESS_SAT, P.PRESS_VAL, P.PRESS_SEC)
+/** Gli effetti dell'inclinazione che possono cominciare da un angolo proprio. */
+val leaning = listOf(P.TILT_SIZE, P.TILT_OPACITY, P.TILT_GRADE, P.TILT_FLOW, P.TILT_BLEED, P.TILT_ROUND, P.TILT_HUE, P.TILT_SAT, P.TILT_VAL, P.TILT_SEC)
+
+/** Una resa pronta: come il colore si deposita dentro un tratto. [of] dà i valori adatti al pennello. */
+class Render(val name: String, val note: String, val of: (Brush) -> Map<P, Float>) { fun on(b: Brush) = of(b).all { (p, v) -> kotlin.math.abs(b[p] - v) < .004f }; fun put(b: Brush) = b.copy(values = b.values + of(b)) }
+private fun veil(f: Float) = mapOf(P.WET to 0f, P.GLAZE to 1f, P.FLOW to f)
+/** Il flusso per cui una passata sola copre [f]: dipende da quanto sono fitti i timbri. */
+private fun coat(f: Float) = { b: Brush -> mapOf(P.WET to 0f, P.GLAZE to 0f, P.FLOW to com.enricomika.prodraw.engine.StrokeBuilder.thin(f, b[P.SPACING]).coerceIn(P.FLOW.min, 1f)) }
+private fun paste(dilution: Float, pull: Float, charge: Float, attack: Float) = mapOf(P.WET to 1f, P.DILUTION to dilution, P.PULL to pull, P.CHARGE to charge, P.ATTACK to attack)
+val renders = listOf(
+    Render("Velo leggero", "Trasparente e uniforme: ripassando nello stesso tratto non si scurisce.") { veil(.3f) },
+    Render("Velo medio", "A metà tra trasparente e coprente, sempre uniforme.") { veil(.6f) },
+    Render("Velo pieno", "Copre del tutto e i timbri non si sommano: la trama resta pulita.") { veil(1f) },
+    Render("A strati", "Una passata copre a metà; ripassando, anche senza staccare la penna, il colore cresce.", coat(.5f)),
+    Render("Coprente", "I timbri si sommano e il tratto è subito pieno.") { mapOf(P.WET to 0f, P.GLAZE to 0f, P.FLOW to 1f) },
+    Render("Impasto morbido", "Il colore si mescola con quello già sulla tela e si esaurisce piano.") { paste(.5f, .6f, .7f, .6f) },
+    Render("Impasto deciso", "Molto colore, che trascina con sé quello sotto.") { paste(.15f, .85f, 1f, 1f) },
+)
 /** Una curva letta da un file, se è una curva: almeno due punti, in ordine e dentro il riquadro. */
 fun curveOf(l: List<Pair<Float, Float>>): List<Pair<Float, Float>>? = l.filter { it.first.isFinite() && it.second.isFinite() }.map { it.first.coerceIn(0f, 1f) to it.second.coerceIn(0f, 1f) }.sortedBy { it.first }.distinctBy { it.first }.take(32).takeIf { it.size >= 2 }
 

@@ -107,6 +107,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     fun onHover(e: MotionEvent) {
         if (e.pointerCount == 0 || !isPen(e, 0) || e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return
         lastPen = SystemClock.uptimeMillis(); hovering = e.actionMasked != MotionEvent.ACTION_HOVER_EXIT; lastHover = lastPen; hoverAt = V(e.x, e.y)
+        ed.pose = lean(e, 0)
         ed.hover = if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || ed.ring(ed.prefs.hover) == 0) null else V(e.x, e.y)
     }
 
@@ -188,8 +189,10 @@ class TouchController(private val view: View, private val ed: Editor) {
         val p = point(e, i, -1); snapper?.snap(p)
         ed.strokeBegin(p, pen, e.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER || (button && ed.prefs.penButton == 1))
         if (!paint && ed.gestures[Gesture.HOLD1] != Act.NONE) ui.postDelayed(pickTimer, (ed.prefs.holdWait * 1000).toLong())
-        ed.inking(true); if (ed.prefs.ringDraw && ed.ring(true) > 0) ed.nib = s
+        ed.inking(true); if (ed.prefs.ringDraw && ed.ring(true) > 0) { ed.pose = if (drawPen) lean(e, i) else Pt(0f, 0f, 1f); ed.nib = s }
     }
+
+    private fun lean(e: MotionEvent, i: Int) = Pt(0f, 0f, 1f, e.getAxisValue(MotionEvent.AXIS_TILT, i), e.getAxisValue(MotionEvent.AXIS_ORIENTATION, i) - (PI / 2).toFloat() - ed.view.rot)
 
     private fun point(e: MotionEvent, i: Int, h: Int): Pt {
         fun ax(a: Int) = if (h < 0) e.getAxisValue(a, i) else e.getHistoricalAxisValue(a, i, h)
@@ -221,7 +224,7 @@ class TouchController(private val view: View, private val ed: Editor) {
     private var reeled = 0f
 
     private fun strokeMove(e: MotionEvent, i: Int) {
-        val s = V(e.getX(i), e.getY(i)); if (ed.prefs.ringDraw && ed.ring(true) > 0) ed.nib = s
+        val s = V(e.getX(i), e.getY(i)); if (ed.prefs.ringDraw && ed.ring(true) > 0) { if (drawPen) ed.pose = lean(e, i); ed.nib = s }
         if (!moved && (s - anchor).len > slop * .6f) { moved = true; ui.removeCallbacks(pickTimer) }
         shape?.let { sh ->
             if ((s - lastScreen).len < 1f) return

@@ -144,6 +144,10 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Dallo schermo alla tela. Guardando un modello 3D si dipinge in pixel dello schermo. */
     val view get() = if (solid) DIRECT else flat
     var hover by mutableStateOf<V?>(null)
+    /** Come sta la penna sospesa, o che disegna: inclinazione e orientamento, come li sente la tela. */
+    var pose = Pt(0f, 0f, 1f)
+    /** L'impronta da mostrare sotto la penna, in pixel della tela. */
+    fun nibNow() = com.enricomika.prodraw.engine.nib(brush, diameter(), Pt(0f, 0f, prefs.ringPress, pose.tilt, pose.az), if (solid) 0f else view.rot)
     /** Dove sta disegnando la penna, se il contorno va mostrato anche allora. */
     var nib by mutableStateOf<V?>(null)
     /** Due dita stanno cambiando la dimensione, o l'opacità, sotto la penna sospesa in [at]. */
@@ -886,7 +890,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         fillEnd(true); if (panel != null && panel != Panel.STUDIO) shutPanel(); drawn = null; quickAt = null; worked(false)
         if (cloning) { val c = tools.getValue(Tool.BRUSH); cloneHome = cloneAt; cloneShift = cloneAt - V(p.x, p.y); engine.strokeBegin(Tool.CLONE, brushOf(c.brush), diameter(Tool.BRUSH), brushOf(c.brush).alpha(c.opacity), color, pen, prefs.smooth, p, cloneAt, spin = view.rot); return }
         val t = if (eraser) Tool.ERASER else tool; val c = if (t == tool) cfg else tools.getValue(t); val b = if (t == tool) brush else brushOf(c.brush); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); if (library.any { it.id == c.brush }) useBrush(c.brush)
-        engine.strokeBegin(t, b, diameter(t, d), b.alpha(c.opacity), inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second, spin = if (solid) 0f else view.rot)
+        engine.strokeBegin(t, b.scaled(diameter(t, d) / b.diameter(c.size).coerceAtLeast(.1f)), diameter(t, d), b.alpha(c.opacity), inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second, spin = if (solid) 0f else view.rot)
     }
     fun undo() { if (prefs.sounds) cue(if (mode == Mode.FILTER || (if (mode == Mode.TRANSFORM) boxUndo else engine.state.value.canUndo)) Cue.TICK else Cue.NO); stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
     fun redo() { if (prefs.sounds) cue(if (mode == Mode.FILTER || (if (mode == Mode.TRANSFORM) boxRedo else engine.state.value.canRedo)) Cue.TICK else Cue.NO); stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }

@@ -2,6 +2,19 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.16 - 2026-12-29
+
+### Novità
+- **Anteprima sotto la penna sospesa**: dentro il contorno si vede la punta con la sua forma, il colore e l'opacità, inclinata e girata come la penna. Si accende da Azioni › Preferenze, insieme al contorno.
+- **Pressione stimata**: il contorno è largo come il tratto alla pressione scelta, invece che sempre al massimo. Conta per i pennelli che cambiano premendo.
+- **Rotondità e angolo della punta** si regolano anche trascinando la sua figura, nella scheda Forma dell'editor del pennello. Ogni 15 gradi la rotazione si ferma un attimo.
+- **Rese pronte**: velo leggero, medio o pieno, a strati, coprente, impasto morbido o deciso. Regolano insieme flusso, velatura e colore bagnato; il resto del pennello non cambia.
+- **Un angolo d'inclinazione per ogni effetto**, colore compreso, con il pulsante accanto al cursore. Chi non ne ha uno proprio segue quello comune.
+- **Punte slegate** nei pennelli doppi: la seconda può avere una misura sua in pixel, che il cursore della dimensione non cambia.
+
+### Corretto
+- Il contorno del pennello segue la sagoma della punta: per quelle piatte non è più un cerchio.
+
 ## 0.15 - 2026-12-28
 
 ### Novità
