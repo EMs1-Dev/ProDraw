@@ -1,6 +1,7 @@
 package com.enricomika.prodraw
 
 import com.enricomika.prodraw.brush.Brush
+import com.enricomika.prodraw.brush.Drive
 import com.enricomika.prodraw.brush.P
 import com.enricomika.prodraw.engine.*
 import com.enricomika.prodraw.io.Import
@@ -29,9 +30,10 @@ class RealFilesTest {
         assertTrue(b.all { it.author == "Halleyvision" && it.made in 1_500_000_000_000..1_900_000_000_000 }); assertTrue(l.all { it.sign?.png != null }); assertTrue(b.none { it.on(P.MATTER) || it[P.BURN] > 0 || it[P.PRESS_ROUND] != 0f || it[P.TILT_ROUND] != 0f })
         assertTrue("foto dell'autore", l.all { it.photo?.png != null }); assertTrue(b.any { it[P.BLUR] > .8f } && b.any { it[P.BLUR_J] > .4f } && b.any { it[P.COUNT_J] > .1f } && b.any { it[P.PRESS_BLEED] > .1f }); assertTrue(b.any { it.on(P.TOUCH_TAPER) })
         assertTrue("opacità limitata", b.any { abs(it[P.MAX_ALPHA] - .683f) < .01f && it[P.MIN_ALPHA] > 0f }); assertTrue("i suoi autori l'hanno spenta", b.none { it.on(P.TAPER_LIVE) })
+        assertTrue("misure per sfumino e gomma", b.all { it.starts.keys == setOf(Tool.SMUDGE, Tool.ERASER) && it.start(Tool.ERASER).second == 1f }); assertTrue(b.any { it.start(Tool.SMUDGE).second == .8f && it.start(Tool.SMUDGE).first > it.size }); assertTrue(b.all { it.drives.isEmpty() })
     }
 
-    @Test fun singleBrush() { val b = Import.brushes(file(".brush").readBytes(), "x").single().brush; println(b); assertTrue(b.name.startsWith("Just")); assertEquals("Personali", b.set); assertEquals(1f, b[P.HARDNESS]); assertEquals(1f, b[P.PRESS_CURVE], .01f); assertTrue(b.diameter(b.size) in 60f..90f) }
+    @Test fun singleBrush() { val b = Import.brushes(file(".brush").readBytes(), "x").single().brush; println(b); assertTrue(b.name.startsWith("Just")); assertEquals("Personali", b.set); assertEquals(1f, b[P.HARDNESS]); assertEquals(1f, b[P.PRESS_CURVE], .01f); assertTrue(b.diameter(b.size) in 60f..90f); assertTrue(b.on(P.TAPER_LINK) && b[P.TAPER_IN] == b[P.TAPER_OUT]); assertTrue(b.start(Tool.SMUDGE).first > b.size && b.start(Tool.ERASER).first < b.size) }
 
     /** Un modello della galleria di Apple: due varianti di materiale, con immagini per colore, metallo e ruvidità. */
     @Test fun appleGlove() { val all = Models.unzip(file(".usdz").readBytes()); val b = all.entries.first { it.key.endsWith(".usdc") }.value; val u = Usd.read(b)
@@ -66,5 +68,6 @@ class RealFilesTest {
         val flat = l.filter { it.brush[P.PRESS_ROUND] < 0f }; println("${flat.size} si aprono premendo, " + l.count { it.brush[P.TILT_ROUND] > 0f } + " con l'inclinazione, " + l.count { it.brush[P.ROUND_J] > 0f } + " a caso"); assertTrue("${flat.size}", flat.size in 20..250)
         for (g in tips.map { it.gray!! } + papers.map { it.gray!! }) { assertTrue("${g.w}x${g.h}", maxOf(g.w, g.h) <= 1024 && g.px.any { it != g.px[0] }) }; for (p in papers) p.gray!!.let { assertEquals(it.w, it.h) }; println("immagini lette in ${(System.nanoTime() - t) / 1_000_000} ms")
         val e = l[0].brush; assertEquals(90f, e.diameter(e.size), 1f); assertEquals(.1f, e[P.SPACING], .001f); assertEquals(1f, e[P.PRESS_SIZE]); assertEquals(1f, e[P.PRESS_OPACITY]); assertEquals(3f, e[P.DUAL_MODE]); assertEquals(25 / 90f, e[P.DUAL_SIZE], .01f); assertEquals(.3f, e[P.GRAIN_DEPTH], .01f)
+        for (p in listOf(P.JITTER, P.COUNT, P.GRAIN_DEPTH)) println("${p.label}: " + Drive.entries.associateWith { d -> l.count { it.brush[p] > p.def && it.brush.drive(p) == d } }); assertTrue(l.count { it.brush.drive(P.JITTER) == Drive.PRESS } > 20 && l.count { it.brush.drive(P.GRAIN_DEPTH) == Drive.PRESS } > 100 && l.any { it.brush.drive(P.GRAIN_DEPTH) == Drive.TILT }); assertTrue(l.all { x -> x.brush.drives.keys.all { x.brush[it] > 0f } })
         for (x in l) assertTrue(x.brush.name, x.brush.name.isNotBlank() && !x.brush.name.startsWith("$$$") && x.brush.values.all { (k, v) -> v in k.min..k.max }); assertTrue(l.count { it.brush.on(P.WET) } in 60..90) ; val two = l.filter { it.brush.twoTone }; println("${two.size} a due colori: " + two.take(5).joinToString { "${it.brush.name} ${it.brush[P.SEC_J]} ${it.brush[P.PRESS_SEC]}" }); assertTrue(two.isNotEmpty()) } }
 }

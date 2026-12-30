@@ -57,10 +57,12 @@ class HoverTest {
             val x = act.window.decorView.width / 2f; val y = act.window.decorView.height / 2f; send(MotionEvent.ACTION_HOVER_ENTER, x, y); send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); shot("nib1"); val r = ed.diameter() / 2 * ed.view.scale
             fun look() = ins.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
             fun red(b: Bitmap, dx: Float, dy: Float) = b.getPixel((x + dx).toInt(), (y + dy).toInt()).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 90 }
+            /** Su un emulatore carico il contorno arriva dopo: si guarda finché non è come deve. */
+            fun soon(f: (Bitmap) -> Boolean): Boolean { val t = SystemClock.uptimeMillis() + 8000; while (!f(look())) { if (SystemClock.uptimeMillis() > t) return false; SystemClock.sleep(200) }; return true }
             val a = look(); val k = r * .5f; assertTrue("la punta si vede piena, larga $r", red(a, 0f, 0f) && red(a, k, -k)); assertFalse("ed è di taglio", red(a, k, k)); assertEquals("sulla tela non resta niente", 0, ed.engine.state.value.let { if (it.canUndo) 1 else 0 })
             ins.runOnMainSync { ed.setCfg(Tool.BRUSH, ToolCfg("china", 1f, 1f)); ed.prefs = ed.prefs.copy(ringPress = .2f) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); shot("nib2"); val w = ed.diameter() / 2 * ed.view.scale; val b = look(); assertTrue(red(b, 0f, 0f)); assertFalse("a mano leggera è più stretta", red(b, w * .7f, 0f))
-            ins.runOnMainSync { ed.prefs = ed.prefs.copy(ringPress = 1f) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); assertTrue("premendo è larga $w", red(look(), w * .7f, 0f))
-            ins.runOnMainSync { ed.prefs = ed.prefs.copy(ringFill = false) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); SystemClock.sleep(600); assertFalse("spenta resta il contorno", red(look(), 0f, 0f)); send(MotionEvent.ACTION_HOVER_EXIT, x, y)
+            ins.runOnMainSync { ed.prefs = ed.prefs.copy(ringPress = 1f) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); assertTrue("premendo è larga $w", soon { red(it, w * .7f, 0f) })
+            ins.runOnMainSync { ed.prefs = ed.prefs.copy(ringFill = false) }; send(MotionEvent.ACTION_HOVER_MOVE, x, y); assertTrue("spenta resta il contorno", soon { !red(it, 0f, 0f) }); send(MotionEvent.ACTION_HOVER_EXIT, x, y)
         } finally { val id = ed.openId; ins.runOnMainSync { ed.prefs = was; ed.chooseTint(tint); old.forEach { (t, c) -> ed.setCfg(t, c) }; ed.close() }; val stop = SystemClock.uptimeMillis() + 20000; while (ed.openId != null && SystemClock.uptimeMillis() < stop) SystemClock.sleep(100)
             repeat(3) { ins.waitForIdleSync(); SystemClock.sleep(300) }; if (id != null) (ins.targetContext.applicationContext as App).store.delete(id); act.finish() }
     }

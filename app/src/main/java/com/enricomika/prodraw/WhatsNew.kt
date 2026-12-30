@@ -2,17 +2,15 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.16"
+    const val VERSION = "0.17"
     val news = listOf(
-        "La penna sospesa mostra già il segno: dentro il contorno si vede la punta, con forma, colore e opacità. Si accende dalle Preferenze.",
-        "Il contorno segue la sagoma del pennello e, se vuoi, è largo come il tratto a una pressione scelta da te.",
-        "Rotondità e angolo della punta si regolano trascinando la sua figura, nella scheda Forma.",
-        "Rese pronte: velo, strati, coprente o impasto, con un tocco.",
-        "Penna inclinata: ogni effetto può cominciare da un angolo suo.",
-        "Pennelli doppi: la seconda punta può avere una dimensione sua, che non segue la prima.",
+        "Dispersione, numero di timbri, grana e colore a caso possono seguire la penna: premendo, a mano leggera o inclinandola.",
+        "Ogni effetto della pressione può avere la sua gradualità: per esempio la dimensione che arriva piano e l'opacità subito.",
+        "Inizio e fine del tratto si possono legare: muovendo una lunghezza si muove anche l'altra.",
+        "Ogni pennello ha le sue misure di partenza, diverse per pennello, sfumino e gomma. Si scelgono nella scheda Proprietà.",
     )
     val fixes = listOf(
-        "Con le punte piatte il contorno del pennello non è più un cerchio.",
+        "I pennelli importati somigliano di più agli originali: si leggono anche i valori legati alla penna e le misure per sfumino e gomma. Quelli che hai già vanno importati di nuovo.",
     )
 
     enum class Intro { None, Welcome, News }

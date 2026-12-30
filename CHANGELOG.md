@@ -2,6 +2,17 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.17 - 2026-12-30
+
+### Novità
+- **Il caso segue la penna**: dispersione, numero di timbri, profondità della grana, colore casuale e gli altri valori a caso possono dipendere da quanto si preme, da quanto è leggera la mano o da quanto si inclina la penna. Si sceglie con il pulsante accanto al cursore, nell'editor del pennello.
+- **Gradualità per ogni effetto della pressione**: la dimensione può arrivare piano e l'opacità subito, o il contrario. Sta sotto la curva dell'effetto; chi non ne ha una propria segue quella comune.
+- **Inizio e fine insieme**: le due estremità del tratto restano lunghe uguali, e muovendone una si muove anche l'altra. Vale anche per quelle del dito.
+- **Misure di partenza per strumento**: nella scheda Proprietà si sceglie dove vanno i cursori di dimensione e opacità quando si prende il pennello, lo sfumino o la gomma.
+
+### Cambiato
+- Importando un `.brush` si leggono anche le misure per sfumino e gomma, le estremità collegate e i valori legati all'inclinazione. Dagli `.abr` si leggono dispersione, numero di timbri e grana legati a pressione e inclinazione, il numero di timbri casuale e la profondità minima e casuale della grana. I pennelli già importati restano come sono: per averli così vanno importati di nuovo.
+
 ## 0.16 - 2026-12-29
 
 ### Novità

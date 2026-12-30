@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.brush
 
+import com.enricomika.prodraw.engine.Tool
 import kotlin.math.pow
 
 /** Gruppi dell'editor pennelli. */
@@ -27,6 +28,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
 
     TAPER_IN(Group.TAPER, "Inizio", 0f, 1f, 0f),
     TAPER_OUT(Group.TAPER, "Fine", 0f, 1f, 0f),
+    /** Le due estremità sono sempre lunghe uguali: muovendone una si muove anche l'altra. Vedi [Brush.tied]. */
+    TAPER_LINK(Group.TAPER, "Inizio e fine insieme", 0f, 1f, 0f, true),
     TAPER_SIZE(Group.TAPER, "Dimensione in punta", 0f, 1f, 0f),
     TAPER_OPACITY(Group.TAPER, "Dissolvenza in punta", 0f, 1f, 0f),
     /** Da una punta lunga e sottile a una corta e piena. */
@@ -39,6 +42,7 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     TOUCH_TAPER(Group.TAPER, "Diverse per il dito", 0f, 1f, 0f, true),
     TOUCH_IN(Group.TAPER, "Inizio con il dito", 0f, 1f, .2f),
     TOUCH_OUT(Group.TAPER, "Fine con il dito", 0f, 1f, .2f),
+    TOUCH_LINK(Group.TAPER, "Inizio e fine insieme con il dito", 0f, 1f, 0f, true),
     TOUCH_SIZE(Group.TAPER, "Dimensione in punta con il dito", 0f, 1f, 0f),
     TOUCH_OPACITY(Group.TAPER, "Dissolvenza in punta con il dito", 0f, 1f, 0f),
     TOUCH_TIP(Group.TAPER, "Punta tozza con il dito", 0f, 1f, .5f),
@@ -223,6 +227,12 @@ data class Brush(
     val curves: Map<P, List<Pair<Float, Float>>> = emptyMap(),
     /** L'angolo, in gradi, da cui comincia ciascun effetto in [leaning]. Chi non ne ha uno suo segue [P.TILT_FROM]. */
     val leans: Map<P, Float> = emptyMap(),
+    /** Quanto è graduale la pressione per ciascun effetto in [bendable]. Chi non ha un valore suo segue [P.PRESS_EASE]. */
+    val eases: Map<P, Float> = emptyMap(),
+    /** Da cosa dipende ciascun valore in [drivable]; chi manca è sempre uguale. */
+    val drives: Map<P, Drive> = emptyMap(),
+    /** Dove vanno i cursori, dimensione e opacità, scegliendolo come sfumino o come gomma: senza, è [size]. Per il pennello valgono sempre [size] e [opacity]. */
+    val starts: Map<Tool, Pair<Float, Float>> = emptyMap(),
 ) {
     /** Le curve già calcolate, 256 valori ciascuna. */
     internal val bends: Map<P, FloatArray> by lazy { curves.mapValues { com.enricomika.prodraw.engine.Curve.eval(it.value) } }
@@ -234,6 +244,17 @@ data class Brush(
     fun lean(p: P) = leans[p] ?: this[P.TILT_FROM]
     /** Dà all'effetto [p] un angolo suo; nullo per tornare a quello comune. */
     fun leanTo(p: P, v: Float?) = copy(leans = if (v == null) leans - p else leans + (p to v.coerceIn(P.TILT_FROM.min, P.TILT_FROM.max)))
+    /** Quanto è graduale la pressione per l'effetto [p]. */
+    fun ease(p: P) = eases[p] ?: this[P.PRESS_EASE]
+    fun easeTo(p: P, v: Float?) = copy(eases = if (v == null) eases - p else eases + (p to v.coerceIn(0f, 1f)))
+    fun drive(p: P) = drives[p] ?: Drive.ALWAYS
+    fun driveBy(p: P, d: Drive) = copy(drives = if (d == Drive.ALWAYS) drives - p else drives + (p to d))
+    /** Dimensione e opacità di partenza, come posizioni dei cursori, per lo strumento [t]. */
+    fun start(t: Tool) = starts[t] ?: (size to if (t == Tool.ERASER) 1f else opacity)
+    fun startAt(t: Tool, size: Float, opacity: Float): Brush { val s = size.coerceIn(0f, 1f); val o = opacity.coerceIn(.01f, 1f); return if (t == Tool.BRUSH) copy(size = s, opacity = o) else copy(starts = starts + (t to (s to o))) }
+    /** Come [with], ma se le due estremità sono legate cambia anche l'altra; legandole diventano lunghe come la maggiore. */
+    fun tied(p: P, v: Float): Brush { val (a, z, link) = ENDS.firstOrNull { p in it.toList() } ?: return with(p, v)
+        return if (p == link) with(p, v).let { if (v > .5f) maxOf(this[a], this[z]).let { m -> it.with(a, m).with(z, m) } else it } else if (on(link)) with(a, v).with(z, v) else with(p, v) }
     /** Quanto è larga la seconda punta quando la prima è larga [d]. */
     fun secondWidth(d: Float) = if (on(P.DUAL_FREE)) this[P.DUAL_OWN] else d * this[P.DUAL_SIZE]
     /** Lega o slega le due punte, senza che si veda differenza quando la prima è larga [d]. */
@@ -271,6 +292,12 @@ data class Brush(
 val bendable = listOf(P.PRESS_SIZE, P.PRESS_OPACITY, P.PRESS_FLOW, P.PRESS_BLEED, P.PRESS_ROUND, P.PRESS_HUE, P.PRESS_SAT, P.PRESS_VAL, P.PRESS_SEC)
 /** Gli effetti dell'inclinazione che possono cominciare da un angolo proprio. */
 val leaning = listOf(P.TILT_SIZE, P.TILT_OPACITY, P.TILT_GRADE, P.TILT_FLOW, P.TILT_BLEED, P.TILT_ROUND, P.TILT_HUE, P.TILT_SAT, P.TILT_VAL, P.TILT_SEC)
+
+/** I valori che possono dipendere dalla penna, quasi tutti casuali. */
+val drivable = listOf(P.JITTER, P.JITTER_LINEAR, P.SPACING_J, P.SCATTER, P.COUNT, P.COUNT_J, P.GRAIN_DEPTH, P.GRAIN_J, P.BLUR_J, P.WET_J, P.HUE_J, P.SAT_J, P.VAL_J, P.SEC_J, P.SIZE_J, P.FLOW_J, P.ROUND_J, P.ROUND_W)
+/** Da cosa dipende un valore: per intero sempre, o quanto si preme, o quanto è leggera la mano, o quanto è inclinata la penna. */
+enum class Drive(val label: String) { ALWAYS("Sempre"), PRESS("Premendo"), LIGHT("A mano leggera"), TILT("Inclinando") }
+private val ENDS = listOf(Triple(P.TAPER_IN, P.TAPER_OUT, P.TAPER_LINK), Triple(P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_LINK))
 
 /** Una resa pronta: come il colore si deposita dentro un tratto. [of] dà i valori adatti al pennello. */
 class Render(val name: String, val note: String, val of: (Brush) -> Map<P, Float>) { fun on(b: Brush) = of(b).all { (p, v) -> kotlin.math.abs(b[p] - v) < .004f }; fun put(b: Brush) = b.copy(values = b.values + of(b)) }

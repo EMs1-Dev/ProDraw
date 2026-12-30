@@ -198,7 +198,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     private var editNow by mutableStateOf<Brush?>(null); private var studioTool = Tool.BRUSH; private var trialCfg by mutableStateOf<ToolCfg?>(null)
     /** Il pennello aperto nell'editor, con i ritocchi non ancora salvati. */
     var editing: Brush? get() = editNow; set(b) { editNow = b; if (b != null) studioTool = tool else scrawls = emptyList()
-        trialCfg = if (b == null || tools.getValue(tool).brush == b.id) null else trialCfg?.takeIf { it.brush == b.id } ?: ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity) }
+        trialCfg = if (b == null || tools.getValue(tool).brush == b.id) null else trialCfg?.takeIf { it.brush == b.id } ?: fresh(b, tool) }
     /** I tratti sul foglio di prova: restano finché l'editor non si chiude, anche passando dai colori. */
     var scrawls by mutableStateOf(emptyList<com.enricomika.prodraw.engine.Scrawl>()); var padTall by mutableStateOf(false); var padInk by mutableStateOf(0)
     /** Finché l'editor è aperto si disegna con il pennello che si sta ritoccando: i ritocchi si provano prima di salvarli. */
@@ -218,7 +218,9 @@ class Editor(app: Application) : AndroidViewModel(app) {
     var recent by mutableStateOf(settings.recent); private set
     private fun useBrush(id: String) { if (recent.firstOrNull() == id) return; recent = (listOf(id) + recent.filter { it != id }).take(16); settings.recent = recent }
     fun setCfg(t: Tool, c: ToolCfg) { if (t == tool && trying != null && trialCfg?.brush == c.brush) { trialCfg = c; return }; tools[t] = c; settings.setTool(t.name, c.brush, c.size, c.opacity) }
-    fun chooseBrush(b: Brush) { setCfg(tool, ToolCfg(b.id, b.size, if (tool == Tool.ERASER) 1f else b.opacity)); if (tool == Tool.BRUSH && b.on(com.enricomika.prodraw.brush.P.MATTER)) lights() }
+    /** Il pennello [b] appena preso con lo strumento [t], alle sue misure di partenza. */
+    private fun fresh(b: Brush, t: Tool) = b.start(t).let { (s, o) -> ToolCfg(b.id, s, o) }
+    fun chooseBrush(b: Brush) { setCfg(tool, fresh(b, tool)); if (tool == Tool.BRUSH && b.on(com.enricomika.prodraw.brush.P.MATTER)) lights() }
     fun newBrush(set: String = MINE) = Brush(newBrushId(0), "Nuovo pennello", if (set in Defaults.sets && shelf.isEmpty()) MINE else set, custom = true, shelf = shelf, photo = myPhoto, values = mapOf(com.enricomika.prodraw.brush.P.PRESS_SIZE to .5f), author = author, made = System.currentTimeMillis())
     /** Mette sul pennello il nome e la firma di chi usa l'app. */
     fun signBrush(b: Brush) = b.copy(author = author.ifBlank { b.author }, sign = signature?.json() ?: "", photo = myPhoto.ifEmpty { b.photo }, made = if (b.made > 0) b.made else System.currentTimeMillis())
@@ -328,7 +330,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Restano quelli fissati. */
     fun clearRecent() { recent = emptyList(); settings.recent = recent }
     /** Lo stesso pennello su un altro strumento, con la sua misura. */
-    fun carryBrush(t: Tool) { if (t == tool || fxPaint) { pickTool(t); return }; val c = cfg; val n = brush.name; setCfg(t, ToolCfg(c.brush, c.size, if (t == Tool.ERASER) 1f else tools.getValue(t).opacity)); switchTool(t); haptic()
+    fun carryBrush(t: Tool) { if (t == tool || fxPaint) { pickTool(t); return }; val c = cfg; val n = brush.name; setCfg(t, brush.starts[t]?.let { ToolCfg(c.brush, it.first, it.second) } ?: ToolCfg(c.brush, c.size, if (t == Tool.ERASER) 1f else tools.getValue(t).opacity)); switchTool(t); haptic()
         message = when (t) { Tool.ERASER -> "La gomma usa “$n”"; Tool.SMUDGE -> "Lo sfumino usa “$n”"; else -> "Il pennello è “$n”" } }
 
     /** Toglie le immagini che nessun pennello usa più, neanche nel cestino. */
@@ -1423,7 +1425,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         settings.order.withIndex().associate { it.value to it.index }.let { o -> if (o.isNotEmpty()) library = library.sortedBy { o[it.id] ?: Int.MAX_VALUE } }
         if (bin.any { it.left() <= 0 }) { bin = bin.filter { it.left() > 0 }; settings.bin = bin; cleanTips() }
         for ((t, d) in listOf(Tool.BRUSH to Defaults.brush, Tool.SMUDGE to Defaults.smudge, Tool.ERASER to Defaults.eraser)) {
-            val s = settings.tool(t.name); tools[t] = if (s != null && library.any { it.id == s.first }) ToolCfg(s.first, s.second, s.third) else ToolCfg(d.id, d.size, if (t == Tool.ERASER) 1f else d.opacity)
+            val s = settings.tool(t.name); tools[t] = if (s != null && library.any { it.id == s.first }) ToolCfg(s.first, s.second, s.third) else fresh(d, t)
         }
         engine.onError = { message = it }
         applyTheme(); refresh()

@@ -2,6 +2,7 @@ package com.enricomika.prodraw.io
 
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.MINE
+import com.enricomika.prodraw.brush.Drive
 import com.enricomika.prodraw.brush.P
 import com.enricomika.prodraw.engine.Blend
 import java.nio.ByteBuffer
@@ -118,15 +119,19 @@ internal object Abr {
     /** Come la seconda punta agisce sulla prima, tra le nostre combinazioni. */
     private val duals = mapOf("CBrn" to 3f, "linearHeight" to 3f, "Hght" to 3f, "linearBurn" to 4f, "hardMix" to 4f, "Sbtr" to 2f, "Drkn" to com.enricomika.prodraw.brush.dualOf(Blend.DARKEN), "Ovrl" to com.enricomika.prodraw.brush.dualOf(Blend.OVERLAY), "CDdg" to com.enricomika.prodraw.brush.dualOf(Blend.COLOR_DODGE))
 
+    /** Da cosa dipende quel valore: qui interessano la pressione e l'inclinazione. */
+    private fun driven(o: Obj?) = when (o?.num("bVTy")?.toInt()) { 2 -> Drive.PRESS; 3 -> Drive.TILT; else -> null }
+
     /** Punta, spaziatura, angolo e distribuzione: uguali per la prima e la seconda punta. */
-    private fun shape(o: Obj, from: Obj, tips: Map<String, Pair<Int, Tip>>, p: HashMap<P, Float>): Triple<Float, String, Tip?> { val s = o.str("sampledData")?.let { tips[it] }; var name = ""
+    private fun shape(o: Obj, from: Obj, tips: Map<String, Pair<Int, Tip>>, p: HashMap<P, Float>, by: HashMap<P, Drive>): Triple<Float, String, Tip?> { val s = o.str("sampledData")?.let { tips[it] }; var name = ""
         p[P.STREAMLINE] = .1f; p.put(P.SPACING, if (o["Intr"] == false) .1 else o.num("Spcn")?.div(100)); p.put(P.ROUNDNESS, o.num("Rndn")?.div(100)); p.put(P.ANGLE, o.num("Angl")?.let(::turn))
         when (o.type) { "computedBrush" -> p.put(P.HARDNESS, o.num("Hrdn")?.div(100)); "dBrush" -> { name = "setole"; p[P.FOLLOW] = 1f }; "dTips" -> p[P.HARDNESS] = .8f }
-        if (from.on("useScatter")) { val j = from.obj("scatterDynamics")?.num("jitter")?.div(100); p.put(P.JITTER, j?.times(2)); if (from.on("bothAxes")) p.put(P.JITTER_LINEAR, j?.times(2)); p.put(P.COUNT, from.num("Cnt ")) }
+        if (from.on("useScatter")) { val j = from.obj("scatterDynamics")?.num("jitter")?.div(100); p.put(P.JITTER, j?.times(2)); if (from.on("bothAxes")) p.put(P.JITTER_LINEAR, j?.times(2)); p.put(P.COUNT, from.num("Cnt "))
+            driven(from.obj("scatterDynamics"))?.let { by[P.JITTER] = it; if (from.on("bothAxes")) by[P.JITTER_LINEAR] = it }; val n = from.obj("countDynamics"); driven(n)?.let { by[P.COUNT] = it }; p.put(P.COUNT_J, n?.num("jitter")?.div(100)) }
         return Triple((o.num("Dmtr") ?: s?.first?.toDouble() ?: 50.0).toFloat().coerceIn(1f, P.MAX_SIZE.max), name, s?.second) }
 
     private fun preset(o: Obj, tips: Map<String, Pair<Int, Tip>>, papers: Map<String, Pattern>, set: String, fallback: String): BrushFile {
-        val t = o.obj("Brsh") ?: error("Pennello senza punta"); val p = HashMap<P, Float>(); val (dia, built, tip) = shape(t, o, tips, p); val tool = o.obj("toolOptions")
+        val t = o.obj("Brsh") ?: error("Pennello senza punta"); val p = HashMap<P, Float>(); val by = HashMap<P, Drive>(); val (dia, built, tip) = shape(t, o, tips, p, by); val tool = o.obj("toolOptions")
         fun Obj?.by() = this?.num("bVTy")?.toInt() ?: 0
         fun Obj?.jitter() = (this?.num("jitter") ?: 0.0) / 100
         if (o.on("useTipDynamics")) {
@@ -147,13 +152,15 @@ internal object Abr {
         // La trama: in quei modi anche una profondità bassa si vede bene.
         val paper = if (o.on("useTexture")) o.obj("Txtr")?.str("Idnt")?.let { papers[it] } else null
         if (paper != null) { val d = (o.num("textureDepth") ?: 100.0) / 100; val m = o.str("textureBlendMode"); val soft = m == "Mltp" || m == "Ovrl" || m == "Sbtr"; p.put(P.GRAIN_DEPTH, if (soft) d else sqrt(d)); p.put(P.GRAIN_SCALE, max(paper.w, paper.h) * (o.num("textureScale") ?: 100.0) / 100 / 512)
-            p.put(P.GRAIN_CONTRAST, (1 + (o.num("textureContrast") ?: 0.0) / 100) * if (soft) 1.0 else if (m == "hardMix") 2.5 else 1.5); p.put(P.GRAIN_BRIGHT, (o.num("textureBrightness") ?: 0.0) / 255); if (m == "Ovrl") p[P.GRAIN_BLEND] = Blend.OVERLAY.id.toFloat() }
+            p.put(P.GRAIN_CONTRAST, (1 + (o.num("textureContrast") ?: 0.0) / 100) * if (soft) 1.0 else if (m == "hardMix") 2.5 else 1.5); p.put(P.GRAIN_BRIGHT, (o.num("textureBrightness") ?: 0.0) / 255); if (m == "Ovrl") p[P.GRAIN_BLEND] = Blend.OVERLAY.id.toFloat()
+            // La profondità va dal suo minimo, a mano leggera, fino a quella piena.
+            val how = o.obj("textureDepthDynamics"); driven(how)?.let { by[P.GRAIN_DEPTH] = it }; if (how != null) { p.put(P.GRAIN_J, how.jitter()); if (d > 0) p.put(P.GRAIN_MIN, ((o.num("minimumDepth") ?: 0.0) / 100 / d).let { if (soft) it else sqrt(it) }) } }
         if (tool != null) { p.put(P.FLOW, tool.num("flow")?.div(100)?.coerceAtLeast(.02)); blends[tool.str("Md  ")]?.let { p[P.BLEND] = it.id.toFloat() }
             if (tool.type == "MixB") { p[P.WET] = 1f; p.put(P.PULL, tool.num("mix")?.div(100)); p.put(P.DILUTION, tool.num("wetness")?.div(100)); p.put(P.CHARGE, tool.num("dryness")?.div(100)?.coerceAtLeast(.05)) } }
         // Il pennello doppio: la seconda punta misura quanto dice il file rispetto alla prima.
-        val two = o.obj("dualBrush")?.takeIf { it.on("useDualBrush") }?.let { d -> val s = d.obj("Brsh") ?: return@let null; val q = HashMap<P, Float>(); val (d2, b2, t2) = shape(s, d, tips, q); if (d.on("Flip")) q[P.FLIP] = 1f; q.size(d2)
-            p[P.DUAL_MODE] = duals[d.str("BlnM")] ?: 1f; p.put(P.DUAL_SIZE, d2 / dia.toDouble()); BrushFile(Brush("", clean(s.str("Nm  ") ?: "").ifBlank { "Seconda punta" }, MINE, b2, custom = true, values = q.filter { (k, v) -> v != k.def }), t2) }
+        val two = o.obj("dualBrush")?.takeIf { it.on("useDualBrush") }?.let { d -> val s = d.obj("Brsh") ?: return@let null; val q = HashMap<P, Float>(); val own = HashMap<P, Drive>(); val (d2, b2, t2) = shape(s, d, tips, q, own); if (d.on("Flip")) q[P.FLIP] = 1f; q.size(d2)
+            p[P.DUAL_MODE] = duals[d.str("BlnM")] ?: 1f; p.put(P.DUAL_SIZE, d2 / dia.toDouble()); BrushFile(Brush("", clean(s.str("Nm  ") ?: "").ifBlank { "Seconda punta" }, MINE, b2, custom = true, values = q.filter { (k, v) -> v != k.def }, drives = own.filter { (k, _) -> (q[k] ?: 0f) > 0f }), t2) }
         val at = p.size(dia); val strength = (tool?.num("Opct") ?: tool?.num("Prs ") ?: 100.0) / 100
-        return BrushFile(Brush("", clean(o.str("Nm  ") ?: "").ifBlank { fallback }, set, built, custom = true, size = at, opacity = strength.toFloat().coerceIn(.05f, 1f), values = p.filter { (k, v) -> v != k.def }), tip, paper?.let { if (o.on("InvT")) it.tip.negative else it.tip }, two)
+        return BrushFile(Brush("", clean(o.str("Nm  ") ?: "").ifBlank { fallback }, set, built, custom = true, size = at, opacity = strength.toFloat().coerceIn(.05f, 1f), values = p.filter { (k, v) -> v != k.def }, drives = by.filter { (k, _) -> (p[k] ?: 0f) > 0f }), tip, paper?.let { if (o.on("InvT")) it.tip.negative else it.tip }, two)
     }
 }

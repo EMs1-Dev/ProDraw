@@ -1,8 +1,10 @@
 package com.enricomika.prodraw.io
 
 import com.enricomika.prodraw.brush.Brush
+import com.enricomika.prodraw.brush.Drive
 import com.enricomika.prodraw.brush.P
 import com.enricomika.prodraw.engine.Blend
+import com.enricomika.prodraw.engine.Tool
 import com.enricomika.prodraw.engine.Gamut
 import com.enricomika.prodraw.engine.hsvToRgb
 import java.io.ByteArrayInputStream
@@ -111,7 +113,7 @@ object Import {
         val start = f("taperStartLength") ?: 0f; val end = f("taperEndLength") ?: 0f
         if (start + end > 0f || (p[P.TAPER_IN] ?: 0f) + (p[P.TAPER_OUT] ?: 0f) > 0f) { p[P.TOUCH_TAPER] = 1f; set(P.TOUCH_IN, start); set(P.TOUCH_OUT, end); if (start + end > 0f) { set(P.TOUCH_SIZE, f("taperSize")); set(P.TOUCH_OPACITY, f("taperOpacity")?.let { (1 - it) * .5f }); set(P.TOUCH_TIP, f("taperShape")); set(P.TOUCH_PRESS, f("taperPressure")) } }
         set(P.MOTION, f("plotFFTSmoothingAmount")); set(P.MOTION_EXPR, f("plotFFTSmoothingBias")); set(P.COUNT_J, f("shapeCountJitter"))
-        if (on("pencilTipAnimation") && (p[P.TAPER_OUT] ?: 0f) + (p[P.TOUCH_OUT] ?: 0f) > 0f) p[P.TAPER_LIVE] = 1f; set(P.PRESS_EASE, f("dynamicsPressureSmoothing")); if (on("stamp")) p[P.STAMP] = 1f
+        if (on("pencilTipAnimation") && (p[P.TAPER_OUT] ?: 0f) + (p[P.TOUCH_OUT] ?: 0f) > 0f) p[P.TAPER_LIVE] = 1f; set(P.PRESS_EASE, f("dynamicsPressureSmoothing")); if (on("pencilTaperSizeLinked") && p[P.TAPER_IN] == p[P.TAPER_OUT] && (p[P.TAPER_IN] ?: 0f) > 0f) p[P.TAPER_LINK] = 1f; if (on("taperSizeLinked") && p.containsKey(P.TOUCH_IN) && p[P.TOUCH_IN] == p[P.TOUCH_OUT]) p[P.TOUCH_LINK] = 1f; if (on("stamp")) p[P.STAMP] = 1f
         set(P.MIN_ALPHA, f("minOpacity")); set(P.MAX_ALPHA, f("maxOpacity")?.takeIf { it > 0f && it >= (f("minOpacity") ?: 0f) })
         set(P.BLUR, f("dynamicsBlur")); set(P.BLUR_J, f("dynamicsBlurJitter")); set(P.PRESS_BLEED, f("dynamicsPressureBleed")?.let(Math::abs)); set(P.TILT_BLEED, f("dynamicsTiltBleed")?.let(Math::abs))
         // Gli angoli sono in radianti.
@@ -131,9 +133,11 @@ object Import {
         // Ogni pennello di quel formato ha un materiale: conta solo se qualcuno l'ha cambiato.
         val metal = f("metallicAmount") ?: 0f; val rough = f("roughnessAmount") ?: .5f; if (metal > 0f || Math.abs(rough - .5f) > .005f) { p[P.MATTER] = 1f; set(P.METAL, metal); set(P.ROUGH, rough) }
         // Il cursore va dalla misura minima alla massima, dove l'autore lo ha lasciato.
-        var at = .35f; val top = f("maxSize")
+        val starts = HashMap<Tool, Pair<Float, Float>>(); var at = .35f; val top = f("maxSize")
         if (top != null && top > 0f) { val lo = (f("minSize") ?: 0f).coerceIn(0f, top) * FULL; val hi = top * FULL; set(P.MIN_SIZE, lo.coerceAtLeast(1f)); set(P.MAX_SIZE, maxOf(hi, p.getValue(P.MIN_SIZE)))
-            val px = lo + (hi - lo) * (f("paintSize") ?: .3f).coerceIn(0f, 1f); val a = p.getValue(P.MIN_SIZE); val b = p.getValue(P.MAX_SIZE); at = if (b - a < 1f) 1f else Math.sqrt(((px - a) / (b - a)).toDouble().coerceIn(.0025, 1.0)).toFloat() }
+            val a = p.getValue(P.MIN_SIZE); val b = p.getValue(P.MAX_SIZE)
+            fun slide(x: Float): Float { val px = lo + (hi - lo) * x.coerceIn(0f, 1f); return if (b - a < 1f) 1f else Math.sqrt(((px - a) / (b - a)).toDouble().coerceIn(.0025, 1.0)).toFloat() }
+            at = slide(f("paintSize") ?: .3f); for ((t, k) in listOf(Tool.SMUDGE to "smudge", Tool.ERASER to "erase")) f(k + "Size")?.let { starts[t] = slide(it) to (f(k + "Opacity") ?: 1f).coerceIn(.05f, 1f) } }
         val shape = z[dir + "Shape.png"]; val grain = z[dir + "Grain.png"]; val tip = bundled("bundledShapePath"); val paper = bundled("bundledGrainPath")
         if (shape == null) p[P.HARDNESS] = if (tip == null || "hard" in tip) 1f else if ("soft" in tip) 0f else .5f
         val built = if (grain == null && paper != null && "blank" !in paper) "carta" else ""
@@ -150,11 +154,13 @@ object Import {
         if (shape != null) set(P.SHAPE_FILTER, filter("shape")); if (grain != null) set(P.GRAIN_FILTER, filter("texture"))
         val author = (v["authorName"] as? String)?.takeIf { it != "\$null" }?.trim()?.take(80) ?: ""
         return BrushFile(Brush("", (v["name"] as? String)?.takeIf { it.isNotBlank() && it != "\$null" } ?: fallback, "Personali", grain = built, custom = true, size = at, opacity = (f("paintOpacity") ?: 1f).coerceIn(.05f, 1f), values = p.filter { (k, x) -> x != k.def }, author = author, made = made,
-                curves = bends.mapNotNull { (e, k) -> if ((p[e] ?: 0f) == 0f) null else drawn(v["dynamicsPressure${k}Curve"])?.let { e to it } }.toMap()),
+                curves = bends.mapNotNull { (e, k) -> if ((p[e] ?: 0f) == 0f) null else drawn(v["dynamicsPressure${k}Curve"])?.let { e to it } }.toMap(), drives = leaned.filter { (k, l) -> l.any(::on) && (p[k] ?: 0f) > 0f }.mapValues { Drive.TILT }, starts = starts),
             shape?.let { Tip(png = it, inverted = on("shapeInverted")) }, grain?.let { Tip(png = it, inverted = on("textureInverted")) },
             (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, "Seconda punta") }, sign = z[dir + "Signature/SignaturePicture.png"]?.let { Tip(png = it, inverted = true) }, photo = z[dir + "AuthorPicture/AuthorPicture.png"]?.let { Tip(png = it, inverted = true) })
     }
 
+    /** I valori che là crescono inclinando la penna. */
+    private val leaned = mapOf(P.JITTER to listOf("plotJitterTilt"), P.COUNT to listOf("shapeCountTilt"), P.GRAIN_DEPTH to listOf("textureDepthTilt"), P.HUE_J to listOf("hueJitterTilt"), P.SAT_J to listOf("saturationJitterTilt"), P.VAL_J to listOf("lightnessJitterTilt", "darknessJitterTilt"), P.SEC_J to listOf("secondaryColorJitterTilt"))
     /** Le curve disegnate a mano per ogni effetto della pressione. */
     private val bends = mapOf(P.PRESS_SIZE to "Size", P.PRESS_OPACITY to "Opacity", P.PRESS_BLEED to "Bleed", P.PRESS_ROUND to "ShapeRoundness", P.PRESS_HUE to "Hue", P.PRESS_SAT to "Saturation", P.PRESS_VAL to "Brightness", P.PRESS_SEC to "SecondaryColor")
     /** Una di quelle curve; nulla se manca o è la diagonale, che non cambia niente. */
