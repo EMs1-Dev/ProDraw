@@ -2,6 +2,21 @@
 
 Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
 
+## 0.18 - 2026-12-30
+
+### Novità
+- **Punta girata a caso a ogni tratto**: ogni tratto comincia con un'angolazione diversa e la tiene fino in fondo. È un'alternativa alla rotazione casuale, che cambia a ogni timbro.
+- **Segui il tratto, quanto vuoi**: la punta può girare con la linea solo in parte, o al contrario. Prima era solo acceso o spento.
+- **Solo più chiaro, solo più scuro**: la variazione casuale di luminosità si può tenere in un verso solo, a ogni timbro o a ogni tratto.
+- **Attacco legato alla penna**: nel colore bagnato, quanto colore resta sulla tela può dipendere dall'inclinazione o dalla pressione.
+- **Grane separate per metallo e ruvidità** sui modelli 3D, ognuna con la sua scala.
+
+### Cambiato
+- Importando un `.brush` si leggono la rotazione a ogni tratto, quanto la punta segue la linea, il chiaro e lo scuro separati e l'attacco legato all'inclinazione. I pennelli già importati restano come sono: per averli così vanno importati di nuovo.
+
+### Corretto
+- Sui modelli 3D, il primo tratto con una grana del materiale non ancora usata poteva stendere la trama su tutto il livello.
+
 ## 0.17 - 2026-12-30
 
 ### Novità

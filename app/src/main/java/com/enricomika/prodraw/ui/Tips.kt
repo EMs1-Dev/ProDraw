@@ -52,7 +52,7 @@ internal fun TipPicker(ed: Editor, title: String, items: Map<String, String>, cu
     LaunchedEffect(Unit) { runCatching { find.requestFocus() } }
     // Chiusa la ricerca la tastiera non serve più: da sola a volte resta aperta.
     val board = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current; DisposableEffect(Unit) { onDispose { board?.hide() } }
-    val hits = remember(q, ed.library) { tipHits(items, ed.library, q) { b -> if (grain) listOf(b.grain, b.sheen) else listOf(b.shape) } }
+    val hits = remember(q, ed.library) { tipHits(items, ed.library, q) { b -> if (grain) listOf(b.grain, b.sheen, b.burr) else listOf(b.shape) } }
     if (hits.isEmpty()) Text("Nessun risultato", Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (h in hits.take(MOST)) key(h.key) { Tile(ed, h, grain, h.key == cur) { keys.clearFocus(); on(h.key) } } }
     if (hits.size > MOST) Text("E altre ${hits.size - MOST}: scrivi qualcosa di più preciso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)

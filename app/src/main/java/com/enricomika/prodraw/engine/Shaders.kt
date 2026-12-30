@@ -102,12 +102,12 @@ vec3 enc(vec3 c){ c=clamp(c,0.,1.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))
      * Anteprima e risultato finale passano da qui, quindi coincidono sempre.
      */
     const val LAYER_FS = HEAD + BLEND + DUAL + GAMMA + """
-uniform sampler2D uLayer,uMask,uStroke,uSel,uBack,uFx,uFxMask; uniform bool uFxOn,uHasMask,uOnMask,uHasSel,uAlphaLock,uAtop; uniform int uStrokeMode,uStrokeBlend,uMode,uOut; uniform float uStrokeOpacity,uOpacity,uWetEdge,uEdgeR; uniform vec2 uClone; uniform bool uFlatOn; uniform vec3 uFlatC,uSheen; uniform sampler2D uSheenTex; uniform float uBurn,uBurnR,uCut; uniform bool uLumi; uniform int uBurnMode; out vec4 o;
+uniform sampler2D uLayer,uMask,uStroke,uSel,uBack,uFx,uFxMask; uniform bool uFxOn,uHasMask,uOnMask,uHasSel,uAlphaLock,uAtop; uniform int uStrokeMode,uStrokeBlend,uMode,uOut; uniform float uStrokeOpacity,uOpacity,uWetEdge,uEdgeR; uniform vec2 uClone; uniform bool uFlatOn; uniform vec3 uFlatC,uSheen; uniform sampler2D uSheenTex,uBurrTex; uniform float uBurr; uniform float uBurn,uBurnR,uCut; uniform bool uLumi; uniform int uBurnMode; out vec4 o;
 float wet(ivec2 q,float R,int N){ ivec2 z=textureSize(uStroke,0)-1; float s=0.; for(int i=0;i<N;i++){ float a=float(i)*2.39996,r=R*sqrt((float(i)+.5)/float(N)); s+=min(texelFetch(uStroke,clamp(q+ivec2(round(vec2(cos(a),sin(a))*r)),ivec2(0),z),0).a,1.);} return smoothstep(.05,.62,1.-s/float(N)); }
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 L=texelFetch(uLayer,q,0); float m=uHasMask?texelFetch(uMask,q,0).r:1.;
  vec4 S=vec4(0.);
  if(uStrokeMode!=0){ S=clamp(texelFetch(uStroke,q,0),0.,1.); if(uDualMode!=0){ vec4 T=clamp(texelFetch(uDual,q,0),0.,1.); if(uDualMode==5)S+=T*(1.-S.a); else if(uDualMode>=10){ vec4 U=S+T*(1.-S.a); S=U.a>0.?U/U.a*dual(S.a,T.a):vec4(0.); } else S*=S.a>0.?dual(S.a,T.a)/S.a:0.; } if(uCut>0.)S=S.a>=uCut?S/S.a:vec4(0.); if(uWetEdge>0.||uBurn>0.){ if(uWetEdge>0.)S*=mix(1.,.42+.58*wet(q,uEdgeR,16),uWetEdge); if(uBurn>0.&&S.a>0.){ float e=wet(q,uBurnR,40)*uBurn; vec3 k=min(S.rgb/S.a,1.),c=k; for(int i=0;i<2;i++)c=mix(c,clamp(blend(uBurnMode,c,k),0.,1.),e); float a=mix(S.a,1.-(1.-S.a)*(1.-S.a),e); S=vec4(c*a,a); } } S*=uStrokeOpacity;
-  if(uFlatOn){ vec2 k=uFlatC.rg; if(uSheen.x+uSheen.y>0.)k*=mix(vec2(1.),vec2(texture(uSheenTex,gl_FragCoord.xy/(512.*uSheen.z)).r),uSheen.xy); S.rgb=vec3(k,uFlatC.b)*S.a; } if(uHasSel)S*=texelFetch(uSel,q,0).r;
+  if(uFlatOn){ vec2 k=uFlatC.rg; if(uSheen.x>0.)k.r*=mix(1.,texture(uSheenTex,gl_FragCoord.xy/(512.*uSheen.z)).r,uSheen.x); if(uSheen.y>0.)k.g*=mix(1.,texture(uBurrTex,gl_FragCoord.xy/(512.*uBurr)).r,uSheen.y); S.rgb=vec3(k,uFlatC.b)*S.a; } if(uHasSel)S*=texelFetch(uSel,q,0).r;
   if(uFxOn){}
   else if(uOnMask){ m=uStrokeMode==2?m*(1.-S.a):m*(1.-S.a)+lum(S.rgb); }
   else if(uStrokeMode==2){ if(!uAlphaLock)L*=1.-S.a; }

@@ -51,11 +51,14 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     HARDNESS(Group.SHAPE, "Durezza (punta tonda)", 0f, 1f, 1f),
     ROUNDNESS(Group.SHAPE, "Rotondità", .05f, 1f, 1f),
     ANGLE(Group.SHAPE, "Angolo", -180f, 180f, 0f),
-    FOLLOW(Group.SHAPE, "Segui il tratto", 0f, 1f, 0f, true),
+    /** Quanto la punta gira con il tratto: a metà ne fa mezzo giro ogni giro, sotto lo zero gira al contrario. */
+    FOLLOW(Group.SHAPE, "Segui il tratto", -1f, 1f, 0f),
     AZIMUTH(Group.SHAPE, "Segui l'orientamento della penna", 0f, 1f, 0f, true),
     /** La punta resta dritta per chi guarda, anche girando la tela. */
     ORIENT(Group.SHAPE, "Dritta rispetto allo schermo", 0f, 1f, 0f, true),
     SCATTER(Group.SHAPE, "Rotazione casuale", 0f, 1f, 0f),
+    /** Ogni tratto comincia con la punta girata a caso, e la tiene così fino in fondo. */
+    SPIN_S(Group.SHAPE, "Girata a caso a ogni tratto", 0f, 1f, 0f, true),
     COUNT(Group.SHAPE, "Timbri per punto", 1f, 16f, 1f),
     /** Al 50% dieci timbri diventano da cinque a dieci. */
     COUNT_J(Group.SHAPE, "Numero di timbri casuale", 0f, 1f, 0f),
@@ -114,11 +117,16 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     HUE_J(Group.COLOR, "Tonalità (per timbro)", 0f, 1f, 0f),
     SAT_J(Group.COLOR, "Saturazione (per timbro)", 0f, 1f, 0f),
     VAL_J(Group.COLOR, "Luminosità (per timbro)", 0f, 1f, 0f),
+    /** A differenza della luminosità, che va in entrambi i versi, questi vanno verso il bianco o verso il nero e basta. */
+    LIGHT_J(Group.COLOR, "Solo più chiaro (per timbro)", 0f, 1f, 0f),
+    DARK_J(Group.COLOR, "Solo più scuro (per timbro)", 0f, 1f, 0f),
     /** Quanto del colore secondario entra a caso nel timbro. */
     SEC_J(Group.COLOR, "Colore secondario (per timbro)", 0f, 1f, 0f),
     HUE_S(Group.COLOR, "Tonalità (per tratto)", 0f, 1f, 0f),
     SAT_S(Group.COLOR, "Saturazione (per tratto)", 0f, 1f, 0f),
     VAL_S(Group.COLOR, "Luminosità (per tratto)", 0f, 1f, 0f),
+    LIGHT_S(Group.COLOR, "Solo più chiaro (per tratto)", 0f, 1f, 0f),
+    DARK_S(Group.COLOR, "Solo più scuro (per tratto)", 0f, 1f, 0f),
     SEC_S(Group.COLOR, "Colore secondario (per tratto)", 0f, 1f, 0f),
     // Premendo o inclinando del tutto la tonalità gira di mezzo cerchio. Verso il secondario, sotto lo zero si parte da lui e si arriva al principale.
     PRESS_HUE(Group.COLOR, "Pressione → tonalità", -1f, 1f, 0f),
@@ -175,6 +183,9 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     ROUGH(Group.MATTER, "Ruvidità", 0f, 1f, .3f),
     ROUGH_GRAIN(Group.MATTER, "Grana nella ruvidità", 0f, 1f, 0f),
     MATTER_SCALE(Group.MATTER, "Scala della grana", .1f, 4f, 1f),
+    /** La ruvidità ha una grana e una scala sue: [Brush.burr]. */
+    MATTER_SPLIT(Group.MATTER, "Grane separate per metallo e ruvidità", 0f, 1f, 0f, true),
+    ROUGH_SCALE(Group.MATTER, "Scala della grana nella ruvidità", .1f, 4f, 1f),
 
     MIN_SIZE(Group.PROPS, "Dimensione minima (px)", .5f, 500f, 1f),
     MAX_SIZE(Group.PROPS, "Dimensione massima (px)", 4f, 2000f, 100f),
@@ -233,6 +244,8 @@ data class Brush(
     val drives: Map<P, Drive> = emptyMap(),
     /** Dove vanno i cursori, dimensione e opacità, scegliendolo come sfumino o come gomma: senza, è [size]. Per il pennello valgono sempre [size] e [opacity]. */
     val starts: Map<Tool, Pair<Float, Float>> = emptyMap(),
+    /** La grana della sola ruvidità, se [P.MATTER_SPLIT] è acceso: allora [sheen] vale per il solo metallo. Vuota è quella del tratto. */
+    val burr: String = "",
 ) {
     /** Le curve già calcolate, 256 valori ciascuna. */
     internal val bends: Map<P, FloatArray> by lazy { curves.mapValues { com.enricomika.prodraw.engine.Curve.eval(it.value) } }
@@ -244,6 +257,10 @@ data class Brush(
     fun lean(p: P) = leans[p] ?: this[P.TILT_FROM]
     /** Dà all'effetto [p] un angolo suo; nullo per tornare a quello comune. */
     fun leanTo(p: P, v: Float?) = copy(leans = if (v == null) leans - p else leans + (p to v.coerceIn(P.TILT_FROM.min, P.TILT_FROM.max)))
+    /** Con l'attacco pieno: è del colore, e lo sfumino non ne mette. */
+    fun soaked() = if (this[P.ATTACK] < 1f || P.ATTACK in drives) with(P.ATTACK, 1f).driveBy(P.ATTACK, Drive.ALWAYS) else this
+    /** Separa le grane di metallo e ruvidità, che partono uguali, o le riunisce. */
+    fun split(on: Boolean) = if (on) copy(burr = sheen).with(P.ROUGH_SCALE, this[P.MATTER_SCALE]).with(P.MATTER_SPLIT, 1f) else copy(burr = "").with(P.MATTER_SPLIT, 0f)
     /** Quanto è graduale la pressione per l'effetto [p]. */
     fun ease(p: P) = eases[p] ?: this[P.PRESS_EASE]
     fun easeTo(p: P, v: Float?) = copy(eases = if (v == null) eases - p else eases + (p to v.coerceIn(0f, 1f)))
@@ -264,7 +281,7 @@ data class Brush(
     /** Solo ciò che cambia il tratto. */
     val look get() = copy(id = "", name = "", set = "", author = "", made = 0, sign = "", back = null, shelf = "", photo = "")
     /** Le immagini che usa, con quelle della seconda punta e del punto di ripristino. */
-    val files: List<String> get() = (listOf(shape, grain, sheen, sign, photo) + dual?.files.orEmpty() + back?.files.orEmpty()).filter { it.startsWith("file:") }
+    val files: List<String> get() = (listOf(shape, grain, sheen, burr, sign, photo) + dual?.files.orEmpty() + back?.files.orEmpty()).filter { it.startsWith("file:") }
     /** Metallo e ruvidità scritti come un colore, se il pennello li dipinge. */
     val finish: Int? get() = if (!on(P.MATTER)) null else (255 shl 24) or ((this[P.METAL] * 255 + .5f).toInt() shl 16) or ((this[P.ROUGH] * 255 + .5f).toInt() shl 8)
     /** Dove compare nell'elenco: i pennelli di serie ritoccati e copiati stanno tra i personali. */
@@ -294,7 +311,7 @@ val bendable = listOf(P.PRESS_SIZE, P.PRESS_OPACITY, P.PRESS_FLOW, P.PRESS_BLEED
 val leaning = listOf(P.TILT_SIZE, P.TILT_OPACITY, P.TILT_GRADE, P.TILT_FLOW, P.TILT_BLEED, P.TILT_ROUND, P.TILT_HUE, P.TILT_SAT, P.TILT_VAL, P.TILT_SEC)
 
 /** I valori che possono dipendere dalla penna, quasi tutti casuali. */
-val drivable = listOf(P.JITTER, P.JITTER_LINEAR, P.SPACING_J, P.SCATTER, P.COUNT, P.COUNT_J, P.GRAIN_DEPTH, P.GRAIN_J, P.BLUR_J, P.WET_J, P.HUE_J, P.SAT_J, P.VAL_J, P.SEC_J, P.SIZE_J, P.FLOW_J, P.ROUND_J, P.ROUND_W)
+val drivable = listOf(P.JITTER, P.JITTER_LINEAR, P.SPACING_J, P.SCATTER, P.COUNT, P.COUNT_J, P.GRAIN_DEPTH, P.GRAIN_J, P.ATTACK, P.BLUR_J, P.WET_J, P.HUE_J, P.SAT_J, P.VAL_J, P.LIGHT_J, P.DARK_J, P.SEC_J, P.SIZE_J, P.FLOW_J, P.ROUND_J, P.ROUND_W)
 /** Da cosa dipende un valore: per intero sempre, o quanto si preme, o quanto è leggera la mano, o quanto è inclinata la penna. */
 enum class Drive(val label: String) { ALWAYS("Sempre"), PRESS("Premendo"), LIGHT("A mano leggera"), TILT("Inclinando") }
 private val ENDS = listOf(Triple(P.TAPER_IN, P.TAPER_OUT, P.TAPER_LINK), Triple(P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_LINK))

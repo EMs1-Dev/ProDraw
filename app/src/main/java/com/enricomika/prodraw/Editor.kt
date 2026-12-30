@@ -362,7 +362,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Più pennelli possono usare la stessa punta: [saved] la fa salvare una volta sola. */
     private fun withTips(x: BrushFile, saved: MutableMap<Tip, String>): Brush { fun put(t: Tip, shape: Boolean) = saved[t] ?: runCatching { saveTip(t, shape) }.getOrNull()?.also { saved[t] = it }
         return x.brush.copy(shape = x.shape?.let { put(it, true) } ?: x.brush.shape, grain = x.grain?.let { put(it, false) } ?: x.brush.grain, dual = x.second?.let { withTips(it, saved) } ?: x.brush.dual,
-            sheen = x.sheen?.let { put(it, false) } ?: x.brush.sheen, sign = x.sign?.let { put(it, false) } ?: x.brush.sign,
+            sheen = x.sheen?.let { put(it, false) } ?: x.brush.sheen, burr = x.burr?.let { put(it, false) } ?: x.brush.burr, sign = x.sign?.let { put(it, false) } ?: x.brush.sign,
             // In una raccolta la stessa foto si ripete in ogni pennello: basta un file.
             photo = x.photo?.let { f -> saved[f] ?: saved.entries.firstOrNull { it.key.png?.contentEquals(f.png) == true }?.value ?: runCatching { face(android.graphics.BitmapFactory.decodeByteArray(f.png!!, 0, f.png.size)) }.getOrNull()?.also { saved[f] = it } } ?: x.brush.photo) }
     /** Una foto d'autore si conserva quadrata e piccola. */

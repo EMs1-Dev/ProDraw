@@ -285,7 +285,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
     // Di un pennello doppio si ritocca una punta alla volta, con gli stessi comandi.
     val two = second && b.dual != null; val t = if (two) b.dual else b; fun set(n: Brush) { ed.editing = if (two) b.copy(dual = n) else n }
     var loom by remember { mutableStateOf<String?>(null) }; var leant by remember { mutableStateOf<P?>(null) }; var bent by remember { mutableStateOf<P?>(null) }; var led by remember { mutableStateOf<P?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> if (tip == 1) loom = n; set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) ed.importTip(u) { n -> if (tip == 1) loom = n; set(if (tip == 0) t.copy(shape = n) else if (tip == 2) sheened(t, n) else if (tip == 3) burred(t, n) else t.copy(grain = n).let { g -> if (g[P.GRAIN_DEPTH] == 0f) g.with(P.GRAIN_DEPTH, .8f) else g }) } }
     PanelCard(modifier, "Editor pennello", trailing = { PillButton(Icons.Close, "Chiudi senza salvare", size = 38.dp) { ed.endStudio(false) }; PillButton(Icons.Check, "Salva pennello", true, size = 38.dp) { ed.endStudio(true) } }) {
         // Con la tastiera aperta lo spazio è poco: resta solo ciò che si sta scrivendo o cercando.
         // Ogni scheda si apre dall'inizio.
@@ -310,7 +310,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             if (group == Group.DUAL) DualTab(ed, b) { second = true; group = Group.SHAPE }
             else for (p in P.entries.filter { it.group == group && useful(it, t) }) {
                 colorParts[p]?.let { Label(it) }
-                if (p.toggle) SwitchRow(p.label, t.on(p), if (p == P.TAPER_LINK || p == P.TOUCH_LINK) "Muovendo una delle due lunghezze si muove anche l'altra" else null) { set(t.tied(p, if (it) 1f else 0f)) }
+                if (p.toggle) SwitchRow(p.label, t.on(p), if (p == P.TAPER_LINK || p == P.TOUCH_LINK) "Muovendo una delle due lunghezze si muove anche l'altra" else null) { set(if (p == P.MATTER_SPLIT) t.split(it) else t.tied(p, if (it) 1f else 0f)) }
                 else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(all, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
                 else if (p == P.OUTLINE) { Label("Contorno sotto la penna"); Chips(com.enricomika.prodraw.brush.outlines.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.outlines[it] }) { set(t.with(p, it.toFloat())) } }
                 else if (p == P.GRAIN_START) { Label(p.label); Chips(com.enricomika.prodraw.brush.grainStarts.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.grainStarts[it] }) { set(t.with(p, it.toFloat())) } }
@@ -323,10 +323,12 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
                         PillSlider("Gradualità", t.ease(p), 0f, 1f) { v -> set(t.easeTo(p, v)) }
                         Row(verticalAlignment = Alignment.CenterVertically) { Text(if (late) "Questo effetto segue la mano con un passo tutto suo." else "È quella della scheda ${Group.STABLE.label}: spostala per dare a questo effetto un passo suo.", Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim); if (late) Chip("Come gli altri", icon = Icons.Reset) { set(t.easeTo(p, null)) } } } }
                 else if (p == P.GRAIN_BLEND || p == P.BURN_MODE) { Label(p.label); Chips(tipBlends, com.enricomika.prodraw.engine.Blend.entries[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } }
+                // Il centro e gli estremi sono le posizioni che si cercano di più: vicino il cursore ci si ferma.
+                else if (p == P.FOLLOW) PillSlider(p.label, t[p], -1f, 1f, text = "${(t[p] * 100).roundToInt()}%") { v -> set(t.with(p, if (kotlin.math.abs(v) < .05f) 0f else if (kotlin.math.abs(v) > .97f) kotlin.math.sign(v) else v)) }
                 // Dove i valori vanno dal minuscolo all'enorme il cursore è più fine in basso.
                 else if (p == P.JITTER) Driven(t, p, led == p, { led = it }, ::set) { PillSlider(p.label, kotlin.math.sqrt(t[p]), 0f, kotlin.math.sqrt(p.max), text = "${(t[p] * 100).roundToInt()}%") { v -> set(t.with(p, v * v)) } }
                 else if (p == P.MIN_SIZE || p == P.MAX_SIZE) PillSlider(p.label, kotlin.math.sqrt(t[p]), kotlin.math.sqrt(p.min), kotlin.math.sqrt(p.max), text = "${t[p].roundToInt()} px") { v -> set(t.with(p, v * v)) }
-                else { val name = if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito")
+                else { val name = if (p == P.MATTER_SCALE && t.on(P.MATTER_SPLIT)) "Scala della grana nel metallo" else if (group == Group.COLOR) p.label.substringBefore(" (").substringAfter("→ ").replaceFirstChar { it.uppercase() } else p.label.removeSuffix(" con il dito")
                     val text = when (p) { P.ANGLE, P.GRAIN_ANGLE -> "${t[p].roundToInt()}°"; P.PRESS_HUE, P.TILT_HUE -> "${(t[p] * 180).roundToInt()}°"; P.COUNT -> "${t[p].toInt()}"; P.CUT -> if (t[p] == 0f) "spenta" else pretty(t[p], p.min, p.max); P.TILT_FROM, P.SHOW_TILT, P.SHOW_TURN -> "${t[p].roundToInt()}°"; P.SHOW -> if (t[p] == 0f) "automatica" else pretty(t[p], p.min, p.max); P.PRESS_CURVE -> "%.2f".format(t[p]); else -> pretty(t[p], p.min, p.max) }
                     if (p in com.enricomika.prodraw.brush.drivable) Driven(t, p, led == p, { led = it }, ::set) { PillSlider(name, t[p], p.min, p.max, text = text) { v -> set(t.with(p, v)) } }
                     else if (p !in com.enricomika.prodraw.brush.leaning) PillSlider(name, t[p], p.min, p.max, text = text) { v -> set(t.tied(p, v)) }
@@ -336,7 +338,8 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
                         if (open) { PillSlider("Comincia da", t.lean(p), P.TILT_FROM.min, P.TILT_FROM.max, text = "${t.lean(p).roundToInt()}°") { v -> set(t.leanTo(p, v)) }
                             Row(verticalAlignment = Alignment.CenterVertically) { Text(if (own) "Vale solo per questo effetto." else "È quello comune: spostalo per darne uno proprio a questo effetto.", Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim); if (own) Chip("Torna al comune", icon = Icons.Reset) { set(t.leanTo(p, null)) } } } } }
             }
-            if (group == Group.MATTER && t.on(P.MATTER)) { TipPicker(ed, "Grana del materiale", Textures.grains, t.sheen, { set(sheened(t, it)) }) { tip = 2; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (t.sheen.isEmpty()) Text("Se non ne scegli una vale quella del tratto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
+            if (group == Group.MATTER && t.on(P.MATTER)) { val two = t.on(P.MATTER_SPLIT); TipPicker(ed, if (two) "Grana del metallo" else "Grana del materiale", Textures.grains, t.sheen, { set(sheened(t, it)) }) { tip = 2; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (two) TipPicker(ed, "Grana della ruvidità", Textures.grains, t.burr, { set(burred(t, it)) }) { tip = 3; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (t.sheen.isEmpty() || two && t.burr.isEmpty()) Text("Se non ne scegli una vale quella del tratto.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
+            if (group == Group.SHAPE) Text("Segui il tratto: al 100% la punta gira con la linea, a metà la segue solo in parte, sotto lo zero gira al contrario.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.WET) Text("Attacco: quanto colore resta sulla tela a ogni passaggio. Grado: fa risaltare la trama della punta. Grado e sfocatura valgono anche per lo sfumino; la sfocatura scioglie il colore già steso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.TAPER && t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f) Text("Pressione in punta: agli estremi è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             if (group == Group.GRAIN && t.on(P.GRAIN_MOVING)) Text(if (t[P.GRAIN_START] > .5f) "Quanto segue la punta: a zero ci passa sopra come sulla carta, al massimo la punta se la porta dietro e la striscia." else "Diversa a ogni timbro la trama si confonde. Con le altre due si può scegliere quanto la punta se la trascina dietro.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
@@ -381,7 +384,7 @@ private fun StartSizes(ed: Editor, b: Brush) { var tool by remember { mutableSta
 /** I comandi che adesso non cambierebbero niente non si mostrano. */
 private fun useful(p: P, t: Brush) = when (p) {
     P.SHAPE_FILTER -> t.shape.isNotEmpty(); P.GRAIN_FILTER -> t.grain.isNotEmpty(); P.BURN_MODE -> t[P.BURN] > 0f; P.GRAIN_TURN, P.GRAIN_START -> t.on(P.GRAIN_MOVING); P.GRAIN_FOLLOW -> t.on(P.GRAIN_MOVING) && t[P.GRAIN_START] > .5f
-    P.TAPER_LIVE -> !t.on(P.WET) && t.dual == null && (t[P.TAPER_OUT] > 0f || t.on(P.TOUCH_TAPER) && t[P.TOUCH_OUT] > 0f); P.CUT, P.LUMI -> !t.on(P.WET); P.ORIENT -> !t.on(P.FOLLOW) && !t.on(P.AZIMUTH)
+    P.TAPER_LIVE -> !t.on(P.WET) && t.dual == null && (t[P.TAPER_OUT] > 0f || t.on(P.TOUCH_TAPER) && t[P.TOUCH_OUT] > 0f); P.CUT, P.LUMI -> !t.on(P.WET); P.ORIENT -> t[P.FOLLOW] == 0f && !t.on(P.AZIMUTH); P.ROUGH_SCALE -> t.on(P.MATTER) && t.on(P.MATTER_SPLIT)
     P.MOTION_EXPR -> t[P.MOTION] > 0f; P.COUNT_J -> t[P.COUNT] >= 2f; P.BLUR_J -> t[P.BLUR] > 0f
     P.GRAIN_MIN -> t[P.GRAIN_J] + t[P.PRESS_BLEED] + t[P.TILT_BLEED] > 0f || P.GRAIN_DEPTH in t.drives; P.TAPER_LINK -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f; P.TOUCH_LINK -> t.on(P.TOUCH_TAPER); P.TAPER_TIP, P.TAPER_PRESS -> t[P.TAPER_IN] + t[P.TAPER_OUT] > 0f
     P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_SIZE, P.TOUCH_OPACITY -> t.on(P.TOUCH_TAPER); P.TOUCH_TIP, P.TOUCH_PRESS -> t.on(P.TOUCH_TAPER) && t[P.TOUCH_IN] + t[P.TOUCH_OUT] > 0f
@@ -397,7 +400,8 @@ private val tipBlends = com.enricomika.prodraw.engine.Blend.entries.filter { it.
 /** Quelle uguali a una delle combinazioni qui sopra non si ripetono. */
 private val dualBlends: List<com.enricomika.prodraw.engine.Blend?> = tipBlends.filter { com.enricomika.prodraw.brush.dualOf(it) >= DUAL_BLEND }
 /** Una grana scelta si deve vedere: se nessun cursore la usa parte dalla ruvidità. */
-private fun sheened(b: Brush, n: String) = b.copy(sheen = n).let { if (n.isNotEmpty() && it[P.METAL_GRAIN] + it[P.ROUGH_GRAIN] == 0f) it.with(P.ROUGH_GRAIN, .6f) else it }
+private fun sheened(b: Brush, n: String) = b.copy(sheen = n).let { val two = it.on(P.MATTER_SPLIT); if (n.isNotEmpty() && it[P.METAL_GRAIN] + (if (two) 0f else it[P.ROUGH_GRAIN]) == 0f) it.with(if (two) P.METAL_GRAIN else P.ROUGH_GRAIN, .6f) else it }
+private fun burred(b: Brush, n: String) = b.copy(burr = n).let { if (n.isNotEmpty() && it[P.ROUGH_GRAIN] == 0f) it.with(P.ROUGH_GRAIN, .6f) else it }
 
 /** Chi ha fatto il pennello, quando, la sua firma, e il punto a cui si può tornare. */
 @Composable
@@ -411,7 +415,7 @@ private fun AboutBrush(ed: Editor, b: Brush) { val dim = Modifier.padding(horizo
     if (!mine) { Text("Per firmare serve il tuo nome o la tua firma: li chiede una volta sola.", dim, fontSize = 12.sp, color = skin.dim); SignRow(ed) }
     Label("Punto di ripristino"); Text(if (b.back == null) "Conserva il pennello com'è adesso: dopo averlo ritoccato potrai tornarci." else if (b.back.look == b.look) "Il pennello è com'era quando l'hai conservato." else "Il pennello è cambiato da quando l'hai conservato.", dim, fontSize = 12.sp, color = skin.dim)
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Chip(if (b.back == null) "Conserva com'è" else "Aggiorna", icon = Icons.Save) { ed.editing = b.copy(back = b.copy(back = null)) }
-        b.back?.let { k -> Chip("Torna a com'era", icon = Icons.Reset, enabled = k.look != b.look) { ed.editing = b.copy(shape = k.shape, grain = k.grain, values = k.values, size = k.size, opacity = k.opacity, dual = k.dual, sheen = k.sheen, curves = k.curves, leans = k.leans, eases = k.eases, drives = k.drives, starts = k.starts) }; Chip("Togli", icon = Icons.Close) { ed.editing = b.copy(back = null) } } } }
+        b.back?.let { k -> Chip("Torna a com'era", icon = Icons.Reset, enabled = k.look != b.look) { ed.editing = b.copy(shape = k.shape, grain = k.grain, values = k.values, size = k.size, opacity = k.opacity, dual = k.dual, sheen = k.sheen, burr = k.burr, curves = k.curves, leans = k.leans, eases = k.eases, drives = k.drives, starts = k.starts) }; Chip("Togli", icon = Icons.Close) { ed.editing = b.copy(back = null) } } } }
 
 /** Dove comincia ogni parte della variazione di colore. */
 private val colorParts = mapOf(P.HUE_J to "A caso, a ogni timbro", P.HUE_S to "A caso, a ogni tratto", P.PRESS_HUE to "Premendo", P.TILT_HUE to "Inclinando la penna")
