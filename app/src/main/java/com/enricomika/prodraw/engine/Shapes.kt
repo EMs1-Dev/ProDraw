@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -32,7 +33,7 @@ sealed class Shape {
     abstract fun variants(): List<Pair<String, Shape>>
 
     data class Line(val a: V, val b: V) : Shape() {
-        override val label = "Linea"
+        override val label get() = tr("Linea")
         override fun outline() = segment(a, b)
         override fun perfect(): Shape {
             val d = b - a; val st = (PI / 12).toFloat(); val an = round(atan2(d.y, d.x) / st) * st
@@ -42,11 +43,11 @@ sealed class Shape {
         override fun nodes() = listOf(a, b)
         override fun moveNode(i: Int, to: V) = if (i == 0) Line(to, b) else Line(a, to)
         override fun move(d: V) = Line(a + d, b + d)
-        override fun variants() = listOf("Allinea" to perfect(), "Aggiungi un nodo" to Poly(listOf(a, (a + b) * .5f, b), false))
+        override fun variants() = listOf(tr("Allinea") to perfect(), tr("Aggiungi un nodo") to Poly(listOf(a, (a + b) * .5f, b), false))
     }
 
     data class Arc(val c: V, val r: Float, val a0: Float, val sweep: Float) : Shape() {
-        override val label = "Arco"
+        override val label get() = tr("Arco")
         override fun outline(): List<V> { val n = max(8, (abs(sweep) * r / 3f).toInt()); return (0..n).map { val a = a0 + sweep * it / n; V(c.x + cos(a) * r, c.y + sin(a) * r) } }
         override fun perfect(): Shape { val h = (PI / 2).toFloat(); return copy(sweep = (round(sweep / h).let { if (it == 0f) (if (sweep < 0) -1f else 1f) else it }) * h) }
         override fun drag(from: V, to: V): Shape { val (k, a) = ratio(c, from, to); return copy(r = r * k, a0 = a0 + a) }
@@ -57,11 +58,11 @@ sealed class Shape {
             if (i != 1) n[i] = to else { val m = (n[0] + n[2]) * .5f; val k = n[2] - n[0]; val u = V(-k.y, k.x) * (1 / max(k.len, 1e-3f)); val d = to - m; n[1] = m + u * (d.x * u.x + d.y * u.y) }
             return through(n[0], n[1], n[2]) ?: this }
         override fun move(d: V) = copy(c = c + d)
-        override fun variants() = listOf("Quarti di cerchio" to perfect(), "Cerchio" to Ellipse(c, r, r, 0f))
+        override fun variants() = listOf(tr("Quarti di cerchio") to perfect(), tr("Cerchio") to Ellipse(c, r, r, 0f))
     }
 
     data class Ellipse(val c: V, val rx: Float, val ry: Float, val rot: Float) : Shape() {
-        override val label get() = if (abs(rx - ry) < .5f) "Cerchio" else "Ellisse"
+        override val label get() = if (abs(rx - ry) < .5f) tr("Cerchio") else tr("Ellisse")
         override fun outline(): List<V> {
             val n = max(24, ((rx + ry) * PI / 3).toInt()); val cs = cos(rot); val sn = sin(rot)
             return (0..n).map { val a = (2 * PI * it / n).toFloat(); val x = cos(a) * rx; val y = sin(a) * ry; V(c.x + x * cs - y * sn, c.y + x * sn + y * cs) }
@@ -75,11 +76,11 @@ sealed class Shape {
         override fun moveNode(i: Int, to: V): Shape { val o = nodes()[(i + 2) % 4]; val d = if (i < 2) to - o else o - to; val h = (d.len / 2).coerceAtLeast(1f); val a = atan2(d.y, d.x); val m = (to + o) * .5f
             return if (i % 2 == 0) Ellipse(m, h, ry, a) else Ellipse(m, rx, h, a - (PI / 2).toFloat()) }
         override fun move(d: V) = copy(c = c + d)
-        override fun variants() = if (abs(rx - ry) < .5f) emptyList() else listOf("Cerchio" to perfect())
+        override fun variants() = if (abs(rx - ry) < .5f) emptyList() else listOf(tr("Cerchio") to perfect())
     }
 
     data class Poly(val pts: List<V>, val closed: Boolean) : Shape() {
-        override val label get() = when { !closed -> "Spezzata"; pts.size == 3 -> "Triangolo"; pts.size == 4 -> "Quadrilatero"; else -> "Poligono" }
+        override val label get() = when { !closed -> tr("Spezzata"); pts.size == 3 -> tr("Triangolo"); pts.size == 4 -> tr("Quadrilatero"); else -> tr("Poligono") }
         private val center get() = pts.reduce(V::plus) * (1f / pts.size)
         override fun outline() = (if (closed) pts + pts[0] else pts).zipWithNext().flatMap { (a, b) -> segment(a, b) }
         override fun perfect(): Shape {
@@ -104,8 +105,8 @@ sealed class Shape {
         /** Un vertice in più a metà del lato più lungo. */
         private fun split(): Shape { val n = if (closed) pts.size else pts.size - 1; val i = (0 until n).maxBy { (pts[(it + 1) % pts.size] - pts[it]).len }; return copy(pts = pts.toMutableList().apply { add(i + 1, (pts[i] + pts[(i + 1) % pts.size]) * .5f) }) }
         override fun variants(): List<Pair<String, Shape>> = listOfNotNull(
-            if (!closed) null else if (pts.size == 4) "Rettangolo" to rectangle(false) else null, if (!closed) null else if (pts.size == 4) "Quadrato" to rectangle(true) else if (pts.size == 3) "Equilatero" to perfect() else "Regolare" to perfect(),
-            if (pts.size < 3) null else if (closed) "Apri" to Poly(pts, false) else "Chiudi" to Poly(pts, true), if (pts.size < 24) "Aggiungi un nodo" to split() else null)
+            if (!closed) null else if (pts.size == 4) tr("Rettangolo") to rectangle(false) else null, if (!closed) null else if (pts.size == 4) tr("Quadrato") to rectangle(true) else if (pts.size == 3) tr("Equilatero") to perfect() else tr("Regolare") to perfect(),
+            if (pts.size < 3) null else if (closed) tr("Apri") to Poly(pts, false) else tr("Chiudi") to Poly(pts, true), if (pts.size < 24) tr("Aggiungi un nodo") to split() else null)
     }
 
     companion object {

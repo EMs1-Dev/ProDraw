@@ -1,0 +1,6 @@
+<resources>
+    <string name="lang">it</string>
+    <string name="widget_label">Ultimo disegno</string>
+    <string name="widget_about">Il disegno toccato per ultimo: un tocco e lo riprendi da dove eri.</string>
+    <string name="widget_hint">Tocca per continuare</string>
+</resources>

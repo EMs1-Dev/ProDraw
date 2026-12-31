@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -52,7 +53,7 @@ object Models {
     /** Triangoli sciolti di un materiale. */
     private class Part(val mat: Int, var name: String = "") { var tag = IntArray(0); var tagged = false; var pos = FloatArray(4096); var nrm = FloatArray(4096); var uv = FloatArray(4096); var n = 0; var hasN = true; var hasT = true
         fun add(x: Float, y: Float, z: Float, a: Float, b: Float, c: Float, u: Float, v: Float) { if ((n + 1) * 3 > pos.size) { pos = pos.copyOf(pos.size * 2); nrm = nrm.copyOf(pos.size); uv = uv.copyOf(pos.size) }
-            pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z; nrm[n * 3] = a; nrm[n * 3 + 1] = b; nrm[n * 3 + 2] = c; uv[n * 2] = u; uv[n * 2 + 1] = v; if (tagged) { if (n >= tag.size) tag = tag.copyOf(max(4096, n * 2)); tag[n] = next }; n++; check(n <= MAX * 3) { "Modello troppo complesso: al massimo mezzo milione di triangoli" } }
+            pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z; nrm[n * 3] = a; nrm[n * 3 + 1] = b; nrm[n * 3 + 2] = c; uv[n * 2] = u; uv[n * 2 + 1] = v; if (tagged) { if (n >= tag.size) tag = tag.copyOf(max(4096, n * 2)); tag[n] = next }; n++; check(n <= MAX * 3) { tr("Modello troppo complesso: al massimo mezzo milione di triangoli") } }
         /** Il vertice del file a cui si riferisce il prossimo [add]. */
         var next = 0; set(v) { field = v; tagged = true } }
     /** Un vertice portato al suo posto, con la normale. */
@@ -71,7 +72,7 @@ object Models {
 
     /** I file di un archivio, saltando quelli che non servono. */
     fun unzip(b: ByteArray): Map<String, ByteArray> { val o = LinkedHashMap<String, ByteArray>(); var total = 0L; ZipInputStream(ByteArrayInputStream(b)).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.isDirectory) continue; if (e.name.substringAfterLast('.').lowercase() !in KINDS + setOf("mtl", "bin", "png", "jpg", "jpeg", "webp")) continue
-        val s = ByteArrayOutputStream(); val k = ByteArray(1 shl 16); while (true) { val n = z.read(k); if (n < 0) break; total += n; check(total < 400L shl 20) { "Archivio troppo grande" }; s.write(k, 0, n) }; o[e.name] = s.toByteArray() } }; return o }
+        val s = ByteArrayOutputStream(); val k = ByteArray(1 shl 16); while (true) { val n = z.read(k); if (n < 0) break; total += n; check(total < 400L shl 20) { tr("Archivio troppo grande") }; s.write(k, 0, n) }; o[e.name] = s.toByteArray() } }; return o }
 
     /** Le varianti fra cui si può scegliere prima di aprire un modello. */
     fun variants(b: ByteArray): List<Variants> = runCatching { val usd = if (Usd.isUsd(b)) listOf(b) else if (b.size > 4 && String(b, 0, 2, Charsets.ISO_8859_1) == "PK") unzip(b).values.filter { Usd.isUsd(it) } else emptyList()
@@ -80,12 +81,12 @@ object Models {
     /** [side]: lato massimo delle texture. [pick]: le varianti scelte. */
     fun read(name: String, b: ByteArray, side: Int, pick: Map<String, String> = emptyMap()): Imported {
         val sig = if (b.size >= 4) String(b, 0, 4, Charsets.ISO_8859_1) else ""; val ext = name.substringAfterLast('.').lowercase()
-        if (ext == "fbx") error("I file FBX non si possono leggere: esporta il modello come OBJ o GLB")
+        if (ext == "fbx") error(tr("I file FBX non si possono leggere: esporta il modello come OBJ o GLB"))
         if (sig == "glTF") return gltf(b, emptyMap(), side)
         if (Usd.isUsd(b)) return usd(b, emptyMap(), side, pick)
         if (sig.startsWith("PK")) { val f = unzip(b); val all = f.keys.filter { it.substringAfterLast('.').lowercase() in KINDS }
             if (all.any { it.substringAfterLast('.').lowercase().startsWith("usd") }) return usdz(all, f, side, pick)
-            val k = all.maxByOrNull { f.getValue(it).size } ?: error("Nell'archivio non c'è un modello OBJ, glTF, GLB o USD")
+            val k = all.maxByOrNull { f.getValue(it).size } ?: error(tr("Nell'archivio non c'è un modello OBJ, glTF, GLB o USD"))
             return if (k.lowercase().endsWith("obj")) obj(f.getValue(k), f, side) else gltf(f.getValue(k), f, side) }
         return when { ext == "gltf" || sig.trimStart().startsWith("{") -> gltf(b, emptyMap(), side); ext == "stl" -> stl(b); else -> obj(b, emptyMap(), side) }
     }
@@ -109,7 +110,7 @@ object Models {
                 "mtllib" -> find(files, l.substringAfter("mtllib").trim())?.let { mats.putAll(mtl(String(it), files)) }
                 "f" -> { val p = cur ?: parts.getOrPut("") { Part(parts.size) }.also { cur = it }; val c = ArrayList<IntArray>(4)
                     while (s.hasMoreTokens()) { val q = s.nextToken().split('/'); fun ix(k: Int, n: Int): Int { val x = q.getOrNull(k)?.toIntOrNull() ?: return -1; return if (x < 0) n + x else x - 1 }; c += intArrayOf(ix(0, v.n / 3), ix(1, t.n / 2), ix(2, nn.n / 3)) }
-                    for (k in 1 until c.size - 1) for (q in arrayOf(c[0], c[k], c[k + 1])) { val i = q[0] * 3; check(i >= 0 && i + 2 < v.n) { "File OBJ danneggiato" }; val j = q[1]; val m = q[2]; val ht = j >= 0 && j * 2 + 1 < t.n; val hn = m >= 0 && m * 3 + 2 < nn.n; if (!ht) p.hasT = false; if (!hn) p.hasN = false
+                    for (k in 1 until c.size - 1) for (q in arrayOf(c[0], c[k], c[k + 1])) { val i = q[0] * 3; check(i >= 0 && i + 2 < v.n) { tr("File OBJ danneggiato") }; val j = q[1]; val m = q[2]; val ht = j >= 0 && j * 2 + 1 < t.n; val hn = m >= 0 && m * 3 + 2 < nn.n; if (!ht) p.hasT = false; if (!hn) p.hasN = false
                         p.add(v.a[i], v.a[i + 1], v.a[i + 2], if (hn) nn.a[m * 3] else 0f, if (hn) nn.a[m * 3 + 1] else 0f, if (hn) nn.a[m * 3 + 2] else 0f, if (ht) t.a[j * 2] else 0f, if (ht) 1 - t.a[j * 2 + 1] else 0f) } } } } }
         return join(parts.values.filter { it.n > 0 }, parts.entries.associate { it.value.mat to mats[it.key] }, side, emptyList())
     }
@@ -130,18 +131,18 @@ object Models {
 
     private fun gltf(b: ByteArray, files: Map<String, ByteArray>, side: Int): Imported {
         var js = b; var bin: ByteArray? = null
-        if (b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "glTF") { val q = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN); check(q.getInt(4) == 2) { "Versione di glTF non riconosciuta" }; var p = 12; while (p + 8 <= b.size) { val n = q.getInt(p); val type = q.getInt(p + 4); check(n >= 0 && p + 8L + n <= b.size) { "File GLB danneggiato" }; val c = b.copyOfRange(p + 8, p + 8 + n); if (type == 0x4E4F534A) js = c else if (type == 0x004E4942) bin = c; p += 8 + n } }
+        if (b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "glTF") { val q = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN); check(q.getInt(4) == 2) { tr("Versione di glTF non riconosciuta") }; var p = 12; while (p + 8 <= b.size) { val n = q.getInt(p); val type = q.getInt(p + 4); check(n >= 0 && p + 8L + n <= b.size) { tr("File GLB danneggiato") }; val c = b.copyOfRange(p + 8, p + 8 + n); if (type == 0x4E4F534A) js = c else if (type == 0x004E4942) bin = c; p += 8 + n } }
         val j = JSONObject(String(js)); val req = j.optJSONArray("extensionsRequired")
-        for (i in 0 until (req?.length() ?: 0)) { val x = req!!.getString(i); if ("draco" in x || "meshopt" in x || "basisu" in x) error("Il modello è compresso (${x.substringAfterLast('_')}): esportalo senza compressione") }
+        for (i in 0 until (req?.length() ?: 0)) { val x = req!!.getString(i); if ("draco" in x || "meshopt" in x || "basisu" in x) error(tr("Il modello è compresso (%1): esportalo senza compressione", x.substringAfterLast('_'))) }
         fun uri(u: String): ByteArray = if (u.startsWith("data:")) android.util.Base64.decode(u.substringAfter(','), android.util.Base64.DEFAULT)
-            else find(files, android.net.Uri.decode(u)) ?: error("Manca il file “${u.substringAfterLast('/')}”: usa un GLB, o uno ZIP con tutti i file")
+            else find(files, android.net.Uri.decode(u)) ?: error(tr("Manca il file “%1”: usa un GLB, o uno ZIP con tutti i file", u.substringAfterLast('/')))
         fun list(k: String) = j.optJSONArray(k) ?: JSONArray()
         val bufs = HashMap<Int, ByteArray>()
-        fun buf(i: Int) = bufs.getOrPut(i) { val x = list("buffers").getJSONObject(i); if (x.has("uri")) uri(x.getString("uri")) else checkNotNull(bin) { "File GLB danneggiato" } }
+        fun buf(i: Int) = bufs.getOrPut(i) { val x = list("buffers").getJSONObject(i); if (x.has("uri")) uri(x.getString("uri")) else checkNotNull(bin) { tr("File GLB danneggiato") } }
         fun fill(o: FloatArray, n: Int, c: Int, view: Int, off: Int, type: Int, norm: Boolean) { val v = list("bufferViews").getJSONObject(view); val q = ByteBuffer.wrap(buf(v.getInt("buffer"))).order(ByteOrder.LITTLE_ENDIAN); val size = when (type) { 5126, 5125 -> 4; 5122, 5123 -> 2; else -> 1 }; val st = v.optInt("byteStride").takeIf { it > 0 } ?: (c * size); val at = v.optInt("byteOffset") + off
             for (k in 0 until n) for (m in 0 until c) { val p = at + k * st + m * size; o[k * c + m] = when (type) { 5126 -> q.getFloat(p); 5125 -> q.getInt(p).toFloat(); 5123 -> (q.getShort(p).toInt() and 0xFFFF).let { if (norm) it / 65535f else it.toFloat() }; 5122 -> q.getShort(p).let { if (norm) max(-1f, it / 32767f) else it.toFloat() }; 5121 -> (q.get(p).toInt() and 255).let { if (norm) it / 255f else it.toFloat() }; else -> q.get(p).let { if (norm) max(-1f, it / 127f) else it.toFloat() } } } }
-        fun acc(i: Int): Pair<Int, FloatArray> { val a = list("accessors").getJSONObject(i); val n = a.getInt("count"); val c = when (a.getString("type")) { "SCALAR" -> 1; "VEC2" -> 2; "VEC3" -> 3; "VEC4" -> 4; else -> error("File glTF non valido") }; val o = FloatArray(n * c); if (a.has("bufferView")) fill(o, n, c, a.getInt("bufferView"), a.optInt("byteOffset"), a.getInt("componentType"), a.optBoolean("normalized"))
-            a.optJSONObject("sparse")?.let { s -> val m = s.getInt("count"); val si = s.getJSONObject("indices"); val sv = s.getJSONObject("values"); val ix = FloatArray(m); val d = FloatArray(m * c); fill(ix, m, 1, si.getInt("bufferView"), si.optInt("byteOffset"), si.getInt("componentType"), false); fill(d, m, c, sv.getInt("bufferView"), sv.optInt("byteOffset"), a.getInt("componentType"), a.optBoolean("normalized")); for (k in 0 until m) { val t = ix[k].toInt(); check(t in 0 until n) { "File glTF danneggiato" }; d.copyInto(o, t * c, k * c, k * c + c) } }
+        fun acc(i: Int): Pair<Int, FloatArray> { val a = list("accessors").getJSONObject(i); val n = a.getInt("count"); val c = when (a.getString("type")) { "SCALAR" -> 1; "VEC2" -> 2; "VEC3" -> 3; "VEC4" -> 4; else -> error(tr("File glTF non valido")) }; val o = FloatArray(n * c); if (a.has("bufferView")) fill(o, n, c, a.getInt("bufferView"), a.optInt("byteOffset"), a.getInt("componentType"), a.optBoolean("normalized"))
+            a.optJSONObject("sparse")?.let { s -> val m = s.getInt("count"); val si = s.getJSONObject("indices"); val sv = s.getJSONObject("values"); val ix = FloatArray(m); val d = FloatArray(m * c); fill(ix, m, 1, si.getInt("bufferView"), si.optInt("byteOffset"), si.getInt("componentType"), false); fill(d, m, c, sv.getInt("bufferView"), sv.optInt("byteOffset"), a.getInt("componentType"), a.optBoolean("normalized")); for (k in 0 until m) { val t = ix[k].toInt(); check(t in 0 until n) { tr("File glTF danneggiato") }; d.copyInto(o, t * c, k * c, k * c + c) } }
             return c to o }
         // Gli indici interi non passano dai numeri con la virgola, che oltre 16 milioni perdono precisione.
         fun ints(i: Int): IntArray { val a = list("accessors").getJSONObject(i); if (a.getInt("componentType") != 5125) return acc(i).second.let { f -> IntArray(f.size) { f[it].toInt() } }; val v = list("bufferViews").getJSONObject(a.getInt("bufferView")); val q = ByteBuffer.wrap(buf(v.getInt("buffer"))).order(ByteOrder.LITTLE_ENDIAN); val at = v.optInt("byteOffset") + a.optInt("byteOffset"); return IntArray(a.getInt("count")) { q.getInt(at + it * 4) } }
@@ -156,19 +157,19 @@ object Models {
         val takes = ArrayList<Triple<String, Double, Double>>(); val tracks = ArrayList<Map<Pair<Int, String>, Track>>()
         for (i in 0 until list("animations").length()) { val a = list("animations").getJSONObject(i); val sm = a.getJSONArray("samplers"); val ch = a.getJSONArray("channels"); val o = HashMap<Pair<Int, String>, Track>()
             for (k in 0 until ch.length()) { val c = ch.getJSONObject(k); val t = c.getJSONObject("target"); val n = t.optInt("node", -1); if (n !in nodes.indices) continue; val p = t.getString("path"); val q = sm.getJSONObject(c.getInt("sampler")); val times = acc(q.getInt("input")).second; val v = acc(q.getInt("output")).second; if (times.isEmpty()) continue; val how = q.optString("interpolation", "LINEAR"); val w = v.size / times.size / (if (how == "CUBICSPLINE") 3 else 1); if (w > 0) o[n to p] = Track(times, v, w, how, p == "rotation") }
-            if (o.isNotEmpty()) { val from = o.values.minOf { it.times[0] }.toDouble(); val to = o.values.maxOf { it.times.last() }.toDouble(); if (to > from) { takes += Triple(a.optString("name").ifBlank { "Animazione ${takes.size + 1}" }, from, to); tracks += o } } }
+            if (o.isNotEmpty()) { val from = o.values.minOf { it.times[0] }.toDouble(); val to = o.values.maxOf { it.times.last() }.toDouble(); if (to > from) { takes += Triple(a.optString("name").ifBlank { tr("Animazione %1", takes.size + 1) }, from, to); tracks += o } } }
         fun local(i: Int, take: Int, t: Double): DoubleArray { val n = nodes[i]; val a = tracks.getOrNull(take); val own = a != null && listOf("translation", "rotation", "scale").any { (i to it) in a }; if (!own && n.has("matrix")) return nums(n, "matrix")!!.let { m -> DoubleArray(16) { m[it].toDouble() } }
             fun part(k: String, d: FloatArray) = a?.get(i to k)?.at(t) ?: nums(n, k) ?: d
             return M4.trs(part("translation", FloatArray(3)), part("rotation", floatArrayOf(0f, 0f, 0f, 1f)), part("scale", floatArrayOf(1f, 1f, 1f))) }
         // Le ossa: un nodo intero, oppure un'articolazione con la sua posa di partenza.
         val bones = ArrayList<Pair<Int, DoubleArray?>>(); val index = HashMap<String, Int>(); val shapes = ArrayList<Pair<Int, Int>>() // per ogni deformazione, il suo nodo e il suo numero
-        fun world(take: Int, t: Double): (Int) -> DoubleArray { val got = HashMap<Int, DoubleArray>(); fun of(i: Int, depth: Int): DoubleArray = got[i] ?: run { check(depth < 400) { "File glTF danneggiato" }; val m = local(i, take, t); (if (up[i] < 0) m else M4.mul(of(up[i], depth + 1), m)).also { got[i] = it } }
+        fun world(take: Int, t: Double): (Int) -> DoubleArray { val got = HashMap<Int, DoubleArray>(); fun of(i: Int, depth: Int): DoubleArray = got[i] ?: run { check(depth < 400) { tr("File glTF danneggiato") }; val m = local(i, take, t); (if (up[i] < 0) m else M4.mul(of(up[i], depth + 1), m)).also { got[i] = it } }
             return { of(it, 0) } }
         fun pose(take: Int, t: Double): List<DoubleArray> { val w = world(take, t); return bones.map { (n, b) -> if (n < 0) M4.one() else if (b == null) w(n) else M4.mul(w(n), b) } }
         fun weights(take: Int, t: Double): FloatArray { val got = HashMap<Int, FloatArray>(); return FloatArray(shapes.size) { k -> val (n, q) = shapes[k]; val w = got.getOrPut(n) { tracks.getOrNull(take)?.get(n to "weights")?.at(t) ?: nums(nodes[n], "weights") ?: nums(list("meshes").getJSONObject(nodes[n].getInt("mesh")), "weights") ?: FloatArray(0) }; w.getOrElse(q) { 0f } } }
         fun bone(n: Int, skin: Int, joint: Int): Int = index.getOrPut("$n/$skin/$joint") { if (skin < 0) bones += n to null else { val s = list("skins").getJSONObject(skin); val ib = if (s.has("inverseBindMatrices")) acc(s.getInt("inverseBindMatrices")).second else null; bones += s.getJSONArray("joints").getInt(joint) to DoubleArray(16) { ib?.get(joint * 16 + it)?.toDouble() ?: if (it % 5 == 0) 1.0 else 0.0 } }; bones.size - 1 }
         // Prima si elencano le ossa, perché la posa di riposo le vuole tutte; poi si leggono le superfici.
-        val used = ArrayList<Int>(); val seen = HashSet<Int>(); fun walk(i: Int, depth: Int) { check(depth < 200) { "File glTF danneggiato" }; if (!seen.add(i)) return; if (nodes[i].has("mesh")) used += i; val k = nodes[i].optJSONArray("children"); if (k != null) for (q in 0 until k.length()) walk(k.getInt(q), depth + 1) }
+        val used = ArrayList<Int>(); val seen = HashSet<Int>(); fun walk(i: Int, depth: Int) { check(depth < 200) { tr("File glTF danneggiato") }; if (!seen.add(i)) return; if (nodes[i].has("mesh")) used += i; val k = nodes[i].optJSONArray("children"); if (k != null) for (q in 0 until k.length()) walk(k.getInt(q), depth + 1) }
         val sc = list("scenes"); val roots = if (sc.length() > 0) sc.getJSONObject(j.optInt("scene")).optJSONArray("nodes") else null
         if (roots != null) for (i in 0 until roots.length()) walk(roots.getInt(i), 0) else if (nodes.isNotEmpty()) for (i in nodes.indices) if (up[i] < 0) walk(i, 0)
         for (n in used) { val sk = nodes[n].optInt("skin", -1); if (sk < 0) bone(n, -1, 0) else for (q in 0 until list("skins").getJSONObject(sk).getJSONArray("joints").length()) bone(-2, sk, q) }; if (used.isEmpty() && list("meshes").length() > 0) bones += -1 to null
@@ -176,16 +177,16 @@ object Models {
         fun mesh(i: Int, node: Int) { val ps = list("meshes").getJSONObject(i).getJSONArray("primitives"); val sk = if (node >= 0) nodes[node].optInt("skin", -1) else -1
             for (k in 0 until ps.length()) { val p = ps.getJSONObject(k); val mode = p.optInt("mode", 4); if (mode !in 4..6) continue; val at = p.getJSONObject("attributes"); if (!at.has("POSITION")) continue; val pos = acc(at.getInt("POSITION")).second; val nrm = if (at.has("NORMAL")) acc(at.getInt("NORMAL")).second else null; val uv = if (at.has("TEXCOORD_0")) acc(at.getInt("TEXCOORD_0")).second else null; val count = pos.size / 3
                 val ix = if (p.has("indices")) ints(p.getInt("indices")) else IntArray(count) { it }; val mat = p.optInt("material", -1); val o = parts.getOrPut(mat) { Part(mat, if (mat >= 0) list("materials").getJSONObject(mat).optString("name") else "") }; if (nrm == null) o.hasN = false; if (uv == null) o.hasT = false
-                val from = if (sk >= 0 && at.has("JOINTS_0") && at.has("WEIGHTS_0")) { val jo = acc(at.getInt("JOINTS_0")).second; val we = acc(at.getInt("WEIGHTS_0")).second; check(jo.size >= count * 4 && we.size >= count * 4) { "File glTF danneggiato" }; var f = -1; for (v in 0 until count) { val q = rig.vertex(IntArray(4) { b -> index["-2/$sk/${jo[v * 4 + b].toInt()}"] ?: 0 }, FloatArray(4) { we[v * 4 + it] }); if (v == 0) f = q }; f } else rig.rigid(index["$node/-1/0"] ?: 0, count)
+                val from = if (sk >= 0 && at.has("JOINTS_0") && at.has("WEIGHTS_0")) { val jo = acc(at.getInt("JOINTS_0")).second; val we = acc(at.getInt("WEIGHTS_0")).second; check(jo.size >= count * 4 && we.size >= count * 4) { tr("File glTF danneggiato") }; var f = -1; for (v in 0 until count) { val q = rig.vertex(IntArray(4) { b -> index["-2/$sk/${jo[v * 4 + b].toInt()}"] ?: 0 }, FloatArray(4) { we[v * 4 + it] }); if (v == 0) f = q }; f } else rig.rigid(index["$node/-1/0"] ?: 0, count)
                 val tg = p.optJSONArray("targets"); val w0 = if (tg != null && node >= 0) nums(nodes[node], "weights") ?: nums(list("meshes").getJSONObject(i), "weights") else null; val moved = if (w0?.any { it != 0f } == true) pos.copyOf() else pos
                 if (tg != null && node >= 0) for (q in 0 until tg.length()) { val x = tg.getJSONObject(q); val dp = if (x.has("POSITION")) acc(x.getInt("POSITION")).second else FloatArray(pos.size); val dn = if (x.has("NORMAL")) acc(x.getInt("NORMAL")).second else null; if (dp.size != pos.size) continue
                     if (takes.isNotEmpty()) { shapes += node to q; rig.shape(from, dp, dn) }; val w = w0?.getOrNull(q) ?: 0f; if (w != 0f) for (e in pos.indices) moved[e] += dp[e] * w }
                 val solid = sk < 0; val m0 = rig.at(from); val c0 = M4.cofactor(m0); val flip = M4.mirrored(m0)
-                fun put(v: Int) { check(v in 0 until count) { "File glTF danneggiato" }; val m = if (solid) m0 else rig.at(from + v); val c = if (solid) c0 else M4.cofactor(m); o.next = from + v; o.place(m, c, moved, nrm, v, uv?.get(v * 2) ?: 0f, uv?.get(v * 2 + 1) ?: 0f) }
+                fun put(v: Int) { check(v in 0 until count) { tr("File glTF danneggiato") }; val m = if (solid) m0 else rig.at(from + v); val c = if (solid) c0 else M4.cofactor(m); o.next = from + v; o.place(m, c, moved, nrm, v, uv?.get(v * 2) ?: 0f, uv?.get(v * 2 + 1) ?: 0f) }
                 val n = if (mode == 4) ix.size / 3 else ix.size - 2; for (t in 0 until n) { val (p0, p1, p2) = when (mode) { 4 -> Triple(ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]); 5 -> if (t % 2 == 0) Triple(ix[t], ix[t + 1], ix[t + 2]) else Triple(ix[t + 1], ix[t], ix[t + 2]); else -> Triple(ix[0], ix[t + 1], ix[t + 2]) }; put(p0); if (flip) { put(p2); put(p1) } else { put(p1); put(p2) } } } }
         if (used.isNotEmpty()) for (n in used) mesh(nodes[n].getInt("mesh"), n) else for (i in 0 until list("meshes").length()) mesh(i, -1)
         val mats = HashMap<Int, Mat?>(); for (k in parts.keys) if (k >= 0) { val m = list("materials").getJSONObject(k); val p = m.optJSONObject("pbrMetallicRoughness"); val c = p?.optJSONArray("baseColorFactor"); val tx = p?.optJSONObject("baseColorTexture")
-            fun image(x: JSONObject?) = x?.let { t -> runCatching { val im = list("images").getJSONObject(list("textures").getJSONObject(t.getInt("index")).getInt("source")); if (im.has("uri")) uri(im.getString("uri")) else { val v = list("bufferViews").getJSONObject(im.getInt("bufferView")); val o = v.optInt("byteOffset"); buf(v.getInt("buffer")).copyOfRange(o, o + v.getInt("byteLength")) } }.getOrElse { notes += "una texture non è leggibile"; null } }
+            fun image(x: JSONObject?) = x?.let { t -> runCatching { val im = list("images").getJSONObject(list("textures").getJSONObject(t.getInt("index")).getInt("source")); if (im.has("uri")) uri(im.getString("uri")) else { val v = list("bufferViews").getJSONObject(im.getInt("bufferView")); val o = v.optInt("byteOffset"); buf(v.getInt("buffer")).copyOfRange(o, o + v.getInt("byteLength")) } }.getOrElse { notes += tr("una texture non è leggibile"); null } }
             val img = image(tx); val mr = image(p?.optJSONObject("metallicRoughnessTexture"))
             mats[k] = Mat(c?.let { rgb(gamma(it.getDouble(0)), gamma(it.getDouble(1)), gamma(it.getDouble(2))) }, img, p?.optDouble("metallicFactor", 1.0)?.toFloat(), p?.optDouble("roughnessFactor", 1.0)?.toFloat(), mr?.let { Chan(it, 2) }, mr?.let { Chan(it, 1) }, image(m.optJSONObject("normalTexture")), image(m.optJSONObject("occlusionTexture"))) }
         return join(parts.values.filter { it.n > 0 }, mats, side, notes.distinct(), rig)
@@ -205,9 +206,9 @@ object Models {
         for (g in groups) { val n = g.sumOf { it.n }; val hasT = g.all { it.hasT }; val from = at; val own = if (hasT) FloatArray(n * 2) else Mesh.unwrap(pos.copyOfRange(at * 3, (at + n) * 3)); if (!hasT) bare = true
             // Le immagini ripetute (coordinate fuori da 0..1) si riportano dentro, triangolo per triangolo.
             if (hasT) { var q = 0; for (p in g) { for (t in 0 until p.n / 3) { val i = t * 6; val du = floor((p.uv[i] + p.uv[i + 2] + p.uv[i + 4]) / 3); val dv = floor((p.uv[i + 1] + p.uv[i + 3] + p.uv[i + 5]) / 3); for (k in 0..2) { own[q * 2 + i + k * 2] = (p.uv[i + k * 2] - du).coerceIn(0f, 1f); own[q * 2 + i + k * 2 + 1] = (p.uv[i + k * 2 + 1] - dv).coerceIn(0f, 1f) } }; q += p.n } }
-            val base = if (g.size > 1) "Altre parti" else g[0].name.trim().take(60).ifEmpty { if (groups.size == 1) "Modello" else "Parte ${skins.size + 1}" }; var name = base; var k = 2; while (!names.add(name)) name = "$base ${k++}"; val x = mats[g[0].mat]; val plain = g.size == 1 && hasT
+            val base = if (g.size > 1) tr("Altre parti") else g[0].name.trim().take(60).ifEmpty { if (groups.size == 1) tr("Modello") else tr("Parte %1", skins.size + 1) }; var name = base; var k = 2; while (!names.add(name)) name = "$base ${k++}"; val x = mats[g[0].mat]; val plain = g.size == 1 && hasT
             skins += dressed(g, mats, own, hasT, cap, name); own.copyInto(uv, from * 2); at += n; ends += at to Piece(name, 0, 0, if (plain) x?.relief else null, if (plain) x?.shade else null) }
-        if (bare) extra += if (groups.size > 1) "alcune parti non avevano coordinate per la texture: le ha create ProDraw" else "non aveva coordinate per la texture: le ha create ProDraw"
+        if (bare) extra += if (groups.size > 1) tr("alcune parti non avevano coordinate per la texture: le ha create ProDraw") else tr("non aveva coordinate per la texture: le ha create ProDraw")
         val w = Mesh.welded(pos, nrm, uv, tags, ends); val fit = w.mesh.fit(); val m = w.mesh.fitted(); val bones = if (w.tags != null) rig!!.build(w.tags, fit) else null
         // Una parte di soli triangoli senza area non serve a nessuno.
         val keep = m.pieces.indices.filter { m.pieces[it].to > m.pieces[it].from }; check(keep.isNotEmpty()) { EMPTY }
@@ -244,8 +245,8 @@ object Models {
     /** Il modello può stare in più file dell'archivio: vale il primo, a meno che la forma non sia in un altro. */
     private fun usdz(all: List<String>, files: Map<String, ByteArray>, side: Int, pick: Map<String, String>): Imported { val list = all.filter { it.substringAfterLast('.').lowercase().startsWith("usd") }; var bad: Throwable? = null
         for (k in list) { val b = files.getValue(k); if (!Usd.isUsd(b)) { if (k.endsWith("usdz", true)) return read(k, b, side, pick); continue }; runCatching { return usd(b, files, side, pick) }.onFailure { if (bad == null || it.message != EMPTY) bad = it } }
-        throw bad ?: IllegalStateException("Nell'archivio non c'è un modello") }
-    private const val EMPTY = "Nel file non c'è nessuna superficie"
+        throw bad ?: IllegalStateException(tr("Nell'archivio non c'è un modello")) }
+    private val EMPTY get() = tr("Nel file non c'è nessuna superficie")
 
     private fun usd(b: ByteArray, files: Map<String, ByteArray>, side: Int, pick: Map<String, String> = emptyMap()): Imported { val s = Usd.read(b, pick); val parts = LinkedHashMap<String, Part>(); val notes = ArrayList<String>(); val left = HashSet<String>()
         fun turn(axis: Int, deg: Double): DoubleArray { val a = Math.toRadians(deg); val c = Math.cos(a); val d = Math.sin(a); val i = (axis + 1) % 3; val j = (axis + 2) % 3; return M4.one().also { it[i * 4 + i] = c; it[i * 4 + j] = d; it[j * 4 + i] = -d; it[j * 4 + j] = c } }
@@ -257,7 +258,7 @@ object Models {
                 else -> if (k.startsWith("rotate")) { val ax = k.removePrefix("rotate"); var r = M4.one(); for (c in ax) if (c in 'X'..'Z') r = M4.mul(turn(c - 'X', if (ax.length == 1) d(0) else d(c - 'X')), r); r } else M4.one() }
             return if (inv) M4.inverse(m) else m }
         val top = if (s.zUp) turn(0, -90.0) else M4.one()
-        fun world(t: Double?): (String) -> DoubleArray { val got = HashMap<String, DoubleArray>(); fun of(path: String, depth: Int): DoubleArray = got[path] ?: run { check(depth < 400) { "File USD danneggiato" }; val p = s.prims[path]; val order = p?.words("xformOpOrder").orEmpty(); val up = path.substringBeforeLast('/'); var m = if (up.isEmpty() || order.firstOrNull() == "!resetXformStack!") top else of(up, depth + 1); for (o in order) if (o != "!resetXformStack!") m = M4.mul(m, op(p!!, o, t)); m.also { got[path] = it } }
+        fun world(t: Double?): (String) -> DoubleArray { val got = HashMap<String, DoubleArray>(); fun of(path: String, depth: Int): DoubleArray = got[path] ?: run { check(depth < 400) { tr("File USD danneggiato") }; val p = s.prims[path]; val order = p?.words("xformOpOrder").orEmpty(); val up = path.substringBeforeLast('/'); var m = if (up.isEmpty() || order.firstOrNull() == "!resetXformStack!") top else of(up, depth + 1); for (o in order) if (o != "!resetXformStack!") m = M4.mul(m, op(p!!, o, t)); m.also { got[path] = it } }
             return { of(it, 0) } }
         fun binding(p: Usd.Prim): String? { var q: Usd.Prim? = p; while (q != null) { q.links["material:binding"]?.firstOrNull()?.let { return it }; q = s.prims[q.parent] }; return null }
         fun inherited(p: Usd.Prim, rel: String): Usd.Prim? { var q: Usd.Prim? = p; while (q != null) { q.links[rel]?.firstOrNull()?.let { return s.prims[it] }; q = s.prims[q.parent] }; return null }
@@ -274,7 +275,7 @@ object Models {
         val bones = ArrayList<Triple<String, Skin1?, Int>>()
         fun pose(t: Double?): List<DoubleArray> { val w = world(t); val got = HashMap<Bones, List<DoubleArray>>(); return bones.map { (path, k, i) -> if (k == null) w(path) else { val q = k.bones; val now = got.getOrPut(q) { q.pose(t) }; M4.mul(M4.mul(M4.mul(w(q.p.path), now[i]), M4.inverse(q.bind[i])), k.geom) } } }
         val span = s.prims.values.flatMap { p -> p.times.filterKeys { it.startsWith("xformOp:") || it in setOf("translations", "rotations", "scales") }.values }.filter { it.times.size > 1 }; val from = span.minOfOrNull { it.times[0] } ?: 0.0; val to = span.maxOfOrNull { it.times.last() } ?: 0.0
-        val rig = Rigger(if (to > from) listOf(Triple("Animazione", from / s.rate, to / s.rate)) else emptyList(), { i, t -> pose(if (i < 0) null else t * s.rate) })
+        val rig = Rigger(if (to > from) listOf(Triple(tr("Animazione"), from / s.rate, to / s.rate)) else emptyList(), { i, t -> pose(if (i < 0) null else t * s.rate) })
         val first = HashMap<String, Int>(); val skinOf = HashMap<String, Skin1>()
         /** Prepara le ossa di una superficie, prima di leggerne i punti. */
         fun bones(p: Usd.Prim) { val sk = if (p.floats("primvars:skel:jointIndices") != null) inherited(p, "skel:skeleton")?.let { q -> skeletons.getOrPut(q.path) { Bones(q) } } else null; first[p.path] = bones.size
@@ -289,16 +290,16 @@ object Models {
                 for (v in 0 until count) { val at = if (same) 0 else v * w; val best = (0 until w).filter { at + it < ji.size && at + it < jw.size }.sortedByDescending { jw[at + it] }.take(4); val q = rig.vertex(IntArray(4) { k -> b0 + (best.getOrNull(k)?.let { ji[at + it].toInt() } ?: 0).coerceIn(0, sk.order.size - 1) }, FloatArray(4) { k -> best.getOrNull(k)?.let { jw[at + it] } ?: 0f }); if (v == 0) f = q }; f }
             val m0 = if (count > 0) rig.at(from) else M4.one(); val c0 = M4.cofactor(m0); val flip = M4.mirrored(m0) != (p.word("orientation") == "leftHanded"); var at = 0
             for (f in cnt.indices) { val n = cnt[f]; if (n >= 3 && at + n <= ix.size) { val key = (if (f in own) own[f] else base) ?: ""; val o = parts.getOrPut(key) { Part(parts.size, key.substringAfterLast('/')) }; if (nf == null) o.hasN = false; if (tf == null) o.hasT = false
-                fun put(corner: Int) { val v = ix[corner]; check(v in 0 until count) { "File USD danneggiato" }; val i = nf?.invoke(corner, v, f) ?: -1; val j = tf?.invoke(corner, v, f) ?: -1; if (nf != null && i < 0) o.hasN = false
+                fun put(corner: Int) { val v = ix[corner]; check(v in 0 until count) { tr("File USD danneggiato") }; val i = nf?.invoke(corner, v, f) ?: -1; val j = tf?.invoke(corner, v, f) ?: -1; if (nf != null && i < 0) o.hasN = false
                     val m = if (sk == null) m0 else rig.at(from + v); o.next = from + v; o.place(m, if (sk == null) c0 else M4.cofactor(m), pos, na, v, if (j < 0) 0f else ta!![j * 2], if (j < 0) 0f else 1 - ta!![j * 2 + 1], i) }
                 for (k in 1 until n - 1) { put(at); if (flip) { put(at + k + 1); put(at + k) } else { put(at + k); put(at + k + 1) } } }; at += n } }
-        val used = ArrayList<Usd.Prim>(); fun walk(path: String, depth: Int) { check(depth < 400) { "File USD danneggiato" }
+        val used = ArrayList<Usd.Prim>(); fun walk(path: String, depth: Int) { check(depth < 400) { tr("File USD danneggiato") }
             for (p in s.children[path].orEmpty()) { if (!p.def || !p.active || p.word("visibility") == "invisible" || p.word("purpose") in setOf("guide", "proxy")) continue; if (p.type in setOf("Sphere", "Cube", "Cylinder", "Cone", "Capsule", "PointInstancer")) left += p.type; if (p.type == "Mesh") used += p; walk(p.path, depth + 1) } }
         walk("/", 0); for (p in used) bones(p); for (p in used) mesh(p); check(parts.isNotEmpty()) { EMPTY }
-        if (left.isNotEmpty()) notes += "alcune parti descritte come solidi perfetti non sono state importate"
+        if (left.isNotEmpty()) notes += tr("alcune parti descritte come solidi perfetti non sono state importate")
         /** Segue i collegamenti fino a chi ha davvero il valore: un numero, o un'immagine con il suo canale. */
         fun source(node: String, name: String, depth: Int = 0): Any? { val p = s.prims[node] ?: return null; val l = p.links[name]?.firstOrNull() ?: return p.floats(name); if (depth > 20) return null; val to = l.substringBeforeLast('.'); val out = l.substringAfterLast('.'); val q = s.prims[to] ?: return null
-            val id = q.word("info:id").orEmpty(); if (id == "UsdUVTexture" || id.startsWith("ND_image_") || id.startsWith("ND_tiledimage_")) { val f = q.word("inputs:file") ?: (source(to, "inputs:file", depth + 1) as? String); val b = f?.let { find(files, it.substringAfterLast('[').removeSuffix("]")) }; if (b == null) { notes += "una texture non è leggibile"; return p.floats(name) }; return Chan(b, when (out.substringAfterLast(':')) { "g" -> 1; "b" -> 2; else -> 0 }) }
+            val id = q.word("info:id").orEmpty(); if (id == "UsdUVTexture" || id.startsWith("ND_image_") || id.startsWith("ND_tiledimage_")) { val f = q.word("inputs:file") ?: (source(to, "inputs:file", depth + 1) as? String); val b = f?.let { find(files, it.substringAfterLast('[').removeSuffix("]")) }; if (b == null) { notes += tr("una texture non è leggibile"); return p.floats(name) }; return Chan(b, when (out.substringAfterLast(':')) { "g" -> 1; "b" -> 2; else -> 0 }) }
             if (out in q.links || out in q.values) return source(to, out, depth + 1)
             // Nei nodi MaterialX un'immagine può passare da qualche conto (le normali da 0..1 a -1..1): conta da dove arriva.
             return if (id.startsWith("ND_")) listOf("inputs:in", "inputs:in1", "inputs:in2").firstOrNull { it in q.links }?.let { source(to, it, depth + 1) } else null }
@@ -327,7 +328,7 @@ object Models {
         fun put(a: ByteArray?) { o.writeInt(a?.size ?: -1); if (a != null) o.write(a) }
         o.writeInt(2); put(m.data); put(m.idx); o.writeInt(m.pieces.size); for (p in m.pieces) { o.writeUTF(p.name.take(200)); o.writeInt(p.from); o.writeInt(p.to); put(p.relief); put(p.shade) }
         val r = m.rig; o.writeBoolean(r != null); if (r != null) { o.writeInt(r.bones); put(IntArray(r.of.size) { r.of[it].toInt() }); put(r.share); put(r.rest); put(r.restShapes); o.writeInt(r.shapes.size); for (s in r.shapes) { put(s.at); put(s.d) }; o.writeInt(r.takes.size); for (k in r.takes) { o.writeUTF(k.name.take(200)); o.writeFloat(k.fps); o.writeInt(k.frames); put(k.mats); put(k.weights) } } }
-        check(t.renameTo(f)) { "Salvataggio del modello non riuscito" } }
+        check(t.renameTo(f)) { tr("Salvataggio del modello non riuscito") } }
     fun load(f: File): Mesh = DataInputStream(BufferedInputStream(InflaterInputStream(f.inputStream(), java.util.zip.Inflater(), 1 shl 16), 1 shl 16)).use { i -> val b = ByteArray(1 shl 16)
         fun raw(n: Int, use: (ByteBuffer) -> Unit) { var left = n.toLong() * 4; while (left > 0) { val k = min(left, b.size.toLong()).toInt(); i.readFully(b, 0, k); use(ByteBuffer.wrap(b, 0, k)); left -= k } }
         fun floats(n: Int = i.readInt()): FloatArray { val o = FloatArray(n); var at = 0; raw(n) { q -> while (q.hasRemaining()) o[at++] = q.getFloat() }; return o }
@@ -336,7 +337,7 @@ object Models {
         when (i.readInt()) { 1 -> { val n = i.readInt(); val k = i.readInt(); Mesh(floats(n), ints(k)) }
             2 -> { val d = floats(); val x = ints(); val ps = List(i.readInt()) { Piece(i.readUTF(), i.readInt(), i.readInt(), bytes(), bytes()) }
                 val rig = if (!i.readBoolean()) null else { val n = i.readInt(); val of = ints(); val sh = floats(); val rest = floats(); val rs = floats(); val shapes = List(i.readInt()) { Morph(ints(), floats()) }; val takes = List(i.readInt()) { Take(i.readUTF(), i.readFloat(), i.readInt(), floats(), floats()) }; Rig(n, ShortArray(of.size) { of[it].toShort() }, sh, rest, takes, shapes, rs) }; Mesh(d, x, ps, rig) }
-            else -> error("Il modello è stato salvato da una versione più recente di ProDraw") } }
+            else -> error(tr("Il modello è stato salvato da una versione più recente di ProDraw")) } }
 
     // ---- esportazione ----
 
@@ -405,9 +406,9 @@ object Models {
         val one = m.pieces.size == 1; val names = labels(m); fun file(k: Int, what: String) = if (one) "$base$what" else "${base}_${names[k]}$what"
         val s = StringBuilder("# ProDraw\nmtllib $base.mtl\n"); val d = m.data; for (v in d.indices step 8) s.append("v ").append(d[v]).append(' ').append(d[v + 1]).append(' ').append(d[v + 2]).append('\n'); for (v in d.indices step 8) s.append("vt ").append(d[v + 6]).append(' ').append(1 - d[v + 7]).append('\n'); for (v in d.indices step 8) s.append("vn ").append(d[v + 3]).append(' ').append(d[v + 4]).append(' ').append(d[v + 5]).append('\n')
         m.pieces.forEachIndexed { k, p -> s.append("o ${if (one) base else names[k]}\nusemtl ${names[k]}\n"); for (t in p.from until p.to step 3) { s.append('f'); for (c in 0..2) { val i = m.idx[t + c] + 1; s.append(' ').append(i).append('/').append(i).append('/').append(i) }; s.append('\n') } }
-        entry("$base.obj", s.toString().toByteArray()); entry("$base.mtl", m.pieces.indices.joinToString("\n") { k -> val f = sheets[k].finish; val p = m.pieces[k]; "newmtl ${names[k]}\nKd 1 1 1\nmap_Kd ${file(k, ".png")}\n${if (f.map == null) "Pm ${f.metal}\nPr ${f.rough}\n" else "map_Pm ${file(k, "_metallo.png")}\nmap_Pr ${file(k, "_ruvido.png")}\n"}${p.relief?.let { "norm ${file(k, "_rilievo.${ext(it)}")}\n" } ?: ""}" }.toByteArray())
-        m.pieces.forEachIndexed { i, p -> entry(file(i, ".png"), sheets[i].png); p.relief?.let { entry(file(i, "_rilievo.${ext(it)}"), it) }
-            sheets[i].finish.map?.let { b -> for ((n, k) in listOf("metallo" to 16, "ruvido" to 8)) entry(file(i, "_$n.png"), channel(b, k)) } }; z.finish(); z.flush() }
+        entry("$base.obj", s.toString().toByteArray()); entry("$base.mtl", m.pieces.indices.joinToString("\n") { k -> val f = sheets[k].finish; val p = m.pieces[k]; "newmtl ${names[k]}\nKd 1 1 1\nmap_Kd ${file(k, ".png")}\n${if (f.map == null) "Pm ${f.metal}\nPr ${f.rough}\n" else "map_Pm ${file(k, "_${tr("metallo")}.png")}\nmap_Pr ${file(k, "_${tr("ruvido")}.png")}\n"}${p.relief?.let { "norm ${file(k, "_${tr("rilievo")}.${ext(it)}")}\n" } ?: ""}" }.toByteArray())
+        m.pieces.forEachIndexed { i, p -> entry(file(i, ".png"), sheets[i].png); p.relief?.let { entry(file(i, "_${tr("rilievo")}.${ext(it)}"), it) }
+            sheets[i].finish.map?.let { b -> for ((n, k) in listOf(tr("metallo") to 16, tr("ruvido") to 8)) entry(file(i, "_$n.png"), channel(b, k)) } }; z.finish(); z.flush() }
 
     private fun png(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     /** Un canale di un'immagine, in grigio. */
@@ -416,10 +417,10 @@ object Models {
     /** Le texture una per una, in un archivio: un'immagine per ogni qualità di ogni parte. Dove il materiale non è dipinto l'immagine è di un grigio uniforme, grande come quella del colore. */
     fun writeTextures(m: Mesh, sheets: List<Sheet>, name: String, out: OutputStream) { val z = ZipOutputStream(out).apply { setLevel(1) }; val used = HashSet<String>(); fun entry(n: String, b: ByteArray) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() }
         fun clean(s: String) = s.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60)
-        m.pieces.forEachIndexed { i, p -> val s = sheets[i]; val f = s.finish; val base = (if (m.pieces.size == 1) clean(name).ifEmpty { "Modello" } else clean(p.name).ifEmpty { "Parte" }).let { b -> var n = b; var k = 2; while (!used.add(n.lowercase())) n = "$b ${k++}"; n }
-            entry("$base - colore.png", s.png); val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeByteArray(s.png, 0, s.png.size, o)
-            for ((n, k, v) in listOf(Triple("metallo", 16, f.metal), Triple("ruvidità", 8, f.rough))) entry("$base - $n.png", f.map?.let { channel(it, k) } ?: Bitmap.createBitmap(max(1, o.outWidth), max(1, o.outHeight), Bitmap.Config.ARGB_8888).let { b -> val g = (v * 255 + .5f).toInt().coerceIn(0, 255); b.eraseColor((255 shl 24) or g * 0x10101); png(b).also { b.recycle() } })
-            p.relief?.let { entry("$base - rilievo.${ext(it)}", it) }; p.shade?.let { entry("$base - ombre.${ext(it)}", it) } }
+        m.pieces.forEachIndexed { i, p -> val s = sheets[i]; val f = s.finish; val base = (if (m.pieces.size == 1) clean(name).ifEmpty { tr("Modello") } else clean(p.name).ifEmpty { tr("Parte") }).let { b -> var n = b; var k = 2; while (!used.add(n.lowercase())) n = "$b ${k++}"; n }
+            entry("$base - ${tr("colore")}.png", s.png); val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeByteArray(s.png, 0, s.png.size, o)
+            for ((n, k, v) in listOf(Triple(tr("metallo"), 16, f.metal), Triple(tr("ruvidità"), 8, f.rough))) entry("$base - $n.png", f.map?.let { channel(it, k) } ?: Bitmap.createBitmap(max(1, o.outWidth), max(1, o.outHeight), Bitmap.Config.ARGB_8888).let { b -> val g = (v * 255 + .5f).toInt().coerceIn(0, 255); b.eraseColor((255 shl 24) or g * 0x10101); png(b).also { b.recycle() } })
+            p.relief?.let { entry("$base - ${tr("rilievo")}.${ext(it)}", it) }; p.shade?.let { entry("$base - ${tr("ombre")}.${ext(it)}", it) } }
         z.finish(); z.flush() }
 
     /** USDZ: una scena in forma di testo più le immagini, in un archivio non compresso con i dati allineati a 64 byte. Una superficie per ogni parte, ferma. */
@@ -439,7 +440,7 @@ object Models {
             if (p.relief != null) s.append("                normal3f inputs:normal.connect = <$at/Rilievo.outputs:rgb>\n"); if (p.shade != null) s.append("                float inputs:occlusion.connect = <$at/Ombra.outputs:r>\n")
             s.append("                token outputs:surface\n            }\n\n            def Shader \"Coordinate\"\n            {\n                uniform token info:id = \"UsdPrimvarReader_float2\"\n                string inputs:varname = \"st\"\n                float2 outputs:result\n            }\n")
             fun image(n: String, b: ByteArray, space: String, outs: String) { val file = "texture/${names[k]}_${n.lowercase()}.${ext(b)}"; files += file to b; s.append("\n            def Shader \"$n\"\n            {\n                uniform token info:id = \"UsdUVTexture\"\n                asset inputs:file = @$file@\n                token inputs:sourceColorSpace = \"$space\"\n                float2 inputs:st.connect = <$at/Coordinate.outputs:result>\n                token inputs:wrapS = \"clamp\"\n                token inputs:wrapT = \"clamp\"\n$outs            }\n") }
-            image("Tinta", sheets[k].png, "sRGB", "                float3 outputs:rgb\n"); if (sh != null) image("Finitura", sh, "raw", "                float outputs:g\n                float outputs:b\n")
+            image(tr("Tinta"), sheets[k].png, "sRGB", "                float3 outputs:rgb\n"); if (sh != null) image("Finitura", sh, "raw", "                float outputs:g\n                float outputs:b\n")
             p.relief?.let { image("Rilievo", it, "raw", "                float4 inputs:scale = (2, 2, 2, 1)\n                float4 inputs:bias = (-1, -1, -1, 0)\n                float3 outputs:rgb\n") }; p.shade?.let { image("Ombra", it, "raw", "                float outputs:r\n") }; s.append("        }\n\n") }
         s.append("    }\n}\n"); files.add(0, "modello.usda" to s.toString().toByteArray())
         val dir = ByteArrayOutputStream(); var at = 0; fun le(n: Int, f: (ByteBuffer) -> Unit) = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN).also(f).array()

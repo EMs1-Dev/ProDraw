@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chi ha un server in casa può averlo senza cifratura o con un certificato proprio, installato sul dispositivo.
+     In chiaro ci si collega solo a un indirizzo http:// scritto a mano e dopo averlo confermato. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

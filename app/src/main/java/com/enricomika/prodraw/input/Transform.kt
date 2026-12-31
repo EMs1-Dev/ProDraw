@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.input
 
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.engine.IRect
 import com.enricomika.prodraw.engine.V
 import kotlin.math.PI
@@ -38,7 +39,8 @@ data class View2D(val scale: Float = 1f, val rot: Float = 0f, val tx: Float = 0f
     }
 }
 
-enum class TMode(val label: String) { FREE("Libera"), UNIFORM("Uniforme"), DISTORT("Distorci"), WARP("Altera") }
+enum class TMode(val raw: String) { FREE("Libera"), UNIFORM("Uniforme"), DISTORT("Distorci"), WARP("Altera");
+    val label get() = tr(raw) }
 
 /**
  * Riquadro in trasformazione: quattro angoli (alto sx, alto dx, basso dx, basso sx) e, per Altera, una maglia quadrata di punti di controllo.
@@ -109,6 +111,14 @@ data class TransformBox(val src: IRect, val texW: Int, val texH: Int, val quad: 
         val x = p.map { it.x * e.x + it.y * e.y }; val y = p.map { it.x * n.x + it.y * n.y }; val l = x.min(); val r = max(x.max(), l + 1f); val t = y.min(); val b = max(y.max(), t + 1f)
         val q = listOf(e * l + n * t, e * r + n * t, e * r + n * b, e * l + n * b)
         return copy(quad = q, tex = q.map { val dx = it.x - m[4]; val dy = it.y - m[5]; V((dx * m[3] - dy * m[2]) / det, (dy * m[0] - dx * m[1]) / det) }) }
+
+    /** Il riquadro girato quanto serve a stare stretto attorno al contenuto: parallelo a uno dei suoi lati, con meno vuoto possibile. */
+    fun hugged(): TransformBox? { val m = affine() ?: return null; val p = hull.map { V(m[0] * it.x + m[2] * it.y, m[1] * it.x + m[3] * it.y) }; var best = 0f; var room = Float.MAX_VALUE
+        fun area(a: Float): Float { val c = cos(a); val s = sin(a); val x = p.map { it.x * c + it.y * s }; val y = p.map { it.y * c - it.x * s }; return (x.max() - x.min()) * (y.max() - y.min()) }
+        // Prima dritto: inclinarlo deve valere la pena, altrimenti un disegno tondo lo girerebbe a caso.
+        room = area(0f) * .985f; val q = (PI / 2).toFloat()
+        for (i in p.indices) { val d = p[(i + 1) % p.size] - p[i]; if (d.len < 1e-3f) continue; var a = atan2(d.y, d.x) % q; if (a > q / 2) a -= q; if (a < -q / 2) a += q; val r = area(a); if (r < room) { room = r; best = a } }
+        return framed(best) }
 
     /** La stessa trasformazione come [a, b, c, d, tx, ty] sulla tela; nulla se deforma (distorsione, prospettiva, maglia). */
     fun affine(): FloatArray? { if (warp != null) return null; val e = quad[0] - quad[1] + quad[2] - quad[3]; if (e.len > .5f) return null

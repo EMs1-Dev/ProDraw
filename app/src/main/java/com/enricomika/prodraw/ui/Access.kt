@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.ui
 
+import com.enricomika.prodraw.num
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Act
 import com.enricomika.prodraw.Cue
 import com.enricomika.prodraw.Editor
@@ -103,19 +105,19 @@ fun act(name: String, f: () -> Unit) = CustomAccessibilityAction(name) { f(); tr
 /** Tinta, saturazione e luce a passi, per i riquadri in cui di solito si sceglie col dito. */
 fun tintSteps(hsv: List<Float>, set: (Float, Float, Float) -> Unit): List<CustomAccessibilityAction> { val (h, s, v) = hsv
     fun a(n: String, h1: Float = h, s1: Float = s, v1: Float = v) = CustomAccessibilityAction(n) { set((h1 + 1f) % 1f, s1.coerceIn(0f, 1f), v1.coerceIn(0f, 1f)); true }
-    return listOf(a("Più chiaro", v1 = v + .1f), a("Più scuro", v1 = v - .1f), a("Più intenso", s1 = s + .1f), a("Meno intenso", s1 = s - .1f), a("Tinta successiva", h1 = h + 1 / 24f), a("Tinta precedente", h1 = h - 1 / 24f)) }
+    return listOf(a(tr("Più chiaro"), v1 = v + .1f), a(tr("Più scuro"), v1 = v - .1f), a(tr("Più intenso"), s1 = s + .1f), a(tr("Meno intenso"), s1 = s - .1f), a(tr("Tinta successiva"), h1 = h + 1 / 24f), a(tr("Tinta precedente"), h1 = h - 1 / 24f)) }
 
 /** Com'è il disegno, in poche parole. */
-fun Editor.canvasWords(d: Doc?): String = listOfNotNull("Tela “$title”", d?.let { "${it.w} per ${it.h} pixel" }, d?.let { "livello attivo: ${it.active.name}" }, "vista al ${(view.scale * 100).roundToInt()}%",
-    when (mode) { Mode.TRANSFORM -> "trasformazione in corso"; Mode.SELECT -> "selezione in corso"; Mode.CROP -> "ritaglio in corso"; else -> null }).joinToString(", ")
+fun Editor.canvasWords(d: Doc?): String = listOfNotNull(tr("Tela “%1”", title), d?.let { tr("%1 per %2 pixel", it.w, it.h) }, d?.let { tr("livello attivo: %1", it.active.name) }, tr("vista al %1%", (view.scale * 100).roundToInt()),
+    when (mode) { Mode.TRANSFORM -> tr("trasformazione in corso"); Mode.SELECT -> tr("selezione in corso"); Mode.CROP -> tr("ritaglio in corso"); else -> null }).joinToString(", ")
 
 /** Ciò che sulla tela si fa con le dita, come elenco di azioni. */
 fun Editor.canvasActions(): List<CustomAccessibilityAction> { fun a(n: String, f: () -> Unit) = CustomAccessibilityAction(n) { f(); true }
-    val view = listOf(a("Ingrandisci") { zoom(1.5f) }, a("Riduci") { zoom(1 / 1.5f) }, a("Adatta allo schermo") { fitView() })
+    val view = listOf(a(tr("Ingrandisci")) { zoom(1.5f) }, a(tr("Riduci")) { zoom(1 / 1.5f) }, a(tr("Adatta allo schermo")) { fitView() })
     if (mode == Mode.TRANSFORM) { val (w, h) = desk(); val dx = w / 20f; val dy = h / 20f
-        return listOf(a("Conferma") { endTransform(true) }, a("Sposta a sinistra") { edit { it.move(V(-dx, 0f)) } }, a("Sposta a destra") { edit { it.move(V(dx, 0f)) } }, a("Sposta in su") { edit { it.move(V(0f, -dy)) } }, a("Sposta in giù") { edit { it.move(V(0f, dy)) } },
-            a("Più grande") { edit { it.scale(1.1f) } }, a("Più piccolo") { edit { it.scale(1 / 1.1f) } }, a("Ruota di 15 gradi") { edit { it.rotate((PI / 12).toFloat()) } }, a("Annulla la trasformazione") { endTransform(false) }) }
-    return listOf(a("Annulla") { undo() }, a("Ripeti") { redo() }) + view + listOf(a("Nuovo livello") { run(Act.NEW_LAYER) }, a("Trasforma il livello") { run(Act.TRANSFORM) }, a("Copia") { run(Act.COPY) }, a("Incolla") { run(Act.PASTE) }, a("Mostra o nascondi l'interfaccia") { run(Act.FULLSCREEN) }) }
+        return listOf(a(tr("Conferma")) { endTransform(true) }, a(tr("Sposta a sinistra")) { edit { it.move(V(-dx, 0f)) } }, a(tr("Sposta a destra")) { edit { it.move(V(dx, 0f)) } }, a(tr("Sposta in su")) { edit { it.move(V(0f, -dy)) } }, a(tr("Sposta in giù")) { edit { it.move(V(0f, dy)) } },
+            a(tr("Più grande")) { edit { it.scale(1.1f) } }, a(tr("Più piccolo")) { edit { it.scale(1 / 1.1f) } }, a(tr("Ruota di 15 gradi")) { edit { it.rotate((PI / 12).toFloat()) } }, a(tr("Annulla la trasformazione")) { endTransform(false) }) }
+    return listOf(a(tr("Annulla")) { undo() }, a(tr("Ripeti")) { redo() }) + view + listOf(a(tr("Nuovo livello")) { run(Act.NEW_LAYER) }, a(tr("Trasforma il livello")) { run(Act.TRANSFORM) }, a(tr("Copia")) { run(Act.COPY) }, a(tr("Incolla")) { run(Act.PASTE) }, a(tr("Mostra o nascondi l'interfaccia")) { run(Act.FULLSCREEN) }) }
 
 // ==== Comandi a un dito ====
 
@@ -129,9 +131,9 @@ fun BoxScope.FingerPill(ed: Editor, wide: Boolean, w: Int, h: Int, canUndo: Bool
     val spot by rememberUpdatedState(keep(home))
     PillRow(Modifier.align(Alignment.TopStart).offset { (pull?.let(::keep) ?: spot).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }.onSizeChanged { size = it }) {
         Box(Modifier.pointerInput(w, h) { detectDragGestures(onDragStart = { pull = spot }, onDragCancel = { pull = null }, onDragEnd = { pull?.let { val o = keep(it); with(dens) { ed.fingerAt(o.x.toDp().value to o.y.toDp().value) } }; pull = null }) { c, d -> c.consume(); pull = (pull ?: spot) + d } }.size(30.dp, 44.dp), Alignment.Center) { Icon(Icons.Grip, null, Modifier.size(18.dp), tint = skin.dim) }
-        PillButton(Icons.Undo, "Annulla, a un dito", enabled = canUndo) { ed.undo() }; PillButton(Icons.Redo, "Ripeti, a un dito", enabled = canRedo) { ed.redo() }
-        PillButton(Icons.Search, "Ingrandisci con un dito", ed.nav == Nav.ZOOM) { ed.navigate(Nav.ZOOM) }; PillButton(Icons.Transform, "Sposta la tela con un dito", ed.nav == Nav.MOVE) { ed.navigate(Nav.MOVE) }
-        PillButton(Icons.Fit, "Adatta allo schermo") { ed.fitView() } } }
+        PillButton(Icons.Undo, tr("Annulla, a un dito"), enabled = canUndo) { ed.undo() }; PillButton(Icons.Redo, tr("Ripeti, a un dito"), enabled = canRedo) { ed.redo() }
+        PillButton(Icons.Search, tr("Ingrandisci con un dito"), ed.nav == Nav.ZOOM) { ed.navigate(Nav.ZOOM) }; PillButton(Icons.Transform, tr("Sposta la tela con un dito"), ed.nav == Nav.MOVE) { ed.navigate(Nav.MOVE) }
+        PillButton(Icons.Fit, tr("Adatta allo schermo")) { ed.fitView() } } }
 
 // ==== Tocco tollerante ====
 
@@ -181,18 +183,18 @@ class Sounds { private val tracks = HashMap<Cue, AudioTrack>()
 @Composable
 fun AccessTab(ed: Editor) { val p = ed.prefs; @Composable fun note(t: String) = Text(t, Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label("Vedere"); SwitchRow("Contrasto alto", p.contrast, "Testi, bordi e scelte più marcati. Si accende da sé se lo chiede il sistema") { ed.prefs = p.copy(contrast = it) }
-        SwitchRow("Interfaccia chiara", p.light) { ed.prefs = p.copy(light = it) }
-        SwitchRow("Di' il nome del colore", p.tellColor, "Con il contagocce o da una tavolozza, un avviso dice che colore è") { ed.prefs = p.copy(tellColor = it) }
-        SwitchRow("Tavolozze con i nomi", p.swatchNames, "Riquadri grandi, ciascuno con il nome del suo colore") { ed.prefs = p.copy(swatchNames = it) }
-        note("I testi seguono la dimensione scelta nelle impostazioni del dispositivo. Quando sono molto grandi, tenendo premuta un'icona se ne vede il nome in grande.")
-        Label("Toccare"); SwitchRow("Comandi a un dito", p.oneFinger, "Una pillola sulla tela per annullare, ripetere, ingrandire, spostare e adattare senza gesti a più dita. Si trascina dalla maniglia") { ed.prefs = p.copy(oneFinger = it) }
-        SwitchRow("Tocco tollerante", p.calmTouch, "Nei menu conta il primo punto toccato: un dito che scivola, un secondo dito o un tocco ripetuto non fanno scattare altro") { ed.prefs = p.copy(calmTouch = it) }
-        PillSlider("Tocco prolungato, attesa", p.holdWait, .2f, 1.5f, text = "%.2f s".format(p.holdWait)) { ed.prefs = ed.prefs.copy(holdWait = it) }
-        Label("Mano che trema"); PillSlider("Filtro del movimento", p.motion, 0f, 1f) { ed.prefs = ed.prefs.copy(motion = it) }
-        if (p.motion > 0f) PillSlider("Espressione da conservare", p.motionBack, 0f, 1f) { ed.prefs = ed.prefs.copy(motionBack = it) }
-        PillSlider("Stabilizzazione", p.smooth, 0f, .95f) { ed.prefs = ed.prefs.copy(smooth = it) }
-        SwitchRow("Il tratto parte sotto la punta", p.tipStart, "Spento, parte dalla media dei primi punti: aiuta se la punta trema mentre si appoggia") { ed.prefs = p.copy(tipStart = it) }
-        note("Il filtro toglie i tremolii e lascia la direzione; la stabilizzazione ammorbidisce tutto. Valgono per ogni pennello, insieme ai suoi.")
-        Label("Sentire"); SwitchRow("Suoni di conferma", p.sounds, "Due note che salgono se un'azione riesce, due che scendono se non si può fare, un tic per i gesti") { ed.prefs = p.copy(sounds = it) }
-        note("Con la lettura dello schermo (TalkBack) pulsanti, cursori, colori e livelli si presentano per nome. Sulla tela le azioni si trovano nel menu di TalkBack, alla voce Azioni; per disegnare va messa in pausa.") } }
+        Label(tr("Vedere")); SwitchRow(tr("Contrasto alto"), p.contrast, tr("Testi, bordi e scelte più marcati. Si accende da sé se lo chiede il sistema")) { ed.prefs = p.copy(contrast = it) }
+        SwitchRow(tr("Interfaccia chiara"), p.light) { ed.prefs = p.copy(light = it) }
+        SwitchRow(tr("Di' il nome del colore"), p.tellColor, tr("Con il contagocce o da una tavolozza, un avviso dice che colore è")) { ed.prefs = p.copy(tellColor = it) }
+        SwitchRow(tr("Tavolozze con i nomi"), p.swatchNames, tr("Riquadri grandi, ciascuno con il nome del suo colore")) { ed.prefs = p.copy(swatchNames = it) }
+        note(tr("I testi seguono la dimensione scelta nelle impostazioni del dispositivo. Quando sono molto grandi, tenendo premuta un'icona se ne vede il nome in grande."))
+        Label(tr("Toccare")); SwitchRow(tr("Comandi a un dito"), p.oneFinger, tr("Una pillola sulla tela per annullare, ripetere, ingrandire, spostare e adattare senza gesti a più dita. Si trascina dalla maniglia")) { ed.prefs = p.copy(oneFinger = it) }
+        SwitchRow(tr("Tocco tollerante"), p.calmTouch, tr("Nei menu conta il primo punto toccato: un dito che scivola, un secondo dito o un tocco ripetuto non fanno scattare altro")) { ed.prefs = p.copy(calmTouch = it) }
+        PillSlider(tr("Tocco prolungato, attesa"), p.holdWait, .2f, 1.5f, text = num("%.2f s", p.holdWait)) { ed.prefs = ed.prefs.copy(holdWait = it) }
+        Label(tr("Mano che trema")); PillSlider(tr("Filtro del movimento"), p.motion, 0f, 1f) { ed.prefs = ed.prefs.copy(motion = it) }
+        if (p.motion > 0f) PillSlider(tr("Espressione da conservare"), p.motionBack, 0f, 1f) { ed.prefs = ed.prefs.copy(motionBack = it) }
+        PillSlider(tr("Stabilizzazione"), p.smooth, 0f, .95f) { ed.prefs = ed.prefs.copy(smooth = it) }
+        SwitchRow(tr("Il tratto parte sotto la punta"), p.tipStart, tr("Spento, parte dalla media dei primi punti: aiuta se la punta trema mentre si appoggia")) { ed.prefs = p.copy(tipStart = it) }
+        note(tr("Il filtro toglie i tremolii e lascia la direzione; la stabilizzazione ammorbidisce tutto. Valgono per ogni pennello, insieme ai suoi."))
+        Label(tr("Sentire")); SwitchRow(tr("Suoni di conferma"), p.sounds, tr("Due note che salgono se un'azione riesce, due che scendono se non si può fare, un tic per i gesti")) { ed.prefs = p.copy(sounds = it) }
+        note(tr("Con la lettura dello schermo (TalkBack) pulsanti, cursori, colori e livelli si presentano per nome. Sulla tela le azioni si trovano nel menu di TalkBack, alla voce Azioni; per disegnare va messa in pausa.")) } }

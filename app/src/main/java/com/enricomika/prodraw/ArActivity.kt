@@ -72,11 +72,11 @@ class ArScene(val mesh: Mesh, val sheets: List<ArSheet>, val light: Scene = Scen
 class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
     private var session: Session? = null
     private var asked = false
-    private var hint by mutableStateOf("Preparo la fotocamera…")
+    private var hint by mutableStateOf(tr("Preparo la fotocamera…"))
     private var blocked = false
     private lateinit var view: GLSurfaceView
     private val scene = ArScene.now
-    private val camera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) stop("Per vedere il modello nella stanza serve il permesso della fotocamera. Puoi concederlo dalle impostazioni del dispositivo.") }
+    private val camera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) stop(tr("Per vedere il modello nella stanza serve il permesso della fotocamera. Puoi concederlo dalle impostazioni del dispositivo.")) }
 
     override fun onCreate(state: Bundle?) {
         androidx.activity.SystemBarStyle.dark(0).let { enableEdgeToEdge(it, it) }; super.onCreate(state); if (scene == null) { finish(); return }
@@ -84,7 +84,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         view = GLSurfaceView(this).apply { preserveEGLContextOnPause = true; setEGLContextClientVersion(3); setEGLConfigChooser(8, 8, 8, 8, 16, 0); setRenderer(this@ArActivity); setOnTouchListener { _, e -> touch(e); true } }
         setContent { ProTheme(false) { Box(Modifier.fillMaxSize()) { AndroidView({ FrameLayout(it).apply { addView(view, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)) } }, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
-                PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, "Chiudi la realtà aumentata") { finish() }; if (placed) PillButton(Icons.Reset, "Rimetti da capo") { commands += { anchor?.detach(); anchor = null; grow = 1f; spin = 0f; placed = false } }; if (placed && scene?.light?.take?.let { it >= 0 } == true) PillButton(if (playing) Icons.Pause else Icons.Play, if (playing) "Ferma" else "Riproduci") { playing = !playing } }
+                PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, tr("Chiudi la realtà aumentata")) { finish() }; if (placed) PillButton(Icons.Reset, tr("Rimetti da capo")) { commands += { anchor?.detach(); anchor = null; grow = 1f; spin = 0f; placed = false } }; if (placed && scene?.light?.take?.let { it >= 0 } == true) PillButton(if (playing) Icons.Pause else Icons.Play, if (playing) tr("Ferma") else tr("Riproduci")) { playing = !playing } }
                 if (hint.isNotEmpty()) PillRow(Modifier.align(Alignment.BottomCenter)) { Text(hint, Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 14.sp) } } } } }
     }
 
@@ -95,13 +95,13 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
             // Il permesso si chiede solo se il dispositivo può davvero fare qualcosa con la fotocamera.
             val can = ArCoreApk.getInstance().checkAvailability(this)
             if (can.isTransient) { view.postDelayed({ if (!isFinishing && session == null) { onResume() } }, 250); return }
-            if (can.isUnsupported) return stop("Questo dispositivo non supporta la realtà aumentata di Google (ARCore).")
+            if (can.isUnsupported) return stop(tr("Questo dispositivo non supporta la realtà aumentata di Google (ARCore)."))
             if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { if (!asked2) { asked2 = true; camera.launch(Manifest.permission.CAMERA) }; return }
             try { if (ArCoreApk.getInstance().requestInstall(this, !asked) == ArCoreApk.InstallStatus.INSTALL_REQUESTED) { asked = true; return }
                 session = Session(this).also { s -> s.configure(Config(s).apply { planeFindingMode = Config.PlaneFindingMode.HORIZONTAL; lightEstimationMode = Config.LightEstimationMode.AMBIENT_INTENSITY; updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE; focusMode = Config.FocusMode.AUTO }) }
-            } catch (e: Exception) { return stop(when (e) { is UnavailableDeviceNotCompatibleException -> "Questo dispositivo non supporta la realtà aumentata di Google (ARCore)."; is UnavailableUserDeclinedInstallationException -> "Per la realtà aumentata serve Google Play Services per AR."; is com.google.ar.core.exceptions.FatalException -> "Non riesco a installare Google Play Services per AR. Prova a installarlo dal Play Store e riapri."; is com.google.ar.core.exceptions.CameraNotAvailableException -> "La fotocamera è già in uso da un'altra app."; else -> "La realtà aumentata non è disponibile su questo dispositivo." }) }
+            } catch (e: Exception) { return stop(when (e) { is UnavailableDeviceNotCompatibleException -> tr("Questo dispositivo non supporta la realtà aumentata di Google (ARCore)."); is UnavailableUserDeclinedInstallationException -> tr("Per la realtà aumentata serve Google Play Services per AR."); is com.google.ar.core.exceptions.FatalException -> tr("Non riesco a installare Google Play Services per AR. Prova a installarlo dal Play Store e riapri."); is com.google.ar.core.exceptions.CameraNotAvailableException -> tr("La fotocamera è già in uso da un'altra app."); else -> tr("La realtà aumentata non è disponibile su questo dispositivo.") }) }
         }
-        try { session!!.resume(); running = true; hint = LOOK } catch (e: CameraNotAvailableException) { session = null; stop("La fotocamera è occupata da un'altra app.") }
+        try { session!!.resume(); running = true; hint = LOOK } catch (e: CameraNotAvailableException) { session = null; stop(tr("La fotocamera è occupata da un'altra app.")) }
     }
     private var asked2 = false
 
@@ -167,7 +167,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         val pr = FloatArray(16); val vi = FloatArray(16); val vp = FloatArray(16); c.getProjectionMatrix(pr, 0, .02f, 60f); c.getViewMatrix(vi, 0); Matrix.multiplyMM(vp, 0, pr, 0, vi, 0)
         val light = f.lightEstimate.takeIf { it.state == LightEstimate.State.VALID }?.pixelIntensity ?: .45f
         glDepthMask(true); val a = anchor
-        if (a == null) { val planes = s.getAllTrackables(Plane::class.java).filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }; if (planes.isNotEmpty() && hint == LOOK) runOnUiThread { hint = "Tocca la superficie dove appoggiare il modello" }; for (p in planes) floor(p, vp); return }
+        if (a == null) { val planes = s.getAllTrackables(Plane::class.java).filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }; if (planes.isNotEmpty() && hint == LOOK) runOnUiThread { hint = tr("Tocca la superficie dove appoggiare il modello") }; for (p in planes) floor(p, vp); return }
         if (a.trackingState != TrackingState.TRACKING) return
         val m = FloatArray(16); a.pose.toMatrix(m, 0); val pos = floatArrayOf(m[12], m[13], m[14]); val k = SIZE * grow; Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, pos[0], pos[1], pos[2]); Matrix.rotateM(m, 0, Math.toDegrees((face + spin).toDouble()).toFloat(), 0f, 1f, 0f); Matrix.scaleM(m, 0, k, k, k)
         val sh = m.copyOf(); Matrix.translateM(m, 0, 0f, -base, 0f); quad(sh, vp)
@@ -187,7 +187,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
     private fun quad(m: FloatArray, vp: FloatArray) = flat(floatArrayOf(-1.1f, .002f, -1.1f, 0f, 0f, 1.1f, .002f, -1.1f, 1f, 0f, 1.1f, .002f, 1.1f, 1f, 1f, -1.1f, .002f, 1.1f, 0f, 1f), m, vp, true)
     private fun floor(p: Plane, vp: FloatArray) { val q = p.polygon; q.rewind(); val n = q.remaining() / 2; if (n < 3) return; val v = FloatArray(n * 5); for (i in 0 until n) { v[i * 5] = q.get(); v[i * 5 + 2] = q.get() }; val m = FloatArray(16); p.centerPose.toMatrix(m, 0); flat(v, m, vp, false) }
 
-    private companion object { const val LOOK = "Muovi piano il dispositivo per trovare un tavolo o il pavimento"; const val LOST = "Ho perso la posizione: inquadra di nuovo la superficie"
+    private companion object { val LOOK get() = tr("Muovi piano il dispositivo per trovare un tavolo o il pavimento"); val LOST get() = tr("Ho perso la posizione: inquadra di nuovo la superficie")
         /** Metri a cui corrisponde il raggio del modello, finché non lo si ingrandisce. */
         const val SIZE = .15f }
 }

@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -22,7 +23,7 @@ class Film(private val ctx: Context, private val uri: Uri) : AutoCloseable {
     /** Fotogrammi al secondo del video. */
     val fps: Float = num(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT).let { n -> if (n > 0 && ms > 0) (n * 1000 / ms).toFloat() else 30f }.coerceIn(1f, 240f)
     init { val a = num(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt(); val b = num(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt(); val turned = num(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION).toInt() % 180 != 0; w = if (turned) b else a; h = if (turned) a else b
-        if (w <= 0 || h <= 0 || ms <= 0) { r.release(); error("nessuna immagine nel video") } }
+        if (w <= 0 || h <= 0 || ms <= 0) { r.release(); error(tr("nessuna immagine nel video")) } }
 
     /** Com'è il video all'istante [at], largo al massimo [tw] e alto al massimo [th]. Con [rough] basta il fotogramma chiave più vicino, che arriva subito. */
     fun shot(at: Long, tw: Int, th: Int, rough: Boolean = false): Bitmap? = r.getScaledFrameAtTime(at.coerceIn(0, ms) * 1000, if (rough) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST, tw, th)?.let { b -> if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false).also { b.recycle() } }
@@ -43,11 +44,11 @@ class Film(private val ctx: Context, private val uri: Uri) : AutoCloseable {
             val c = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!).also { codec = it }; c.configure(f, null, null, 0); c.start(); val turn = f.int(MediaFormat.KEY_ROTATION, 0); val half = (500_000 / fps).toLong(); val info = MediaCodec.BufferInfo(); var fed = false; var last: Bitmap? = null; var idle = 0
             while (true) { val t = wanted() ?: return
                 if (!fed) { val i = c.dequeueInputBuffer(5_000); if (i >= 0) { val n = ex.readSampleData(c.getInputBuffer(i)!!, 0); if (n < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true } else { c.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() } } }
-                val o = c.dequeueOutputBuffer(info, 5_000); if (o < 0) { check(++idle < 1000) { "il decodificatore non risponde" }; continue }; idle = 0
-                if (info.size > 0 && info.presentationTimeUs >= t * 1000 - half) { val b = checkNotNull(c.getOutputImage(o)) { "formato chiuso" }.use { rgb(it, c.getOutputFormat(o), turn, max(tw, th)) }; last = b; while (true) { val w = wanted() ?: break; if (info.presentationTimeUs < w * 1000 - half) break; give(b) } }
+                val o = c.dequeueOutputBuffer(info, 5_000); if (o < 0) { check(++idle < 1000) { tr("il decodificatore non risponde") }; continue }; idle = 0
+                if (info.size > 0 && info.presentationTimeUs >= t * 1000 - half) { val b = checkNotNull(c.getOutputImage(o)) { tr("formato chiuso") }.use { rgb(it, c.getOutputFormat(o), turn, max(tw, th)) }; last = b; while (true) { val w = wanted() ?: break; if (info.presentationTimeUs < w * 1000 - half) break; give(b) } }
                 c.releaseOutputBuffer(o, false)
                 // Gli istanti oltre l'ultimo fotogramma prendono l'ultimo.
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { val b = checkNotNull(last) { "nessun fotogramma" }; while (wanted() != null) give(b); return } }
+                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { val b = checkNotNull(last) { tr("nessun fotogramma") }; while (wanted() != null) give(b); return } }
         } finally { ex.release(); codec?.let { runCatching { it.stop() }; it.release() } } }
 
     /** Da luminanza e colore a RGB, con le regole dichiarate dal video. Se serve più piccolo si fa la media di quadrati di pixel. */
@@ -75,7 +76,7 @@ class Film(private val ctx: Context, private val uri: Uri) : AutoCloseable {
 
 /** Un PDF da sfogliare: [fd] deve permettere di saltare avanti e indietro. */
 class Booklet(private val fd: ParcelFileDescriptor) : AutoCloseable {
-    private val r = try { PdfRenderer(fd) } catch (e: SecurityException) { fd.close(); error("il PDF è protetto da una password") } catch (e: Throwable) { fd.close(); throw e }
+    private val r = try { PdfRenderer(fd) } catch (e: SecurityException) { fd.close(); error(tr("il PDF è protetto da una password")) } catch (e: Throwable) { fd.close(); throw e }
     val count = r.pageCount
     /** Misure della prima pagina, in punti tipografici. */
     val size: Pair<Int, Int> = r.openPage(0).use { it.width to it.height }

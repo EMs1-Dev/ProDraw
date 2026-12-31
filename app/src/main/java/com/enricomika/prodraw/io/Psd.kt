@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.engine.Blend
 import com.enricomika.prodraw.engine.Doc
 import com.enricomika.prodraw.engine.Gamut
@@ -71,7 +72,7 @@ object Psd {
         val ls = ArrayList<L>()
         if (d.backgroundVisible) {
             fun solid(v: Int): ByteArray { val p = Plane(d.h); val r = ByteArray(d.w * d.depth / 8) { v.toByte() }; for (y in 0 until d.h) p.row(y, r); return p.bytes() }
-            ls += L("Sfondo", "norm", 255, false, true, false, listOf(-1 to solid(255), 0 to solid(d.background shr 16), 1 to solid(d.background shr 8), 2 to solid(d.background)), false)
+            ls += L(tr("Sfondo"), "norm", 255, false, true, false, listOf(-1 to solid(255), 0 to solid(d.background shr 16), 1 to solid(d.background shr 8), 2 to solid(d.background)), false)
         }
         // Un gruppo è racchiuso tra due livelli vuoti: il segnaposto di chiusura sotto, il nome sopra.
         val none = listOf(-1, 0, 1, 2).map { it to ByteArray(2) }
@@ -122,28 +123,28 @@ object Psd {
     fun read(b: ByteBuffer, maxSide: Int, deepOk: Boolean, room: (Int, Int, Int) -> Int, made: (Tile) -> Unit = {}, cmyk: (FloatArray) -> Int): Result {
         fun str(n: Int) = ByteArray(n).also { b.get(it) }.let { String(it, Charsets.ISO_8859_1) }
         fun u16() = b.short.toInt() and 0xFFFF
-        check(b.remaining() > 26 && str(4) == "8BPS") { "Non è un file PSD" }
-        val psb = when (b.short.toInt()) { 1 -> false; 2 -> true; else -> error("Versione PSD sconosciuta") }
+        check(b.remaining() > 26 && str(4) == "8BPS") { tr("Non è un file PSD") }
+        val psb = when (b.short.toInt()) { 1 -> false; 2 -> true; else -> error(tr("Versione PSD sconosciuta")) }
         fun len() = if (psb) b.long else b.int.toLong() and 0xFFFFFFFFL
         b.position(b.position() + 6); val channels = u16(); val h = b.int; val w = b.int; val depth = u16(); val mode = u16()
-        check(w in 1..maxSide && h in 1..maxSide) { "La tela è $w × $h pixel: qui si arriva a $maxSide per lato" }
-        check(depth == 8 || depth == 16) { "I file a $depth bit per canale non sono supportati" }
-        check(mode == 1 || mode == 3 || mode == 4) { "Il file non è in RGB, CMYK o scala di grigi" }
-        fun skip(n: Long) { check(n >= 0 && b.position() + n <= b.limit()) { "File incompleto" }; b.position((b.position() + n).toInt()) }
+        check(w in 1..maxSide && h in 1..maxSide) { tr("La tela è %1 × %2 pixel: qui si arriva a %3 per lato", w, h, maxSide) }
+        check(depth == 8 || depth == 16) { tr("I file a %1 bit per canale non sono supportati", depth) }
+        check(mode == 1 || mode == 3 || mode == 4) { tr("Il file non è in RGB, CMYK o scala di grigi") }
+        fun skip(n: Long) { check(n >= 0 && b.position() + n <= b.limit()) { tr("File incompleto") }; b.position((b.position() + n).toInt()) }
         skip(b.int.toLong() and 0xFFFFFFFFL)
         var dpi = 300; var p3 = false; var profile: String? = null; var icc: Matrix3? = null; val notes = ArrayList<String>()
-        val resEnd = b.int + b.position(); check(resEnd in 0..b.limit()) { "File incompleto" }
+        val resEnd = b.int + b.position(); check(resEnd in 0..b.limit()) { tr("File incompleto") }
         while (b.position() + 12 <= resEnd) { b.int; val id = u16(); val nl = b.get().toInt() and 255; skip((nl + if (nl % 2 == 0) 1 else 0).toLong()); val n = b.int; val at = b.position(); if (n < 0 || at + n > resEnd) break
             if (id == 1005 && n >= 4) dpi = (b.getInt(at) ushr 16).coerceIn(1, 2400)
-            if (id == 1039 && n > 128) { val raw = ByteArray(n).also { b.position(at); b.get(it) }; val t = String(raw, Charsets.ISO_8859_1).replace("\u0000", ""); p3 = "Display P3" in t
-                if (mode == 3 && !p3 && "sRGB" !in t) { icc = runCatching { Matrix3.parse(raw) }.getOrNull(); if (icc == null) profile = (Regex("Adobe RGB[ \\w()]*|ProPhoto[ \\w]*|Rec\\.? ?2020").find(t) ?: Regex("[A-Z][\\w ().-]{3,40}").find(t.drop(132)))?.value?.trim() ?: "sconosciuto" else p3 = icc!!.wide } }
+            if (id == 1039 && n > 128) { val raw = ByteArray(n).also { b.position(at); b.get(it) }; val t = String(raw, Charsets.ISO_8859_1).replace("\u0000", ""); p3 = tr("Display P3") in t
+                if (mode == 3 && !p3 && "sRGB" !in t) { icc = runCatching { Matrix3.parse(raw) }.getOrNull(); if (icc == null) profile = (Regex("Adobe RGB[ \\w()]*|ProPhoto[ \\w]*|Rec\\.? ?2020").find(t) ?: Regex("[A-Z][\\w ().-]{3,40}").find(t.drop(132)))?.value?.trim() ?: com.enricomika.prodraw.tr("sconosciuto") else p3 = icc!!.wide } }
             b.position(minOf(resEnd, at + n + n % 2)) }
         b.position(resEnd)
-        if (profile != null) notes += "il profilo colore del file ($profile) non è tra quelli supportati, quindi i colori possono risultare un po' diversi"
-        val space = if (p3) Space.P3 else Space.SRGB; val deep = depth == 16 && deepOk; if (depth == 16 && !deep) notes += "aperto a 8 bit per canale: la GPU non arriva a 16"
+        if (profile != null) notes += tr("il profilo colore del file (%1) non è tra quelli supportati, quindi i colori possono risultare un po' diversi", profile)
+        val space = if (p3) Space.P3 else Space.SRGB; val deep = depth == 16 && deepOk; if (depth == 16 && !deep) notes += tr("aperto a 8 bit per canale: la GPU non arriva a 16")
         val shell = Doc(w, h, emptyList(), 0, dpi = dpi, space = space, depth = if (deep) 16 else 8); val conv = Conv(mode, depth, if (mode == 4) Inks(cmyk) else null, icc, made)
 
-        val lmLen = len(); val lmEnd = b.position() + lmLen; check(lmLen >= 0 && lmEnd <= b.limit()) { "File incompleto" }; val recs = ArrayList<Rec>()
+        val lmLen = len(); val lmEnd = b.position() + lmLen; check(lmLen >= 0 && lmEnd <= b.limit()) { tr("File incompleto") }; val recs = ArrayList<Rec>()
         if (lmLen > 0) {
             val n = len(); val at = b.position(); if (n > 0) recs += records(b, psb); b.position(at); skip(n)
             if (b.position() + 4 <= lmEnd) { skip(b.int.toLong() and 0xFFFFFFFFL)
@@ -159,29 +160,29 @@ object Psd {
             val op = r.op / 255f * (r.fill / 255f); val vis = r.flags and 2 == 0
             when {
                 r.section == 3 -> open += id++
-                r.section == 1 || r.section == 2 -> { val g = open.removeLastOrNull() ?: id++; groups += Group(g, r.name.ifBlank { "Gruppo" }, open.lastOrNull() ?: 0, vis, op, if (r.blend == "pass") null else blend(r.blend), r.section == 1) }
+                r.section == 1 || r.section == 2 -> { val g = open.removeLastOrNull() ?: id++; groups += Group(g, r.name.ifBlank { tr("Gruppo") }, open.lastOrNull() ?: 0, vis, op, if (r.blend == "pass") null else blend(r.blend), r.section == 1) }
                 r.adjust -> lost++
                 else -> {
                     val solid = r.solid?.let { c -> icc?.color(c) ?: c }; val type = r.type?.let { t -> runCatching { text(t, r.r) { c -> icc?.color(c) ?: c } }.getOrNull() }; if (type != null) written++
                     if (k == 0 && vis && op == 1f && r.mr == null && recs.count { it.section == 0 && !it.adjust } > 1) { val u = solid ?: conv.uniform(r.planes, r.r, w, h); if (u != null) { bg = u; r.planes.clear(); continue } }
                     val tiles = if (solid != null) fill(shell, solid) else conv.tiles(shell, r.planes, r.r); val mr = r.mr; val mp = r.planes[-2]
                     val mask = if (mr != null && (mp != null || r.mDef == 0)) maskTiles(shell, mp, mr, r.mDef, depth) else null; r.planes.clear(); mask?.forEach { t -> if (t != null) made(t) }
-                    layers += Layer(id++, r.name.ifBlank { "Livello $id" }, tiles, vis, op, blend(r.blend), r.flags and 1 != 0 && !r.locked, r.clip, false, mask, !r.mOff, open.lastOrNull() ?: 0, r.locked, text = type)
+                    layers += Layer(id++, r.name.ifBlank { tr("Livello %1", id) }, tiles, vis, op, blend(r.blend), r.flags and 1 != 0 && !r.locked, r.clip, false, mask, !r.mOff, open.lastOrNull() ?: 0, r.locked, text = type)
                 }
             }
         }
-        if (lost > 0) notes += if (lost == 1) "un livello di regolazione è stato saltato" else "$lost livelli di regolazione sono stati saltati"
-        if (fx > 0 && !many) notes += if (fx == 1) "un livello ha effetti (ombre, contorni…) che non sono stati ripresi" else "$fx livelli hanno effetti (ombre, contorni…) che non sono stati ripresi"
-        if (written > 0) notes += "le scritte restano come nell'originale finché non le modifichi: a quel punto prendono un carattere di ProDraw"
+        if (lost > 0) notes += if (lost == 1) tr("un livello di regolazione è stato saltato") else tr("%1 livelli di regolazione sono stati saltati", lost)
+        if (fx > 0 && !many) notes += if (fx == 1) tr("un livello ha effetti (ombre, contorni…) che non sono stati ripresi") else tr("%1 livelli hanno effetti (ombre, contorni…) che non sono stati ripresi", fx)
+        if (written > 0) notes += tr("le scritte restano come nell'originale finché non le modifichi: a quel punto prendono un carattere di ProDraw")
         b.position(lmEnd.toInt())
         if (layers.isEmpty() || many) {
-            if (many) notes.add(0, "i livelli sono ${recs.count { it.section == 0 }}, troppi per questo dispositivo: ho aperto l'immagine unita")
-            check(b.remaining() > 2) { "Nel file non ci sono immagini" }
+            if (many) notes.add(0, tr("i livelli sono %1, troppi per questo dispositivo: ho aperto l'immagine unita", recs.count { it.section == 0 }))
+            check(b.remaining() > 2) { tr("Nel file non ci sono immagini") }
             val comp = u16(); val all = IRect(0, 0, w, h); val n = channels.coerceAtMost(if (mode == 4) 5 else if (mode == 1) 2 else 4); val bs = depth / 8; val planes = HashMap<Int, ByteArray>(); val color = if (mode == 1) 1 else if (mode == 4) 4 else 3
             if (comp == 0) for (c in 0 until n) planes[if (c < color) c else -1] = ByteArray(w * h * bs).also { b.get(it) }
             else if (comp == 1) { val counts = IntArray(channels * h) { if (psb) b.int else u16() }; for (c in 0 until n) { val o = ByteArray(w * h * bs); for (y in 0 until h) { val e = b.position() + counts[c * h + y]; unpack(b, o, y * w * bs, w * bs, e); b.position(e) }; planes[if (c < color) c else -1] = o } }
-            else error("Immagine compressa in un modo non supportato")
-            return Result(shell.copy(layers = listOf(Layer(1, "Immagine", conv.tiles(shell, planes, all))), activeId = 1, backgroundVisible = false), notes)
+            else error(tr("Immagine compressa in un modo non supportato"))
+            return Result(shell.copy(layers = listOf(Layer(1, tr("Immagine"), conv.tiles(shell, planes, all))), activeId = 1, backgroundVisible = false), notes)
         }
         return Result(shell.copy(layers = layers, activeId = layers.last().id, groups = groups, background = bg ?: -1, backgroundVisible = bg != null).normalized(), notes)
     }
@@ -194,10 +195,10 @@ object Psd {
         fun rect(): IRect { val t = b.int; val l = b.int; val bt = b.int; val r = b.int; return IRect(l, t, r, bt) }
         val out = ArrayList<Rec>(); val n = Math.abs(b.short.toInt())
         for (i in 0 until n) {
-            val r = Rec(rect()); check(r.r.w in 0..300_000 && r.r.h in 0..300_000) { "Livello danneggiato" }; val nc = b.short.toInt(); check(nc in 0..56) { "Livello danneggiato" }
+            val r = Rec(rect()); check(r.r.w in 0..300_000 && r.r.h in 0..300_000) { tr("Livello danneggiato") }; val nc = b.short.toInt(); check(nc in 0..56) { tr("Livello danneggiato") }
             for (c in 0 until nc) r.ch += b.short.toInt() to if (psb) b.long else b.int.toLong() and 0xFFFFFFFFL
             str(4); r.blend = str(4); r.op = b.get().toInt() and 255; r.clip = b.get().toInt() != 0; r.flags = b.get().toInt(); b.get()
-            val ex = b.int; val end = b.position() + ex; check(ex >= 0 && end <= b.limit()) { "File incompleto" }
+            val ex = b.int; val end = b.position() + ex; check(ex >= 0 && end <= b.limit()) { tr("File incompleto") }
             val ml = b.int; val mAt = b.position(); if (ml >= 18) { r.mr = rect(); r.mDef = b.get().toInt() and 255; r.mOff = b.get().toInt() and 2 != 0 }; b.position(mAt + ml)
             b.position(b.int + b.position()); val nl = b.get().toInt() and 255; r.name = str(nl); b.position(b.position() + (4 - (nl + 1) % 4) % 4)
             while (b.position() + 12 <= end) { val sig = str(4); if (sig != "8BIM" && sig != "8B64") break; val key = str(4); val l = if (psb && key in WIDE) b.long.toInt() else b.int; val at = b.position(); if (l < 0 || at + l > end) break
@@ -213,7 +214,7 @@ object Psd {
                 b.position(minOf(end, at + l + l % 2)) }
             b.position(end); out += r
         }
-        for (r in out) for ((id, l) in r.ch) { val at = b.position(); check(l >= 0 && at + l <= b.limit()) { "File incompleto" }
+        for (r in out) for ((id, l) in r.ch) { val at = b.position(); check(l >= 0 && at + l <= b.limit()) { tr("File incompleto") }
             val q = if (id == -2) r.mr ?: IRect.EMPTY else r.r; if (id >= -2 && id < 5 && l > 2 && !q.isEmpty && r.section == 0) r.at[id] = at to (at + l).toInt(); b.position((at + l).toInt()) }
         return out
     }
@@ -245,14 +246,14 @@ object Psd {
         while (x < n && b.position() < end) { val c = b.get().toInt(); if (c >= 0) { val k = minOf(c + 1, n - x); b.get(o, at + x, k); x += k } else if (c != -128) { val v = b.get(); val k = minOf(1 - c, n - x); java.util.Arrays.fill(o, at + x, at + x + k, v); x += k } } }
 
     private fun plane(b: ByteBuffer, w: Int, h: Int, bs: Int, psb: Boolean, end: Int): ByteArray {
-        check(w.toLong() * h * bs < 1L shl 29) { "Livello troppo grande" }; val row = w * bs; val o = ByteArray(row * h)
+        check(w.toLong() * h * bs < 1L shl 29) { tr("Livello troppo grande") }; val row = w * bs; val o = ByteArray(row * h)
         when (val c = b.short.toInt()) {
             0 -> b.get(o)
-            1 -> { val counts = IntArray(h) { if (psb) b.int else b.short.toInt() and 0xFFFF }; for (y in 0 until h) { val e = b.position() + counts[y]; check(e <= end) { "Livello danneggiato" }; unpack(b, o, y * row, row, e); b.position(e) } }
+            1 -> { val counts = IntArray(h) { if (psb) b.int else b.short.toInt() and 0xFFFF }; for (y in 0 until h) { val e = b.position() + counts[y]; check(e <= end) { tr("Livello danneggiato") }; unpack(b, o, y * row, row, e); b.position(e) } }
             2, 3 -> { val z = ByteArray(end - b.position()).also { b.get(it) }; val i = Inflater(); i.setInput(z); var n = 0; while (n < o.size) { val k = i.inflate(o, n, o.size - n); if (k == 0 && (i.finished() || i.needsInput())) break; n += k }; i.end()
                 if (c == 3) for (y in 0 until h) { val s = y * row; if (bs == 1) for (x in 1 until w) o[s + x] = (o[s + x] + o[s + x - 1]).toByte()
                     else for (x in 1 until w) { val k = s + x * 2; val v = (((o[k].toInt() and 255) shl 8) or (o[k + 1].toInt() and 255)) + (((o[k - 2].toInt() and 255) shl 8) or (o[k - 1].toInt() and 255)); o[k] = (v ushr 8).toByte(); o[k + 1] = v.toByte() } } }
-            else -> error("Livello compresso in un modo non supportato") }
+            else -> error(tr("Livello compresso in un modo non supportato")) }
         return o
     }
 

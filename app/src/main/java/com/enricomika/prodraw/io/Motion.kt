@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -150,7 +151,8 @@ class Yuv(private val w: Int, private val h: Int, private val old: Boolean = fal
 }
 
 /** Quanto pesa un video: moltiplica i dati al secondo. */
-enum class FilmQuality(val label: String, val k: Float) { LIGHT("Leggera", .4f), GOOD("Buona", 1f), BEST("Massima", 2.5f) }
+enum class FilmQuality(val raw: String, val k: Float) { LIGHT("Leggera", .4f), GOOD("Buona", 1f), BEST("Massima", 2.5f);
+    val label get() = tr(raw) }
 
 /** Video H.264 o, con [light], HEVC: metà dei dati a parità di resa, ma non si apre ovunque. Usa il codificatore del dispositivo; se non sa fare HEVC di questa misura si torna a H.264, e [light] diventa falso. I pixel arrivano come YUV: niente superfici, quindi funziona da qualsiasi thread. */
 class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = FilmQuality.GOOD, light: Boolean = false) : MotionWriter {
@@ -175,14 +177,14 @@ class Mp4(file: File, private val fps: Int, private val quality: FilmQuality = F
                 val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(f) ?: continue; f.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 val c = MediaCodec.createByCodecName(name); if (runCatching { c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); c.start() }.isFailure) { c.release(); continue }
                 yuv = Yuv(w, h); codec = c; light = hevc; return c } }
-        error("Questo dispositivo non sa creare video") }
+        error(tr("Questo dispositivo non sa creare video")) }
 
     private fun drain(c: MediaCodec, wait: Long = 0): Boolean { while (true) { val i = c.dequeueOutputBuffer(info, wait)
         if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(c.outputFormat); mux.start() } else if (i < 0) return false
         else { if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0) mux.writeSampleData(track, c.getOutputBuffer(i)!!, info); c.releaseOutputBuffer(i, false); if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true } } }
 
-    override fun finish() { val c = codec ?: error("Nessun fotogramma"); var i: Int; do { drain(c); i = c.dequeueInputBuffer(20_000) } while (i < 0); c.queueInputBuffer(i, 0, 0, n * 1_000_000 / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-        val t0 = System.nanoTime(); while (!drain(c, 20_000)) check(System.nanoTime() - t0 < 20_000_000_000) { "Il codificatore non risponde" }; mux.stop(); done = true }
+    override fun finish() { val c = codec ?: error(tr("Nessun fotogramma")); var i: Int; do { drain(c); i = c.dequeueInputBuffer(20_000) } while (i < 0); c.queueInputBuffer(i, 0, 0, n * 1_000_000 / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        val t0 = System.nanoTime(); while (!drain(c, 20_000)) check(System.nanoTime() - t0 < 20_000_000_000) { tr("Il codificatore non risponde") }; mux.stop(); done = true }
     override fun close() { codec?.let { runCatching { it.stop() }; it.release() }; codec = null; runCatching { mux.release() } }
 
     companion object { /** Il dispositivo ha un codificatore HEVC? */ val hasLight by lazy { runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { c -> c.isEncoder && c.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, true) } } }.getOrDefault(false) } }

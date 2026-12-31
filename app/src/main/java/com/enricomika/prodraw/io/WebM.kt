@@ -25,7 +25,7 @@ class WebM(private val file: File, private val fps: Int) : MotionWriter {
         fun drain(wait: Long = 0): Boolean { while (true) { val i = c.dequeueOutputBuffer(info, wait); if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue; if (i < 0) return false
             if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0) { val b = c.getOutputBuffer(i)!!; b.position(info.offset); b.limit(info.offset + info.size); out += Packet(info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0, ByteArray(info.size).also { b.get(it) }) }
             c.releaseOutputBuffer(i, false); if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true } }
-        fun end(us: Long) { var i: Int; do { drain(); i = c.dequeueInputBuffer(20_000) } while (i < 0); c.queueInputBuffer(i, 0, 0, us, MediaCodec.BUFFER_FLAG_END_OF_STREAM); val t0 = System.nanoTime(); while (!drain(20_000)) check(System.nanoTime() - t0 < 20_000_000_000) { "Il codificatore non risponde" } }
+        fun end(us: Long) { var i: Int; do { drain(); i = c.dequeueInputBuffer(20_000) } while (i < 0); c.queueInputBuffer(i, 0, 0, us, MediaCodec.BUFFER_FLAG_END_OF_STREAM); val t0 = System.nanoTime(); while (!drain(20_000)) check(System.nanoTime() - t0 < 20_000_000_000) { com.enricomika.prodraw.tr("Il codificatore non risponde") } }
         fun release() { runCatching { c.stop() }; c.release() } }
 
     private var color: Encoder? = null; private var alpha: Encoder? = null; private var w = 0; private var h = 0; private var n = 0L; private lateinit var yuv: Yuv; private lateinit var veil: Yuv
@@ -44,7 +44,7 @@ class WebM(private val file: File, private val fps: Int) : MotionWriter {
                 return if (runCatching { c.configure(m, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); c.start() }.isFailure) { c.release(); null } else Encoder(c) }
             val area = w.toLong() * h * fps; val a = make(area / 7) ?: continue; val b = make(area / 12); if (b == null) { a.release(); continue }
             color = a; alpha = b; vp9 = mime == MediaFormat.MIMETYPE_VIDEO_VP9; yuv = Yuv(w, h, true); veil = Yuv(w, h); head(); return }
-        error("Questo dispositivo non sa creare video WebM") }
+        error(com.enricomika.prodraw.tr("Questo dispositivo non sa creare video WebM")) }
 
     /** Mette insieme i fotogrammi pronti da entrambe le parti. */
     private fun pair() { val a = color!!.out; val b = alpha!!.out
@@ -77,7 +77,7 @@ class WebM(private val file: File, private val fps: Int) : MotionWriter {
         last = ms }
     private fun flush() { cluster?.let { f.write(Ebml.item(0x1F43B675, it.toByteArray())) }; cluster = null }
 
-    override fun finish() { val a = color ?: error("Nessun fotogramma"); val end = n * 1_000_000 / fps; a.end(end); alpha!!.end(end); pair(); check(last >= 0) { "nessun fotogramma compresso" }; flush()
+    override fun finish() { val a = color ?: error(com.enricomika.prodraw.tr("Nessun fotogramma")); val end = n * 1_000_000 / fps; a.end(end); alpha!!.end(end); pair(); check(last >= 0) { com.enricomika.prodraw.tr("nessun fotogramma compresso") }; flush()
         val cue = f.filePointer - body; f.write(Ebml.item(0x1C53BB6B, cues.fold(ByteArray(0)) { s, (t, at) -> s + Ebml.item(0xBB, Ebml.item(0xB3, Ebml.int(t)) + Ebml.item(0xB7, Ebml.item(0xF7, Ebml.int(1)) + Ebml.item(0xF1, Ebml.int(at)))) }))
         val all = f.filePointer - body; f.seek(sizeAt); f.write(Ebml.long(all)); f.seek(seekAt); f.write(seek(infoAt, tracksAt, cue)); f.seek(lengthAt); f.writeDouble(n * 1000.0 / fps) }
     override fun close() { color?.release(); alpha?.release(); color = null; alpha = null; runCatching { f.close() } }

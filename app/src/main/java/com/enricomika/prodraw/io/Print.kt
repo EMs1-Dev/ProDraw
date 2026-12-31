@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.graphics.Bitmap
 import com.enricomika.prodraw.engine.Doc
 import com.enricomika.prodraw.engine.Gamut
@@ -13,7 +14,8 @@ import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 
 /** Quanto si comprimono le immagini dentro un PDF. [jpeg] nullo: nessuna perdita. */
-enum class PdfQuality(val label: String, val note: String, val jpeg: Int?) { GOOD("Buona", "File leggero, da leggere sullo schermo o spedire", 75), BETTER("Migliore", "Le perdite non si vedono a occhio nudo", 93), BEST("Massima", "Ogni pixel resta com'è: per la stampa, ma pesa di più", null) }
+enum class PdfQuality(val raw: String, private val hint: String, val jpeg: Int?) { GOOD("Buona", "File leggero, da leggere sullo schermo o spedire", 75), BETTER("Migliore", "Le perdite non si vedono a occhio nudo", 93), BEST("Massima", "Ogni pixel resta com'è: per la stampa, ma pesa di più", null);
+    val label get() = tr(raw); val note get() = tr(hint) }
 
 /** Formati per la stampa: TIFF e PDF con i pixel già in inchiostri. */
 object Print {
@@ -78,7 +80,7 @@ object Print {
             obj(me + 1, "", st.indices.joinToString("\n") { i -> "q ${n(w * k)} 0 0 ${n(tall(i) * k)} 0 ${n((h - i * ROWS - tall(i)) * k)} cm /I$i Do Q" }.toByteArray())
             st.forEachIndexed { i, s -> obj(me + 2 + i, "/Type /XObject /Subtype /Image /Width $w /Height ${tall(i)} /BitsPerComponent 8 /ColorSpace [/ICCBased 3 0 R] /Filter /FlateDecode", s) } }
 
-        fun finish() { check(pages.isNotEmpty()) { "nessuna pagina" }; obj(2, "/Type /Pages /Kids [${pages.joinToString(" ") { "$it 0 R" }}] /Count ${pages.size}")
+        fun finish() { check(pages.isNotEmpty()) { tr("nessuna pagina") }; obj(2, "/Type /Pages /Kids [${pages.joinToString(" ") { "$it 0 R" }}] /Count ${pages.size}")
             val x = at; txt("xref\n0 ${pos.size + 1}\n0000000000 65535 f \n"); pos.forEach { txt("%010d 00000 n \n".format(java.util.Locale.ROOT, it)) }
             txt("trailer\n<< /Size ${pos.size + 1} /Root 1 0 R${if (info > 0) " /Info $info 0 R" else ""} >>\nstartxref\n$x\n%%EOF\n"); out.flush() }
     }

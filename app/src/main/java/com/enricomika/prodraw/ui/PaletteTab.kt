@@ -61,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.engine.V
 import com.enricomika.prodraw.io.Palette
@@ -104,24 +105,24 @@ internal fun PaletteTab(ed: Editor, scroll: ScrollState, share: (java.io.File, S
     fun drag(s: Spot, p: Offset) { if (away[0]) return; val a = now.getOrNull(s.pal) ?: return
         // Una tavolozza portata fuori dal pannello diventa un file da lasciare in un'altra app.
         if (s.i < 0 && leaves(places.view, p, view)) { val l = bunch(s.pal).sorted().mapNotNull(now::getOrNull).filter { it.colors.isNotEmpty() }; if (l.isNotEmpty()) { away[0] = true; held = null; ed.ghost = null; start(view, ed.bundle(l, paletteShadow(l.flatMap { it.colors }.map(ed::fromShared)))); return } }
-        held = s; at = p; ed.ghostTint = a.colors.getOrNull(s.i)?.let(ed::fromShared); ed.ghost = V(p.x, p.y) to if (s.i >= 0) a.label(s.i) else bunch(s.pal).size.let { if (it > 1) "$it tavolozze" else a.name.ifBlank { "Tavolozza" } } }
+        held = s; at = p; ed.ghostTint = a.colors.getOrNull(s.i)?.let(ed::fromShared); ed.ghost = V(p.x, p.y) to if (s.i >= 0) a.label(s.i) else bunch(s.pal).size.let { if (it > 1) tr("%1 tavolozze", it) else a.name.ifBlank { tr("Tavolozza") } } }
     fun drop(ok: Boolean) { val h = held; val l = land; held = null; ed.ghost = null; ed.ghostTint = null; if (away[0]) { away[0] = false; return }; if (!ok || h == null || l == null) return
         if (h.i < 0) { val g = bunch(h.pal); if (g.size > 1) ed.movePalettes(g, l.pal) else ed.movePalette(h.pal, l.pal); stop() } else ed.moveSwatch(h.pal, h.i, l.pal, l.i) }
     DisposableEffect(Unit) { onDispose { ed.ghost = null; ed.ghostTint = null } }
 
     Column(Modifier.fillMaxWidth().onGloballyPositioned { c -> places.view = c.parentLayoutCoordinates?.boundsInRoot() ?: c.boundsInRoot() }, Arrangement.spacedBy(10.dp)) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip("Nuova", icon = Icons.Plus) { ed.updatePalettes(listOf(Palette("Nuova", listOf(cur))) + ed.palettes) }
-            Chip("Da file", icon = Icons.Save) { files.launch(arrayOf("*/*")) }
-            Chip("Da una foto", icon = Icons.Image) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            Chip("Dalla fotocamera", icon = Icons.Camera) { ed.takePhoto(true) }
-            Chip("Con i nomi", named, Icons.Text) { ed.prefs = ed.prefs.copy(swatchNames = !named) }
-            if (all.size > 1) Chip("Scegli", many, Icons.Check) { if (many) stop() else many = true } }
+            Chip(tr("Nuova"), icon = Icons.Plus) { ed.updatePalettes(listOf(Palette(tr("Nuova"), listOf(cur))) + ed.palettes) }
+            Chip(tr("Da file"), icon = Icons.Save) { files.launch(arrayOf("*/*")) }
+            Chip(tr("Da una foto"), icon = Icons.Image) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            Chip(tr("Dalla fotocamera"), icon = Icons.Camera) { ed.takePhoto(true) }
+            Chip(tr("Con i nomi"), named, Icons.Text) { ed.prefs = ed.prefs.copy(swatchNames = !named) }
+            if (all.size > 1) Chip(tr("Scegli"), many, Icons.Check) { if (many) stop() else many = true } }
         if (many) { val some = picked.isNotEmpty()
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(if (!some) "Tocca le tavolozze da scegliere" else if (picked.size == 1) "1 scelta" else "${picked.size} scelte", Modifier.weight(1f).padding(start = 6.dp), fontSize = 13.sp, color = skin.dim); if (picked.size < all.size) Chip("Tutte") { picked = all.indices.toSet() } }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(if (!some) tr("Tocca le tavolozze da scegliere") else if (picked.size == 1) tr("1 scelta") else tr("%1 scelte", picked.size), Modifier.weight(1f).padding(start = 6.dp), fontSize = 13.sp, color = skin.dim); if (picked.size < all.size) Chip(tr("Tutte")) { picked = all.indices.toSet() } }
             if (some) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { val l = picked.sorted().mapNotNull(all::getOrNull)
-                Chip("Condividi", icon = Icons.Share, enabled = l.any { it.colors.isNotEmpty() }) { ed.exportPalettes(l.filter { it.colors.isNotEmpty() }, share) }; Chip("Elimina", icon = Icons.Trash, danger = true) { sure = true } } }
-        if (sure) Sure(if (picked.size == 1) "Eliminare la tavolozza?" else "Eliminare ${picked.size} tavolozze?", "Non si potranno recuperare.", "Elimina", { sure = false }) { val g = picked; stop(); ed.updatePalettes(ed.palettes.filterIndexed { k, _ -> k !in g }) }
+                Chip(tr("Condividi"), icon = Icons.Share, enabled = l.any { it.colors.isNotEmpty() }) { ed.exportPalettes(l.filter { it.colors.isNotEmpty() }, share) }; Chip(tr("Elimina"), icon = Icons.Trash, danger = true) { sure = true } } }
+        if (sure) Sure(if (picked.size == 1) tr("Eliminare la tavolozza?") else tr("Eliminare %1 tavolozze?", picked.size), tr("Non si potranno recuperare."), tr("Elimina"), { sure = false }) { val g = picked; stop(); ed.updatePalettes(ed.palettes.filterIndexed { k, _ -> k !in g }) }
         all.forEachIndexed { i, p -> key(i) { val me = Spot(i); val l = land; val moving = held; val pal = moving != null && moving.i < 0; var menu by remember { mutableStateOf(false) }
             val line = skin.accent; val top = pal && l?.pal == i; val end = pal && l?.pal == all.size && i == all.lastIndex
             Column(Modifier.fillMaxWidth().onGloballyPositioned { places.put(me, it) }.alpha(if (pal && i in bunch(moving!!.pal)) .4f else 1f)
@@ -130,25 +131,25 @@ internal fun PaletteTab(ed: Editor, scroll: ScrollState, share: (java.io.File, S
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     run { var o by remember { mutableStateOf(Offset.Zero) }
                         Box(Modifier.onGloballyPositioned { o = it.positionInRoot() }.pointerInput(i) { detectDragGestures(onDragStart = { drag(me, o + it) }, onDragEnd = { drop(true) }, onDragCancel = { drop(false) }) { c, _ -> c.consume(); drag(me, o + c.position) } }.size(26.dp, 34.dp), Alignment.CenterStart) { Icon(Icons.Grip, null, Modifier.size(18.dp), tint = skin.dim) } }
-                    BasicTextField(p.name, { n -> upd(i) { it.copy(name = n) } }, Modifier.weight(1f).padding(start = 4.dp), textStyle = TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = SolidColor(skin.accent))
-                    if (many) PillButton(Icons.Check, "Scegli “${p.name}”", i in picked, size = 34.dp) { picked = if (i in picked) picked - i else picked + i }
+                    var typed by remember(i) { mutableStateOf<String?>(null) }; BasicTextField(typed ?: com.enricomika.prodraw.brush.shown(p.name), { n -> typed = n; upd(i) { it.copy(name = n) } }, Modifier.weight(1f).padding(start = 4.dp), textStyle = TextStyle(color = skin.text, fontSize = 15.sp), singleLine = true, cursorBrush = SolidColor(skin.accent))
+                    if (many) PillButton(Icons.Check, tr("Scegli “%1”", com.enricomika.prodraw.brush.shown(p.name)), i in picked, size = 34.dp) { picked = if (i in picked) picked - i else picked + i }
                     else {
-                    PillButton(Icons.Pin, if (p.main) "Non mostrarla nelle altre schede" else "Mostrala in tutte le schede", p.main, size = 34.dp) { ed.choosePalette(i) }
-                    PillButton(Icons.Plus, "Aggiungi il colore attuale", size = 34.dp) { if (cur !in p.colors) upd(i) { it.plus(cur) } }
-                    Box { PillButton(Icons.More, "Altro su “${p.name}”", size = 34.dp) { menu = true }
+                    PillButton(Icons.Pin, if (p.main) tr("Non mostrarla nelle altre schede") else tr("Mostrala in tutte le schede"), p.main, size = 34.dp) { ed.choosePalette(i) }
+                    PillButton(Icons.Plus, tr("Aggiungi il colore attuale"), size = 34.dp) { if (cur !in p.colors) upd(i) { it.plus(cur) } }
+                    Box { PillButton(Icons.More, tr("Altro su “%1”", com.enricomika.prodraw.brush.shown(p.name)), size = 34.dp) { menu = true }
                         DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 210.dp)) {
-                            if (i > 0) MenuRow(Icons.Up, "Sposta su") { menu = false; ed.movePalette(i, i - 1) }; if (i < all.lastIndex) MenuRow(Icons.Down, "Sposta giù") { menu = false; ed.movePalette(i, i + 2) }; MenuRow(Icons.Copy, "Duplica") { menu = false; ed.copyPalette(i) }; MenuRow(Icons.Share, "Condividi") { menu = false; ed.exportPalettes(listOf(p), share) }
-                            MenuRow(Icons.Trash, "Elimina", danger = true) { menu = false; ed.updatePalettes(ed.palettes.filterIndexed { k, _ -> k != i }) } } } } } }
+                            if (i > 0) MenuRow(Icons.Up, tr("Sposta su")) { menu = false; ed.movePalette(i, i - 1) }; if (i < all.lastIndex) MenuRow(Icons.Down, tr("Sposta giù")) { menu = false; ed.movePalette(i, i + 2) }; MenuRow(Icons.Copy, tr("Duplica")) { menu = false; ed.copyPalette(i) }; MenuRow(Icons.Share, tr("Condividi")) { menu = false; ed.exportPalettes(listOf(p), share) }
+                            MenuRow(Icons.Trash, tr("Elimina"), danger = true) { menu = false; ed.updatePalettes(ed.palettes.filterIndexed { k, _ -> k != i }) } } } } } }
                 val swatch = @Composable { k: Int, m: Modifier -> Swatch(ed, p, k, named, cur, m, moving == Spot(i, k), moving != null && !pal && l == Spot(i, k), moving != null && !pal && l == Spot(i, k + 1) && k == p.colors.lastIndex,
                     { places.put(Spot(i, k), it) }, { drag(Spot(i, k), it) }, ::drop, { upd(i) { it.swap(k, cur) } }, { rename = Spot(i, k) }, { upd(i) { it.rename(k, "") } }, { upd(i) { it.minus(k) } }) }
                 if (named) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), maxItemsInEachRow = 3) { for (k in p.colors.indices) swatch(k, Modifier.weight(1f)); repeat((3 - p.colors.size % 3) % 3) { Box(Modifier.weight(1f)) } }
                 else FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { for (k in p.colors.indices) swatch(k, Modifier) }
-                if (p.colors.isEmpty()) Text("Vuota: aggiungi un colore con +, o trascinane qui uno da un'altra tavolozza.", Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, color = skin.dim)
+                if (p.colors.isEmpty()) Text(tr("Vuota: aggiungi un colore con +, o trascinane qui uno da un'altra tavolozza."), Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, color = skin.dim)
             }
         } }
-        Text("Tieni premuto un colore per sostituirlo, rinominarlo o toglierlo; senza alzare il dito lo sposti, anche in un'altra tavolozza. Trascinato subito di lato, fino al disegno, riempie: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Con la puntina una tavolozza si vede anche nelle altre schede. Dalla maniglia ☰ una tavolozza si riordina, o si porta fuori dal pannello per lasciarla in un'altra app; con Scegli se ne portano via più d'una, in un file solo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini.", fontSize = 12.sp, color = skin.dim)
+        Text(tr("Tieni premuto un colore per sostituirlo, rinominarlo o toglierlo; senza alzare il dito lo sposti, anche in un'altra tavolozza. Trascinato subito di lato, fino al disegno, riempie: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Con la puntina una tavolozza si vede anche nelle altre schede. Dalla maniglia ☰ una tavolozza si riordina, o si porta fuori dal pannello per lasciarla in un'altra app; con Scegli se ne portano via più d'una, in un file solo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini."), fontSize = 12.sp, color = skin.dim)
     }
-    rename?.let { s -> val p = all.getOrNull(s.pal); if (p == null || s.i !in p.colors.indices) rename = null else NameDialog("Nome del colore", p.label(s.i), { rename = null }) { n -> upd(s.pal) { if (n == it.label(s.i)) it else it.rename(s.i, n) } } }
+    rename?.let { s -> val p = all.getOrNull(s.pal); if (p == null || s.i !in p.colors.indices) rename = null else NameDialog(tr("Nome del colore"), p.label(s.i), { rename = null }) { n -> upd(s.pal) { if (n == it.label(s.i)) it else it.rename(s.i, n) } } }
 }
 
 /** I primi colori, da mostrare sotto il dito. */
@@ -162,13 +163,13 @@ private fun Swatch(ed: Editor, p: Palette, k: Int, named: Boolean, cur: Int, mod
     Box(modifier) {
         val m = Modifier.onGloballyPositioned(place).gapMark(before, after, skin.accent).holdDrag(k, { menu = true }, { menu = false }, drag, drop).swatch(ed, here).alpha(if (going) .35f else 1f)
         // Il menu e gli spostamenti, che col dito chiedono di tenere premuto e trascinare.
-        val moves = listOf(act("Altro su questo colore") { menu = true }, act("Sposta prima") { ed.moveSwatch(ed.palettes.indexOf(p), k, ed.palettes.indexOf(p), k - 1) }.takeIf { k > 0 }, act("Sposta dopo") { ed.moveSwatch(ed.palettes.indexOf(p), k, ed.palettes.indexOf(p), k + 2) }.takeIf { k < p.colors.lastIndex }).filterNotNull()
+        val moves = listOf(act(tr("Altro su questo colore")) { menu = true }, act(tr("Sposta prima")) { ed.moveSwatch(ed.palettes.indexOf(p), k, ed.palettes.indexOf(p), k - 1) }.takeIf { k > 0 }, act(tr("Sposta dopo")) { ed.moveSwatch(ed.palettes.indexOf(p), k, ed.palettes.indexOf(p), k + 2) }.takeIf { k < p.colors.lastIndex }).filterNotNull()
         val edge = Modifier.border(if (on) 2.dp else 1.dp, if (on) skin.accent else skin.line, shape)
         if (named) Column(m.fillMaxWidth().clip(shape).background(skin.pill).then(edge).clickable { ed.tellTint(here) }.semantics { chosen(on); customActions = moves }) { Box(Modifier.fillMaxWidth().height(44.dp).background(LocalPaint.current(here)))
             Text(label, Modifier.fillMaxWidth().height(tall(34.dp)).padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         else Box(m.size(32.dp).clip(shape).background(LocalPaint.current(here)).then(edge).clickable { ed.tellTint(here) }.semantics { contentDescription = label; chosen(on); customActions = moves })
         DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(horizontal = 8.dp).widthIn(min = 230.dp, max = 300.dp)) { fun go(f: () -> Unit) { menu = false; f() }
-            Label("$label · #%06X".format(c and 0xFFFFFF)); MenuRow(Icons.Swap, "Sostituisci con il colore attuale") { go(swap) }; MenuRow(Icons.Pencil, "Rinomina") { go(rename) }
-            if (p.given(k).isNotEmpty()) MenuRow(Icons.Reset, "Rimetti il nome automatico") { go(auto) }; MenuRow(Icons.Trash, "Togli dalla tavolozza", danger = true) { go(drop1) } } }
+            Label("$label · #%06X".format(c and 0xFFFFFF)); MenuRow(Icons.Swap, tr("Sostituisci con il colore attuale")) { go(swap) }; MenuRow(Icons.Pencil, tr("Rinomina")) { go(rename) }
+            if (p.given(k).isNotEmpty()) MenuRow(Icons.Reset, tr("Rimetti il nome automatico")) { go(auto) }; MenuRow(Icons.Trash, tr("Togli dalla tavolozza"), danger = true) { go(drop1) } } }
     }
 }

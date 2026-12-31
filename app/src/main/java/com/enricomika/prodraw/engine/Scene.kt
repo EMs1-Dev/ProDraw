@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -12,7 +13,7 @@ import kotlin.math.sin
  * Ciò che sta intorno al modello. [low] e [high] illuminano da sotto e da sopra, [floor] e [sky] sono quello che si vede riflesso,
  * [band] è la striscia dell'orizzonte (può togliere luce), [glow] un bagliore in direzione [at] (giro e altezza), largo [wide].
  */
-enum class Ambient(val label: String, internal val low: FloatArray, internal val high: FloatArray, internal val floor: FloatArray, internal val sky: FloatArray, internal val band: FloatArray, internal val glow: FloatArray, internal val at: Pair<Float, Float>, internal val wide: Float) {
+enum class Ambient(val raw: String, internal val low: FloatArray, internal val high: FloatArray, internal val floor: FloatArray, internal val sky: FloatArray, internal val band: FloatArray, internal val glow: FloatArray, internal val at: Pair<Float, Float>, internal val wide: Float) {
     STUDIO("Studio", rgb(.26f, .26f, .26f), rgb(.48f, .48f, .48f), rgb(.168f, .16f, .15f), rgb(.903f, .95f, 1.007f), rgb(-.22f, -.22f, -.22f), rgb(0f, 0f, 0f), 0f to 0f, 1f),
     SKY("Cielo aperto", rgb(.3f, .29f, .25f), rgb(.5f, .58f, .7f), rgb(.3f, .28f, .2f), rgb(.45f, .68f, 1f), rgb(.3f, .28f, .2f), rgb(1.2f, 1.1f, .85f), .9f to .8f, .12f),
     SUNSET("Tramonto", rgb(.24f, .15f, .2f), rgb(.42f, .36f, .5f), rgb(.16f, .08f, .11f), rgb(.32f, .3f, .55f), rgb(.62f, .26f, .02f), rgb(1.4f, .72f, .25f), -.7f to .06f, .3f),
@@ -21,6 +22,7 @@ enum class Ambient(val label: String, internal val low: FloatArray, internal val
     WOOD("Bosco", rgb(.13f, .15f, .08f), rgb(.32f, .42f, .26f), rgb(.1f, .09f, .04f), rgb(.5f, .72f, .35f), rgb(-.08f, -.04f, -.08f), rgb(.7f, .8f, .4f), .4f to 1.1f, .4f),
     NEON("Neon", rgb(.3f, .06f, .3f), rgb(.07f, .26f, .4f), rgb(.5f, .03f, .4f), rgb(.03f, .3f, .55f), rgb(.1f, .02f, .15f), rgb(.1f, 1.1f, 1.2f), 1.3f to .3f, .1f),
     DARK("Buio", rgb(.015f, .015f, .02f), rgb(.03f, .03f, .035f), rgb(.01f, .01f, .012f), rgb(.05f, .05f, .06f), rgb(0f, 0f, 0f), rgb(0f, 0f, 0f), 0f to 0f, 1f);
+    val label get() = tr(raw)
 }
 private fun rgb(r: Float, g: Float, b: Float) = floatArrayOf(r, g, b)
 
@@ -33,7 +35,8 @@ data class Light(val yaw: Float, val pitch: Float, val color: Int = -1, val powe
 }
 
 /** Come si muove da solo un modello, con la posizione nel giro da 0 a 1 e quanto è ampio il movimento. */
-enum class Move(val label: String) { NONE("Fermo"), TURN("Giro completo"), SWING("Oscilla"), FLOAT("Galleggia"), NOD("Annuisce"), BOUNCE("Saltella"), CLOSE("Si avvicina");
+enum class Move(val raw: String) { NONE("Fermo"), TURN("Giro completo"), SWING("Oscilla"), FLOAT("Galleggia"), NOD("Annuisce"), BOUNCE("Saltella"), CLOSE("Si avvicina");
+    val label get() = tr(raw)
     fun of(c: Cam, t: Float, k: Float): Cam { val s = sin(t * 2 * PI.toFloat()); val u = (1 - cos(t * 2 * PI.toFloat())) / 2
         return when (this) { NONE -> c; TURN -> c.copy(yaw = c.yaw + t * 2 * PI.toFloat()); SWING -> c.copy(yaw = c.yaw + s * k * .9f); NOD -> c.copy(pitch = (c.pitch + s * k * .5f).coerceIn(-1.57f, 1.57f)); CLOSE -> c.copy(zoom = c.zoom * (1 + u * k * .8f))
             FLOAT -> c.copy(yaw = c.yaw + s * k * .25f, pitch = c.pitch + sin(t * 4 * PI.toFloat()) * k * .05f, py = c.py - s * k * .05f * c.zoom); BOUNCE -> c.copy(py = c.py - abs(s) * k * .16f * c.zoom) } }

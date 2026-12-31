@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ColorSpace
@@ -21,7 +22,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-enum class Format(val label: String, val ext: String, val mime: String, val note: String, val moving: Boolean = false, val solid: Boolean = false) {
+enum class Format(val raw: String, val ext: String, val mime: String, private val hint: String, val moving: Boolean = false, val solid: Boolean = false) {
     PNG("PNG", "png", "image/png", "Alta qualità, tiene la trasparenza"),
     JPEG("JPEG", "jpg", "image/jpeg", "File leggero, senza livelli"),
     PSD("PSD", "psd", "image/vnd.adobe.photoshop", "Con livelli, maschere e fusioni"),
@@ -38,8 +39,8 @@ enum class Format(val label: String, val ext: String, val mime: String, val note
     USDZ("Modello USDZ", "usdz", "model/vnd.usdz+zip", "Per iPhone, iPad e i programmi che leggono USD", solid = true),
     OBJ("Modello OBJ", "zip", "application/zip", "OBJ, materiale e texture in un archivio", solid = true),
     TEXTURES("Texture separate", "zip", "application/zip", "Per ogni parte un PNG del colore, del metallo e della ruvidità, più rilievo e ombre se ci sono", solid = true),
-    VIEW("Immagine della vista 3D", "png", "image/png", "Il modello come lo vedi, su sfondo trasparente", solid = true),
-}
+    VIEW("Immagine della vista 3D", "png", "image/png", "Il modello come lo vedi, su sfondo trasparente", solid = true),;
+    val label get() = tr(raw); val note get() = tr(hint) }
 
 object Export {
     /** Pixel RGBA premoltiplicati di un livello intero. */
@@ -71,8 +72,8 @@ object Export {
             Format.PDF -> Print.Book(out, press, d.space.p3, d.dpi, author, pdf).run { page(image); finish() }
             Format.ORA -> ora(d, image, out, deep)
             Format.LAYERS -> layers(d, out)
-            Format.MP4, Format.WEBM, Format.GIF, Format.APNG, Format.FRAMES -> error("Serve un'animazione")
-            Format.GLB, Format.USDZ, Format.OBJ, Format.TEXTURES, Format.VIEW -> error("Serve un modello")
+            Format.MP4, Format.WEBM, Format.GIF, Format.APNG, Format.FRAMES -> error(tr("Serve un'animazione"))
+            Format.GLB, Format.USDZ, Format.OBJ, Format.TEXTURES, Format.VIEW -> error(tr("Serve un modello"))
             Format.PSD -> Psd.write(d, deep ?: tiles(d.w, d.h, image, 0, 0, d.space, 8), out)
         }
         out.flush()
@@ -87,9 +88,9 @@ object Export {
     }
 
     /** Un PNG grande come la tela per ogni livello che si vede, numerati dal basso; i gruppi diventano cartelle. Restano fuori opacità e fusione, che un'immagine da sola non può dire. */
-    private fun layers(d: Doc, out: OutputStream) { val z = ZipOutputStream(out).apply { setLevel(1) }; val l = d.layers.filter { d.shown(it) }; check(l.isNotEmpty()) { "nessun livello visibile" }; fun clean(s: String) = s.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60).ifEmpty { "Senza nome" }
+    private fun layers(d: Doc, out: OutputStream) { val z = ZipOutputStream(out).apply { setLevel(1) }; val l = d.layers.filter { d.shown(it) }; check(l.isNotEmpty()) { tr("nessun livello visibile") }; fun clean(s: String) = s.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60).ifEmpty { tr("Senza nome") }
         l.forEachIndexed { i, x -> var path = ""; var g = x.group; while (g != 0) { val o = d.groups.firstOrNull { it.id == g } ?: break; path = clean(o.name) + "/" + path; g = o.parent }
-            z.putNextEntry(ZipEntry(path + "%02d ".format(i + 1) + clean(x.name) + (if (x.material) " (materiale)" else "") + ".png")); if (d.depth == 16) Deep.png(d, x.tiles, z, x.mask?.takeIf { x.maskOn }) else bitmap(d, x).let { b -> b.compress(Bitmap.CompressFormat.PNG, 100, z); b.recycle() }; z.closeEntry() }
+            z.putNextEntry(ZipEntry(path + "%02d ".format(i + 1) + clean(x.name) + (if (x.material) " (${tr("materiale")})" else "") + ".png")); if (d.depth == 16) Deep.png(d, x.tiles, z, x.mask?.takeIf { x.maskOn }) else bitmap(d, x).let { b -> b.compress(Bitmap.CompressFormat.PNG, 100, z); b.recycle() }; z.closeEntry() }
         z.finish() }
 
     private fun png(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -121,30 +122,30 @@ object Export {
     /** Apre un file .ora: ogni livello PNG diventa un livello. Con [deepOk] i PNG a 16 bit restano tali. */
     fun readOra(i: InputStream, deepOk: Boolean = false): Doc {
         val files = HashMap<String, ByteArray>(); var total = 0L
-        ZipInputStream(i).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.name == "stack.xml" || e.name.startsWith("data/")) { val b = z.readBytes(); total += b.size; check(total < 512L shl 20) { "File troppo grande" }; files[e.name] = b } } }
-        val p = android.util.Xml.newPullParser().apply { setInput((files["stack.xml"] ?: error("File OpenRaster non valido")).inputStream(), null) }
+        ZipInputStream(i).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.name == "stack.xml" || e.name.startsWith("data/")) { val b = z.readBytes(); total += b.size; check(total < 512L shl 20) { tr("File troppo grande") }; files[e.name] = b } } }
+        val p = android.util.Xml.newPullParser().apply { setInput((files["stack.xml"] ?: error(tr("File OpenRaster non valido"))).inputStream(), null) }
         var w = 0; var h = 0; var dpi = 300; val layers = ArrayList<Layer>(); var id = 1; val groups = ArrayList<Group>(); val inside = ArrayList<Int>(); var space: Space? = null; var depth = 0
         while (p.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             if (p.eventType == org.xmlpull.v1.XmlPullParser.END_TAG && p.name == "stack") inside.removeLastOrNull()
             if (p.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) continue
             fun a(n: String) = p.getAttributeValue(null, n)
-            if (p.name == "image") { w = a("w").toInt(); h = a("h").toInt(); dpi = a("xres")?.toFloatOrNull()?.toInt() ?: 300; check(w in 1..16384 && h in 1..16384) { "Dimensioni non valide" } }
+            if (p.name == "image") { w = a("w").toInt(); h = a("h").toInt(); dpi = a("xres")?.toFloatOrNull()?.toInt() ?: 300; check(w in 1..16384 && h in 1..16384) { tr("Dimensioni non valide") } }
             if (p.name == "stack") {
                 if (inside.isEmpty()) inside += 0
-                else { val op = a("composite-op"); groups += Group(id, a("name") ?: "Gruppo", inside.last(), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f, if (a("isolation") == "isolate" || op != null && op != "svg:src-over") Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL else null); inside += id++ }
+                else { val op = a("composite-op"); groups += Group(id, a("name") ?: tr("Gruppo"), inside.last(), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f, if (a("isolation") == "isolate" || op != null && op != "svg:src-over") Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL else null); inside += id++ }
             }
             if (p.name == "layer") {
                 val src = files[a("src") ?: ""] ?: continue; val b = android.graphics.BitmapFactory.decodeByteArray(src, 0, src.size) ?: continue
                 val op = a("composite-op") ?: ""; val sp = space ?: (if (isWide(b)) Space.P3 else Space.SRGB).also { space = it }; if (depth == 0) depth = if (deepOk && b.config == Bitmap.Config.RGBA_F16) 16 else 8
-                layers += Layer(id++, a("name") ?: "Livello $id", tiles(w, h, b, a("x")?.toFloatOrNull()?.toInt() ?: 0, a("y")?.toFloatOrNull()?.toInt() ?: 0, sp, depth), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f,
+                layers += Layer(id++, a("name") ?: tr("Livello %1", id), tiles(w, h, b, a("x")?.toFloatOrNull()?.toInt() ?: 0, a("y")?.toFloatOrNull()?.toInt() ?: 0, sp, depth), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f,
                     Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL, clip = op == "svg:src-atop", group = inside.lastOrNull() ?: 0); b.recycle()
             }
         }
-        check(layers.isNotEmpty()) { "Nessun livello nel file" }
+        check(layers.isNotEmpty()) { tr("Nessun livello nel file") }
         return Doc(w, h, layers.reversed(), layers.first().id, backgroundVisible = false, dpi = dpi, groups = groups, space = space ?: Space.SRGB, depth = depth).normalized()
     }
 
-    fun fromBitmap(b: Bitmap, deepOk: Boolean = false): Doc { val sp = if (isWide(b)) Space.P3 else Space.SRGB; val n = if (deepOk && b.config == Bitmap.Config.RGBA_F16) 16 else 8; return Doc(b.width, b.height, listOf(Layer(1, "Immagine", tiles(b.width, b.height, b, 0, 0, sp, n))), 1, space = sp, depth = n) }
+    fun fromBitmap(b: Bitmap, deepOk: Boolean = false): Doc { val sp = if (isWide(b)) Space.P3 else Space.SRGB; val n = if (deepOk && b.config == Bitmap.Config.RGBA_F16) 16 else 8; return Doc(b.width, b.height, listOf(Layer(1, tr("Immagine"), tiles(b.width, b.height, b, 0, 0, sp, n))), 1, space = sp, depth = n) }
 
     /** I pixel di un livello grande [w] × [h] con [b] intera e centrata. */
     fun placed(b: Bitmap, w: Int, h: Int, space: Space, depth: Int): Array<Tile?> { if (b.width == w && b.height == h) return tiles(w, h, b, 0, 0, space, depth); val k = minOf(w.toFloat() / b.width, h.toFloat() / b.height)

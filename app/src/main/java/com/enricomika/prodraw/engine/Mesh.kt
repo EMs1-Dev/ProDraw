@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -136,8 +137,9 @@ data class Cam(val yaw: Float = -.55f, val pitch: Float = .3f, val zoom: Float =
 }
 
 /** Modelli pronti da dipingere. */
-enum class Solids(val label: String) {
+enum class Solids(val raw: String) {
     SPHERE("Sfera"), CUBE("Cubo"), CYLINDER("Cilindro"), CONE("Cono"), TORUS("Ciambella"), VASE("Vaso");
+    val label get() = tr(raw)
 
     fun mesh(): Mesh { val b = Builder()
         when (this) {

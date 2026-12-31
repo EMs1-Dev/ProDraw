@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.content.Context
 import com.enricomika.prodraw.engine.Cmyk
 import com.enricomika.prodraw.engine.Press
@@ -11,14 +12,14 @@ class Profiles(private val ctx: Context) {
     private val dir = File(ctx.filesDir, "icc")
 
     /** Identificativo (vuoto = incluso) e nome da mostrare. */
-    fun list(): List<Pair<String, String>> = listOf("" to "Offset patinata") + dir.listFiles().orEmpty().filter { it.extension == "icc" }.sortedBy { it.name }.map { it.name to it.nameWithoutExtension }
+    fun list(): List<Pair<String, String>> = listOf("" to tr("Offset patinata")) + dir.listFiles().orEmpty().filter { it.extension == "icc" }.sortedBy { it.name }.map { it.name to it.nameWithoutExtension }
 
     private fun bytes(id: String) = if (id.isEmpty()) ctx.assets.open("icc/cgats001.icc").use { it.readBytes() } else File(dir, File(id).name).readBytes()
     fun profile(id: String) = Cmyk(bytes(id))
 
     /** Controlla il file e lo aggiunge. Il nome viene dal profilo stesso. */
     fun add(b: ByteArray): String {
-        val p = Cmyk(b); val n = p.name.replace(Regex("[^\\p{L}\\p{N} ._()-]"), "").trim().ifEmpty { "Profilo" }.take(60) + ".icc"
+        val p = Cmyk(b); val n = p.name.replace(Regex("[^\\p{L}\\p{N} ._()-]"), "").trim().ifEmpty { tr("Profilo") }.take(60) + ".icc"
         dir.mkdirs(); File(dir, n).writeBytes(b); return n
     }
 

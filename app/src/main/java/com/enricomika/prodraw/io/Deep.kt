@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.engine.Doc
 import com.enricomika.prodraw.engine.Gamut
 import com.enricomika.prodraw.engine.Half
@@ -31,7 +32,7 @@ object Deep {
         fun chunk(type: String, b: ByteArray, n: Int = b.size) { val k = type.toByteArray(Charsets.ISO_8859_1); val c = CRC32(); c.update(k); c.update(b, 0, n); o.writeInt(n); o.write(k); o.write(b, 0, n); o.writeInt(c.value.toInt()) }
         fun bytes(f: DataOutputStream.() -> Unit) = ByteArrayOutputStream().also { DataOutputStream(it).f() }.toByteArray()
         o.write(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)); chunk("IHDR", bytes { writeInt(d.w); writeInt(d.h); writeByte(16); writeByte(6); writeByte(0); writeByte(0); writeByte(0) })
-        if (d.space.p3) chunk("iCCP", bytes { writeBytes("Display P3"); writeByte(0); writeByte(0); write(ByteArrayOutputStream().also { z -> DeflaterOutputStream(z).use { it.write(Gamut.icc(true)) } }.toByteArray()) }) else chunk("sRGB", byteArrayOf(0))
+        if (d.space.p3) chunk("iCCP", bytes { writeBytes(tr("Display P3")); writeByte(0); writeByte(0); write(ByteArrayOutputStream().also { z -> DeflaterOutputStream(z).use { it.write(Gamut.icc(true)) } }.toByteArray()) }) else chunk("sRGB", byteArrayOf(0))
         chunk("pHYs", bytes { val m = Math.round(d.dpi / .0254).toInt(); writeInt(m); writeInt(m); writeByte(1) })
         val idat = object : OutputStream() { val buf = ByteArray(1 shl 16); var n = 0; fun push() { if (n > 0) chunk("IDAT", buf, n); n = 0 }
             override fun write(b: Int) { buf[n++] = b.toByte(); if (n == buf.size) push() }

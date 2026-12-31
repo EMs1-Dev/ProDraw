@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.content.Context
 import android.graphics.Bitmap
 import com.enricomika.prodraw.engine.Anim
@@ -43,14 +44,39 @@ data class Opened(val doc: Doc, val guide: Guide, val name: String, val stats: S
  * con un nome nuovo; meta.json viene sostituito per ultimo in modo atomico. Se l'app viene chiusa a metà
  * di un salvataggio resta valida la versione precedente.
  */
-class ArtworkStore(ctx: Context) {
-    private val root = File(ctx.filesDir, "artworks").apply { mkdirs() }
+class ArtworkStore(files: File) {
+    constructor(ctx: Context) : this(ctx.filesDir)
+    private val root = File(files, "artworks").apply { mkdirs(); settle(this) }
     private val names = IdentityHashMap<Array<Tile?>, String>()
     private var namesFor = ""
 
     private fun dir(id: String) = File(root, id)
 
-    fun list(): List<Artwork> = root.listFiles().orEmpty().mapNotNull { d ->
+    // ---- per il cloud ----
+    /** Il disegno aperto nell'editor: finché lo è i suoi file non si sostituiscono da fuori. */
+    @Volatile private var open = ""
+    /** Senza aspettare: lo chiama l'interfaccia, e un salvataggio può tenere occupato l'archivio per secondi. Basta che [load] aspetti: chi stava sostituendo il disegno a quel punto ha finito. */
+    fun hold(id: String?) { open = id ?: "" }
+    fun held(id: String) = open == id
+    /** Gli identificativi dei disegni che ci sono, dal più recente. */
+    fun ids() = list().map { it.id }
+    fun meta(id: String) = JSONObject(File(dir(id), "meta.json").readText())
+    fun file(id: String, name: String) = File(dir(id), name)
+    /** I file che fanno il disegno, senza quelli di passaggio. */
+    fun parts(id: String) = dir(id).listFiles().orEmpty().filter { it.isFile && !it.name.endsWith(".tmp") }.sortedBy { it.name }
+    /** Cambia se cambia un file del disegno, o il nome della sua pila. Nulla se il disegno non c'è. */
+    @Synchronized fun signature(id: String, names: Map<String, String>): String? { val stack = runCatching { meta(id).optString("stack") }.getOrNull() ?: return null
+        val s = parts(id).joinToString("|") { "${it.name},${it.length()},${it.lastModified()}" } + "|$stack|" + names[stack].orEmpty(); return java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } }
+    /** Toglie il disegno, se non è aperto. */
+    @Synchronized fun drop(id: String): Boolean { if (held(id)) return false; dir(id).deleteRecursively(); return true }
+    /** Mette al posto di [id] ciò che [fill] scrive in una cartella nuova: o tutto o niente. Falso se intanto il disegno è stato aperto. */
+    fun adopt(id: String, stack: String, stackName: String, suffix: String, fill: (File) -> Unit): Boolean { val tmp = File(root, ".new-$id"); tmp.deleteRecursively(); tmp.mkdirs()
+        try { fill(tmp); val m = File(tmp, "meta.json"); val j = JSONObject(m.readText()); j.getInt("w"); j.getInt("h"); j.getLong("modified"); j.getJSONArray("layers"); if (suffix.isNotEmpty()) m.writeText(j.put("name", j.getString("name") + suffix).toString())
+            synchronized(this) { if (held(id)) return false; val d = dir(id); val old = File(root, ".old-$id"); old.deleteRecursively(); if (d.exists()) check(d.renameTo(old)) { tr("Salvataggio non riuscito") }; if (!tmp.renameTo(d)) { old.renameTo(d); error(tr("Salvataggio non riuscito")) }; old.deleteRecursively()
+                if (namesFor == id) { names.clear(); namesFor = "" }; if (stack.isNotEmpty() && stackName.isNotEmpty() && stacks()[stack] != stackName) nameStack(stack, stackName) }
+            return true } finally { tmp.deleteRecursively() } }
+
+    fun list(): List<Artwork> = root.listFiles().orEmpty().filter { !it.name.startsWith(".") }.mapNotNull { d ->
         runCatching { val j = JSONObject(File(d, "meta.json").readText()); Artwork(d.name, j.getString("name"), j.getInt("w"), j.getInt("h"), j.getLong("modified"), File(d, j.optString("thumb", "thumb.png")), j.optString("stack")) }.getOrNull()
     }.sortedByDescending { it.modified }
 
@@ -64,7 +90,7 @@ class ArtworkStore(ctx: Context) {
     @Synchronized fun nameStack(id: String, name: String) { val used = list().map { it.stack }.toSet() + id; val m = stacks().filterKeys { it in used } + (id to name)
         val t = File(root, "stacks.tmp"); t.writeText(JSONObject(m).toString()); t.renameTo(stackFile) }
     @Synchronized fun setStack(ids: Collection<String>, stack: String) { for (id in ids) meta(id) { it.put("stack", stack) } }
-    private fun meta(id: String, f: (JSONObject) -> Unit) { val m = File(dir(id), "meta.json"); val j = JSONObject(m.readText()); f(j); val t = File(dir(id), "meta.tmp"); t.writeText(j.toString()); check(t.renameTo(m)) { "Salvataggio non riuscito" } }
+    private fun meta(id: String, f: (JSONObject) -> Unit) { val m = File(dir(id), "meta.json"); val j = JSONObject(m.readText()); f(j); val t = File(dir(id), "meta.tmp"); t.writeText(j.toString()); check(t.renameTo(m)) { tr("Salvataggio non riuscito") } }
 
     @Synchronized
     fun save(id: String, name: String, doc: Doc, guide: Guide, thumb: Bitmap?, stats: Stats = Stats()) {
@@ -89,7 +115,7 @@ class ArtworkStore(ctx: Context) {
         val meta = body(doc).put("version", 2).put("name", name).put("modified", System.currentTimeMillis()).put("guide", guide.json()).put("thumb", th)
             .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("author", stats.author).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
         val tmp = File(d, "meta.tmp"); FileOutputStream(tmp).use { it.write(meta.toString().toByteArray()); it.fd.sync() }
-        check(tmp.renameTo(File(d, "meta.json"))) { "Salvataggio non riuscito" }
+        check(tmp.renameTo(File(d, "meta.json"))) { tr("Salvataggio non riuscito") }
         // Solo ora si possono togliere i file della versione precedente.
         d.listFiles().orEmpty().forEach { f -> if (f.name != "meta.json" && f.name !in used && f.name != th && f.name != REFERENCE && f.name != LAPSE && f.name != MODEL && f.name != FACE) f.delete() }
         names.entries.removeIf { it.value !in used }
@@ -134,7 +160,7 @@ class ArtworkStore(ctx: Context) {
     @Synchronized
     fun duplicate(id: String) {
         val n = newId(); val tmp = File(root, ".$n"); dir(id).copyRecursively(tmp)
-        val f = File(tmp, "meta.json"); val j = JSONObject(f.readText()); f.writeText(j.put("name", j.getString("name") + " copia").put("modified", System.currentTimeMillis()).toString()); tmp.renameTo(dir(n))
+        val f = File(tmp, "meta.json"); val j = JSONObject(f.readText()); f.writeText(j.put("name", tr("%1 copia", j.getString("name"))).put("modified", System.currentTimeMillis()).toString()); tmp.renameTo(dir(n))
     }
 
     @Synchronized
@@ -147,12 +173,12 @@ class ArtworkStore(ctx: Context) {
     }
 
     /** Un livello pesante non si carica: i suoi riquadri restano nel file, che sopravvive finché servono anche se intanto viene sostituito. */
-    private fun lazy(f: File, d: Doc, bpp: Int): Array<Tile?> { val r = java.io.RandomAccessFile(f, "r"); val s = Swap.Segment(r); check(r.readInt() == d.tileCount) { "Livello danneggiato" }; var at = 4L; val end = r.length()
-        return Array(d.tileCount) { k -> r.seek(at); val n = r.readInt(); at += 4; if (n == 0) null else { check(n > 0 && at + n <= end) { "Livello danneggiato" }; val q = d.tileRect(k); Tile.ofSegment(s, at, n, q.w * q.h * bpp).also { at += n } } } }
+    private fun lazy(f: File, d: Doc, bpp: Int): Array<Tile?> { val r = java.io.RandomAccessFile(f, "r"); val s = Swap.Segment(r); check(r.readInt() == d.tileCount) { tr("Livello danneggiato") }; var at = 4L; val end = r.length()
+        return Array(d.tileCount) { k -> r.seek(at); val n = r.readInt(); at += 4; if (n == 0) null else { check(n > 0 && at + n <= end) { tr("Livello danneggiato") }; val q = d.tileRect(k); Tile.ofSegment(s, at, n, q.w * q.h * bpp).also { at += n } } } }
 
     /** Con [whole] il file contiene un solo riquadro grande come la tela. */
     private fun read(f: File, d: Doc, bpp: Int, whole: Boolean = false): Array<Tile?> = if (!whole && f.length() > 4 shl 20) lazy(f, d, bpp) else DataInputStream(BufferedInputStream(f.inputStream(), 1 shl 16)).use { i ->
-        val count = if (whole) 1 else d.tileCount; check(i.readInt() == count) { "Livello danneggiato" }
+        val count = if (whole) 1 else d.tileCount; check(i.readInt() == count) { tr("Livello danneggiato") }
         Array(count) { k -> val n = i.readInt(); if (n == 0) null else { val b = ByteArray(n); i.readFully(b); val r = if (whole) IRect(0, 0, d.w, d.h) else d.tileRect(k); Tile.ofPacked(b, r.w * r.h * bpp) } }
     }
 
@@ -166,7 +192,10 @@ class ArtworkStore(ctx: Context) {
     private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).put("underline", t.underline).put("outline", t.outline.toDouble()).put("vertical", t.vertical).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
     private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } }, j.optBoolean("underline"), j.optDouble("outline", 0.0).toFloat(), j.optBoolean("vertical"))
 
-    private companion object { const val REFERENCE = "riferimento.jpg"; const val LAPSE = "timelapse.bin"; const val MODEL = "modello.bin"; const val FACE = "autore.jpg" }
+    private companion object {
+        /** L'app può essere stata chiusa mentre sostituiva un disegno: se manca quello nuovo torna il vecchio. */
+        fun settle(root: File) { for (f in root.listFiles().orEmpty()) if (f.name.startsWith(".old-")) { val d = File(root, f.name.removePrefix(".old-")); if (d.exists()) f.deleteRecursively() else f.renameTo(d) } else if (f.name.startsWith(".new-")) f.deleteRecursively() }
+        const val REFERENCE = "riferimento.jpg"; const val LAPSE = "timelapse.bin"; const val MODEL = "modello.bin"; const val FACE = "autore.jpg" }
 
     private fun Guide.json() = JSONObject().put("type", type.name).put("step", step.toDouble()).put("angle", angle.toDouble()).put("cx", cx.toDouble()).put("cy", cy.toDouble()).put("sym", sym.name)
         .put("rot", rotational).put("assist", assist).put("color", color).put("alpha", alpha.toDouble()).put("thick", thickness.toDouble()).put("vps", JSONArray().apply { vps.forEach { put(it.first.toDouble()); put(it.second.toDouble()) } })

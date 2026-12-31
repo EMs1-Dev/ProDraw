@@ -61,4 +61,12 @@ class BoxLogicTest {
 
     @Test fun droppedStepsDoNotComeBack() {
         val s = Steps<Int>(); s.mark(1); s.mark(2); s.mark(3); assertEquals(listOf(1, 2, 3), s.trail); assertEquals(3, s.drop()); assertFalse(s.canRedo); assertEquals(2, s.undo(3)); assertEquals(listOf(1), s.trail); assertTrue(s.canRedo); s.drop(); assertNull(s.drop()) }
+
+    /** La cornice si stringe attorno a un disegno storto, senza muoverlo; a uno già dritto, o tondo, non fa niente. */
+    @Test fun theFrameHugsATiltedDrawing() { val a = .35f; val r = TransformBox.rect(IRect(100, 100, 500, 220)); val c = V(300f, 160f); fun turn(p: V): V { val d = p - c; return V(c.x + d.x * kotlin.math.cos(a) - d.y * kotlin.math.sin(a), c.y + d.x * kotlin.math.sin(a) + d.y * kotlin.math.cos(a)) }
+        val h = r.map(::turn); val b = TransformBox.of(IRect(h.minOf { it.x }.toInt(), h.minOf { it.y }.toInt(), h.maxOf { it.x }.toInt() + 1, h.maxOf { it.y }.toInt() + 1), 1000, 1000, h); val n = b.hugged()!!
+        assertEquals(a, n.angle, .01f); assertEquals(400f, n.width, 2f); assertEquals(120f, n.height, 2f); assertTrue("il disegno non si muove", n.looks(b)); assertTrue(n.hugged()!!.looks(n)); assertEquals(n.angle, n.hugged()!!.angle, .001f)
+        // Tirando un lato si allunga lungo la sua direzione: resta un rettangolo.
+        val m = n.dragSide(1, n.mid(1) + (n.mid(1) - n.center), TMode.FREE).affine()!!; val q = h.map { V(m[0] * it.x + m[2] * it.y + m[4], m[1] * it.x + m[3] * it.y + m[5]) }; val u = q[1] - q[0]; val v = q[3] - q[0]; assertEquals(0f, (u.x * v.x + u.y * v.y) / (u.len * v.len), .01f)
+        val straight = TransformBox.of(IRect(10, 10, 200, 90), 300, 300); assertEquals(0f, straight.hugged()!!.angle, 0f); val round = TransformBox.of(IRect(0, 0, 200, 200), 300, 300, List(64) { val t = it * 6.2831855f / 64; V(100 + 100 * kotlin.math.cos(t), 100 + 100 * kotlin.math.sin(t)) }); assertEquals(0f, round.hugged()!!.angle, 0f) }
 }

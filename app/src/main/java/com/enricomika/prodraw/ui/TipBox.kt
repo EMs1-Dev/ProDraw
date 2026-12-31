@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.P
@@ -40,8 +41,8 @@ internal fun TipBox(ed: Editor, b: Brush, on: (Brush) -> Unit) {
     fun turn(v: Float) = cb(cur.with(P.ANGLE, TipPose.wrap(v)))
     val grab = remember { floatArrayOf(0f, 0f, 0f) }; val near = with(androidx.compose.ui.platform.LocalDensity.current) { 30.dp.toPx() }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Canvas(Modifier.size(150.dp).semantics { contentDescription = "Forma della punta"; stateDescription = "rotondità ${(round * 100).roundToInt()}%, angolo ${angle.roundToInt()} gradi"
-            customActions = listOf(act("Schiaccia") { squash(cur[P.ROUNDNESS] - .1f) }, act("Arrotonda") { squash(cur[P.ROUNDNESS] + .1f) }, act("Gira a destra") { turn(cur[P.ANGLE] + 15f) }, act("Gira a sinistra") { turn(cur[P.ANGLE] - 15f) }) }
+        Canvas(Modifier.size(150.dp).semantics { contentDescription = tr("Forma della punta"); stateDescription = tr("rotondità %1%, angolo %2 gradi", (round * 100).roundToInt(), angle.roundToInt())
+            customActions = listOf(act(tr("Schiaccia")) { squash(cur[P.ROUNDNESS] - .1f) }, act(tr("Arrotonda")) { squash(cur[P.ROUNDNESS] + .1f) }, act(tr("Gira a destra")) { turn(cur[P.ANGLE] + 15f) }, act(tr("Gira a sinistra")) { turn(cur[P.ANGLE] - 15f) }) }
             .clip(RoundedCornerShape(20.dp)).background(s.raised).track(onStart = { p, z -> val r = TipPose.radius(z.width.toFloat()); val x = p.x - z.width / 2f; val y = p.y - z.height / 2f
                 grab[0] = if (TipPose.squashes(x, y, r, cur[P.ROUNDNESS], cur[P.ANGLE], near)) 1f else 0f; grab[1] = atan2(y, x); grab[2] = cur[P.ANGLE] }) { p, z -> val r = TipPose.radius(z.width.toFloat()); val x = p.x - z.width / 2f; val y = p.y - z.height / 2f
                 if (grab[0] > 0f) squash(TipPose.round(x, y, r, cur[P.ANGLE])) else turn(TipPose.snap(grab[2] + Math.toDegrees((atan2(y, x) - grab[1]).toDouble()).toFloat())) }) {
@@ -49,7 +50,7 @@ internal fun TipBox(ed: Editor, b: Brush, on: (Brush) -> Unit) {
             footprint(b, mask, c, r, round, turn, s.text.copy(alpha = .85f)); contour(c, r, round, turn, s.accent.copy(alpha = .8f), 1.5.dp.toPx())
             val u = Offset(cos(turn), sin(turn)); val v = Offset(-u.y, u.x); drawLine(s.accent, c + u * r, c + u * (r + 12.dp.toPx()), 2.dp.toPx())
             for (k in listOf(-1f, 1f)) knob(c + v * (r * round * k), s.raised, 7.dp.toPx()); knob(c + u * (r + 12.dp.toPx()), s.accent, 9.dp.toPx()) }
-        Text("Trascina i due punti chiari per schiacciare la punta e quello colorato per girarla: ogni 15 gradi si ferma un attimo.", Modifier.weight(1f), fontSize = 12.sp, color = s.dim) }
+        Text(tr("Trascina i due punti chiari per schiacciare la punta e quello colorato per girarla: ogni 15 gradi si ferma un attimo."), Modifier.weight(1f), fontSize = 12.sp, color = s.dim) }
 }
 
 /** I conti del riquadro, in pixel dal suo centro. */

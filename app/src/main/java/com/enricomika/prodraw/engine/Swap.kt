@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -14,7 +15,7 @@ class Swap(private val dir: File, val limit: Long = minOf(4L shl 30, dir.apply {
     class Segment(private val f: RandomAccessFile) {
         var end = 0L; private set
         fun append(b: ByteArray): Long { val at = end; val bb = ByteBuffer.wrap(b); var p = at; while (bb.hasRemaining()) p += f.channel.write(bb, p); end = p; return at }
-        fun read(at: Long, n: Int): ByteArray { val bb = ByteBuffer.allocate(n); var p = at; while (bb.hasRemaining()) { val k = f.channel.read(bb, p); if (k < 0) throw IOException("Cronologia danneggiata"); p += k }; return bb.array() }
+        fun read(at: Long, n: Int): ByteArray { val bb = ByteBuffer.allocate(n); var p = at; while (bb.hasRemaining()) { val k = f.channel.read(bb, p); if (k < 0) throw IOException(tr("Cronologia danneggiata")); p += k }; return bb.array() }
         @Suppress("unused") protected fun finalize() { runCatching { f.close() } }
     }
 

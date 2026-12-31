@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -57,7 +58,7 @@ internal class Usd private constructor(all: MutableMap<String, Prim>, val zUp: B
                 while (i < z) { val t = b[i++].toInt() and 255; var l = t ushr 4; if (l == 15) while (true) { val x = b[i++].toInt() and 255; l += x; if (x != 255) break }
                     b.copyInto(o, n, i, i + l); i += l; n += l; if (i >= z) break
                     val back = (b[i].toInt() and 255) or ((b[i + 1].toInt() and 255) shl 8); i += 2; var m = t and 15; if (m == 15) while (true) { val x = b[i++].toInt() and 255; m += x; if (x != 255) break }; m += 4
-                    check(back in 1..n) { "dati compressi danneggiati" }; if (back >= m) { o.copyInto(o, n, n - back, n - back + m); n += m } else repeat(m) { o[n] = o[n - back]; n++ } } }
+                    check(back in 1..n) { tr("dati compressi danneggiati") }; if (back >= m) { o.copyInto(o, n, n - back, n - back + m); n += m } else repeat(m) { o[n] = o[n - back]; n++ } } }
             if (chunks == 0) block(p, end) else repeat(chunks) { val s = ByteBuffer.wrap(b, p, 4).order(ByteOrder.LITTLE_ENDIAN).int; p += 4; block(p, p + s); p += s }
             return if (n == max) o else o.copyOf(n) }
 
@@ -78,11 +79,11 @@ internal class Usd private constructor(all: MutableMap<String, Prim>, val zUp: B
         private lateinit var strings: IntArray
         private lateinit var paths: Array<String>
 
-        private fun len(): Int { val n = b.long; check(n in 0..Int.MAX_VALUE.toLong()) { "File USD danneggiato" }; return n.toInt() }
-        private fun ints(n: Int, wide: Boolean = false): IntArray { val s = len(); val at = b.position(); check(n <= raw.size.toLong() * 300 && s <= raw.size - at) { "File USD danneggiato" }; b.position(at + s); if (n == 0) return IntArray(0); val w = if (wide) 8 else 4; return unpackInts(unpack(raw, at, s, w + (n * 2 + 7) / 8 + n * w), n, wide) }
-        private fun section(n: String) = b.position(parts[n] ?: error("File USD incompleto"))
+        private fun len(): Int { val n = b.long; check(n in 0..Int.MAX_VALUE.toLong()) { tr("File USD danneggiato") }; return n.toInt() }
+        private fun ints(n: Int, wide: Boolean = false): IntArray { val s = len(); val at = b.position(); check(n <= raw.size.toLong() * 300 && s <= raw.size - at) { tr("File USD danneggiato") }; b.position(at + s); if (n == 0) return IntArray(0); val w = if (wide) 8 else 4; return unpackInts(unpack(raw, at, s, w + (n * 2 + 7) / 8 + n * w), n, wide) }
+        private fun section(n: String) = b.position(parts[n] ?: error(tr("File USD incompleto")))
 
-        fun read(pick: Map<String, String>): Usd { check(ver >= 4) { "Versione di USD troppo vecchia" }
+        fun read(pick: Map<String, String>): Usd { check(ver >= 4) { tr("Versione di USD troppo vecchia") }
             b.position(b.getLong(16).toInt()); repeat(len()) { val n = ByteArray(16); b.get(n); parts[String(n, Charsets.ISO_8859_1).substringBefore('\u0000')] = b.long.toInt(); b.long }
             section("TOKENS"); val nt = len(); val size = len(); val packed = len(); val t = unpack(raw, b.position(), packed, size); val list = ArrayList<String>(nt); var a = 0; for (i in t.indices) if (t[i].toInt() == 0) { list += String(t, a, i - a); a = i + 1 }; tokens = list
             section("STRINGS"); strings = IntArray(len()) { b.int }
@@ -122,21 +123,21 @@ internal class Usd private constructor(all: MutableMap<String, Prim>, val zUp: B
                     13, 14, 15 -> { val s = t - 11; FloatArray(s * s) { if (it % (s + 1) == 0) (low ushr (it / s * 8)).toByte().toFloat() else 0f } }; else -> if (k != ' ') FloatArray(c) { (low ushr (it * 8)).toByte().toFloat() } else null }
                 b.position(low); return when (t) { 41 -> List(len()) { tokens[b.int] }; 48 -> numbers('d', len()); else -> if (k == ' ') null else if (k == 'i') IntArray(c) { b.int } else numbers(k, c) } }
             if (p == 0L) return if (k == 'i' && c == 1) IntArray(0) else if (t in 10..12) emptyList<String>() else FloatArray(0)
-            b.position(low); if (ver < 5) b.int; val n = if (ver < 7) b.int else len(); check(n >= 0 && n <= raw.size.toLong() * 300) { "File USD danneggiato" }
+            b.position(low); if (ver < 5) b.int; val n = if (ver < 7) b.int else len(); check(n >= 0 && n <= raw.size.toLong() * 300) { tr("File USD danneggiato") }
             return when { t == 11 || t == 12 -> List(n) { tokens[b.int] }; t == 10 -> List(n) { tokens[strings[b.int]] }
                 t in 3..6 -> { val wide = t > 4; if (packed && n >= 16) ints(n, wide) else IntArray(n) { if (wide) b.long.toInt() else b.int } }
                 k == ' ' -> null
                 k == 'i' -> IntArray(n * c) { b.int }
-                packed && c == 1 && n >= 16 -> when (b.get().toInt().toChar()) { 'i' -> ints(n).let { a -> FloatArray(n) { a[it].toFloat() } }; 't' -> { val l = numbers(k, b.int); val a = ints(n); FloatArray(n) { l[a[it]] } }; else -> error("File USD danneggiato") }
+                packed && c == 1 && n >= 16 -> when (b.get().toInt().toChar()) { 'i' -> ints(n).let { a -> FloatArray(n) { a[it].toFloat() } }; 't' -> { val l = numbers(k, b.int); val a = ints(n); FloatArray(n) { l[a[it]] } }; else -> error(tr("File USD danneggiato")) }
                 else -> numbers(k, n * c) } }
-        private fun numbers(k: Char, n: Int): FloatArray { check(n.toLong() * (if (k == 'h') 2 else if (k == 'f') 4 else 8) <= b.remaining()) { "File USD danneggiato" }; return if (k == 'f') FloatArray(n).also { b.asFloatBuffer().get(it) } else FloatArray(n) { if (k == 'd') b.double.toFloat() else half(b.short.toInt() and 0xFFFF) } }
+        private fun numbers(k: Char, n: Int): FloatArray { check(n.toLong() * (if (k == 'h') 2 else if (k == 'f') 4 else 8) <= b.remaining()) { tr("File USD danneggiato") }; return if (k == 'f') FloatArray(n).also { b.asFloatBuffer().get(it) } else FloatArray(n) { if (k == 'd') b.double.toFloat() else half(b.short.toInt() and 0xFFFF) } }
         private companion object { const val MASK = 0xFFFFFFFFFFFFL }
     }
 
     // ==== testo ====
 
     private class Text(private val s: String) { private var p = 0; private val prims = LinkedHashMap<String, Prim>(); private var z = false; private var rate = 24.0
-        private fun bad(): Nothing = error("File USD non leggibile (carattere $p)")
+        private fun bad(): Nothing = error(tr("File USD non leggibile (carattere %1)", p))
         private fun ws(): Char { while (p < s.length) { val c = s[p]; if (c <= ' ' || c == ',' || c == ';') p++ else if (c == '#') { while (p < s.length && s[p] != '\n') p++ } else return c }; return '\u0000' }
         private fun word(): String { ws(); val a = p; while (p < s.length && (s[p].isLetterOrDigit() || s[p] in "_:.![]-+|")) p++; if (a == p) bad(); return s.substring(a, p) }
         private fun quoted(): String { val q = s[p]; val long = s.startsWith("$q$q$q", p); val end = if (long) "$q$q$q" else "$q"; p += end.length; val o = StringBuilder(); while (!s.startsWith(end, p)) { if (p >= s.length) bad(); if (s[p] == '\\') p++; o.append(s[p++]) }; p += end.length; return o.toString() }

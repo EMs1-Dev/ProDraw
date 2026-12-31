@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import java.util.concurrent.Executors
 import java.util.zip.Deflater
 import java.util.zip.Inflater
@@ -7,7 +8,7 @@ import java.util.zip.Inflater
 const val TILE = 256
 
 /** Metodi di fusione. [id] è il numero usato nello shader. */
-enum class Blend(val label: String, val psd: String, val ora: String) {
+enum class Blend(val raw: String, val psd: String, val ora: String) {
     NORMAL("Normale", "norm", "svg:src-over"),
     MULTIPLY("Moltiplica", "mul ", "svg:multiply"),
     DARKEN("Scurisci", "dark", "svg:darken"),
@@ -34,6 +35,7 @@ enum class Blend(val label: String, val psd: String, val ora: String) {
     SATURATION("Saturazione", "sat ", "svg:saturation"),
     COLOR("Colore", "colr", "svg:color"),
     LUMINOSITY("Luminosità", "lum ", "svg:luminosity");
+    val label get() = tr(raw)
 
     val id get() = ordinal
 }
@@ -56,7 +58,7 @@ fun inflate(b: ByteArray, size: Int): ByteArray {
         i.setInput(b)
         val out = ByteArray(size); var n = 0
         while (n < size) { val k = i.inflate(out, n, size - n); if (k == 0 && (i.finished() || i.needsInput())) break; n += k }
-        check(n == size) { "Dati danneggiati" }
+        check(n == size) { tr("Dati danneggiati") }
         return out
     } finally { i.end() }
 }
@@ -218,7 +220,7 @@ data class Doc(
         if (layers.none { it.secret || it.material }) return this
         val gone = HashSet<Int>()
         fun walk(ns: List<Node>) { var cut = false; for (n in ns) { if (n is Node.Leaf && n.layer.material) { gone += n.id; continue }; val s = n is Node.Leaf && n.layer.secret; if (!n.clip) cut = s; if (cut || s) gone += n.id; if (n is Node.Branch) walk(n.children) } }
-        walk(tree); val rest = layers.filter { it.id !in gone }.ifEmpty { listOf(Layer(nextId(), "Livello 1", arrayOfNulls(tileCount))) }
+        walk(tree); val rest = layers.filter { it.id !in gone }.ifEmpty { listOf(Layer(nextId(), tr("Livello 1"), arrayOfNulls(tileCount))) }
         return copy(layers = rest, activeId = if (rest.any { it.id == activeId }) activeId else rest.last().id, editMask = false).normalized()
     }
 
@@ -297,7 +299,7 @@ data class Doc(
 
     fun duplicated(id: Int): Doc {
         val n = node(id) ?: return this; var next = nextId(); val map = n.all().associate { it.id to next++ }; fun m(i: Int) = map[i] ?: i
-        fun nm(i: Int, s: String) = if (i == id) "$s copia" else s
+        fun nm(i: Int, s: String) = if (i == id) tr("%1 copia", s) else s
         val copies = n.leaves().map { it.copy(id = m(it.id), name = nm(it.id, it.name), group = m(it.group), reference = false) }
         val at = layers.indexOfFirst { it.id == n.leaves().last().id } + 1
         return copy(layers = layers.toMutableList().apply { addAll(at, copies) }, groups = groups + n.all().filterIsInstance<Node.Branch>().map { it.group.copy(id = m(it.id), name = nm(it.id, it.group.name), parent = m(it.group.parent)) },
@@ -306,7 +308,7 @@ data class Doc(
 
     fun without(ids: Collection<Int>): Doc {
         val gone = roots(ids).flatMap { it.leaves() }.map { it.id }.toSet(); val rest = layers.filter { it.id !in gone }
-        if (rest.isEmpty()) return copy(layers = listOf(Layer(nextId(), "Livello 1", arrayOfNulls(tileCount))), groups = emptyList(), activeId = nextId(), editMask = false)
+        if (rest.isEmpty()) return copy(layers = listOf(Layer(nextId(), tr("Livello 1"), arrayOfNulls(tileCount))), groups = emptyList(), activeId = nextId(), editMask = false)
         val i = layers.take(activeIndex).lastOrNull { it.id !in gone }
         return copy(layers = rest, activeId = if (activeId in gone) (i ?: rest.first()).id else activeId, editMask = editMask && activeId !in gone).normalized()
     }
@@ -327,7 +329,7 @@ data class Doc(
     companion object {
         fun blank(w: Int, h: Int, dpi: Int = 300, bg: Int = 0xFFFFFFFF.toInt(), space: Space = Space.SRGB, depth: Int = 8): Doc {
             val n = ((w + TILE - 1) / TILE) * ((h + TILE - 1) / TILE)
-            return Doc(w, h, listOf(Layer(1, "Livello 1", arrayOfNulls(n))), 1, background = bg, dpi = dpi, space = space, depth = depth)
+            return Doc(w, h, listOf(Layer(1, tr("Livello 1"), arrayOfNulls(n))), 1, background = bg, dpi = dpi, space = space, depth = depth)
         }
     }
 }

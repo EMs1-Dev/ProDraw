@@ -1,16 +1,17 @@
 package com.enricomika.prodraw.brush
 
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.engine.Tool
 import kotlin.math.pow
 
 /** Gruppi dell'editor pennelli. */
-enum class Group(val label: String) {
+enum class Group(val raw: String) {
     STROKE("Tracciato"), STABLE("Stabilizzazione"), TAPER("Estremità"), SHAPE("Forma"), GRAIN("Grana"),
-    RENDER("Resa"), WET("Colore bagnato"), COLOR("Variazione colore"), DYNAMICS("Dinamica"), PEN("Penna"), DUAL("Doppio"), MATTER("Materiale 3D"), PROPS("Proprietà"), ABOUT("Informazioni")
-}
+    RENDER("Resa"), WET("Colore bagnato"), COLOR("Variazione colore"), DYNAMICS("Dinamica"), PEN("Penna"), DUAL("Doppio"), MATTER("Materiale 3D"), PROPS("Proprietà"), ABOUT("Informazioni");
+    val label get() = tr(raw) }
 
 /** Ogni parametro si descrive da solo: l'editor e il salvataggio si generano da questa tabella. */
-enum class P(val group: Group, val label: String, val min: Float, val max: Float, val def: Float, val toggle: Boolean = false) {
+enum class P(val group: Group, val raw: String, val min: Float, val max: Float, val def: Float, val toggle: Boolean = false) {
     SPACING(Group.STROKE, "Spaziatura", .01f, 2f, .08f),
     JITTER(Group.STROKE, "Dispersione laterale", 0f, 15f, 0f),
     JITTER_LINEAR(Group.STROKE, "Dispersione lineare", 0f, 3f, 0f),
@@ -204,8 +205,8 @@ enum class P(val group: Group, val label: String, val min: Float, val max: Float
     SHOW_TURN(Group.PROPS, "Orientamento della penna nell'anteprima", -180f, 180f, 0f),
     SHOW_WET(Group.PROPS, "Colore bagnato nell'anteprima", 0f, 1f, 1f, true),
     /** Il contorno sotto la penna: vedi [outlines]. */
-    OUTLINE(Group.PROPS, "Contorno", 0f, 3f, 0f),
-}
+    OUTLINE(Group.PROPS, "Contorno", 0f, 3f, 0f),;
+    val label get() = tr(raw) }
 
 data class Brush(
     val id: String,
@@ -313,11 +314,12 @@ val leaning = listOf(P.TILT_SIZE, P.TILT_OPACITY, P.TILT_GRADE, P.TILT_FLOW, P.T
 /** I valori che possono dipendere dalla penna, quasi tutti casuali. */
 val drivable = listOf(P.JITTER, P.JITTER_LINEAR, P.SPACING_J, P.SCATTER, P.COUNT, P.COUNT_J, P.GRAIN_DEPTH, P.GRAIN_J, P.ATTACK, P.BLUR_J, P.WET_J, P.HUE_J, P.SAT_J, P.VAL_J, P.LIGHT_J, P.DARK_J, P.SEC_J, P.SIZE_J, P.FLOW_J, P.ROUND_J, P.ROUND_W)
 /** Da cosa dipende un valore: per intero sempre, o quanto si preme, o quanto è leggera la mano, o quanto è inclinata la penna. */
-enum class Drive(val label: String) { ALWAYS("Sempre"), PRESS("Premendo"), LIGHT("A mano leggera"), TILT("Inclinando") }
+enum class Drive(val raw: String) { ALWAYS("Sempre"), PRESS("Premendo"), LIGHT("A mano leggera"), TILT("Inclinando");
+    val label get() = tr(raw) }
 private val ENDS = listOf(Triple(P.TAPER_IN, P.TAPER_OUT, P.TAPER_LINK), Triple(P.TOUCH_IN, P.TOUCH_OUT, P.TOUCH_LINK))
 
 /** Una resa pronta: come il colore si deposita dentro un tratto. [of] dà i valori adatti al pennello. */
-class Render(val name: String, val note: String, val of: (Brush) -> Map<P, Float>) { fun on(b: Brush) = of(b).all { (p, v) -> kotlin.math.abs(b[p] - v) < .004f }; fun put(b: Brush) = b.copy(values = b.values + of(b)) }
+class Render(private val raw: String, private val hint: String, val of: (Brush) -> Map<P, Float>) { val name get() = tr(raw); val note get() = tr(hint); fun on(b: Brush) = of(b).all { (p, v) -> kotlin.math.abs(b[p] - v) < .004f }; fun put(b: Brush) = b.copy(values = b.values + of(b)) }
 private fun veil(f: Float) = mapOf(P.WET to 0f, P.GLAZE to 1f, P.FLOW to f)
 /** Il flusso per cui una passata sola copre [f]: dipende da quanto sono fitti i timbri. */
 private fun coat(f: Float) = { b: Brush -> mapOf(P.WET to 0f, P.GLAZE to 0f, P.FLOW to com.enricomika.prodraw.engine.StrokeBuilder.thin(f, b[P.SPACING]).coerceIn(P.FLOW.min, 1f)) }
@@ -339,15 +341,15 @@ private val SECOND = listOf(P.SEC_J, P.SEC_S, P.PRESS_SEC, P.TILT_SEC)
 private val TINTS = P.entries.filter { it.group == Group.COLOR }
 
 const val MINE = "Personali"
-val outlines = listOf("Come nelle preferenze", "Nessuno", "Bianco", "Nel colore scelto")
-val grainStarts = listOf("Diversa a ogni timbro", "Diversa a ogni tratto", "Sempre uguale")
+val outlines get() = listOf(tr("Come nelle preferenze"), tr("Nessuno"), tr("Bianco"), tr("Nel colore scelto"))
+val grainStarts get() = listOf(tr("Diversa a ogni timbro"), tr("Diversa a ogni tratto"), tr("Sempre uguale"))
 /** Morbido: media i dettagli troppo fini. Nitido: li tiene quasi tutti. Netto: un punto dell'immagine o l'altro, senza sfumature. */
-val tipFilters = listOf("Morbido", "Nitido", "Netto")
+val tipFilters get() = listOf(tr("Morbido"), tr("Nitido"), tr("Netto"))
 /** Da qui in su la combinazione è una fusione dei livelli: il suo numero più questo. */
 const val DUAL_BLEND = 10
 /** Il numero della combinazione che fa quella fusione: tre delle nostre sono la stessa cosa con un altro nome. */
 fun dualOf(b: com.enricomika.prodraw.engine.Blend) = when (b) { com.enricomika.prodraw.engine.Blend.MULTIPLY -> 1f; com.enricomika.prodraw.engine.Blend.COLOR_BURN -> 3f; com.enricomika.prodraw.engine.Blend.LINEAR_BURN -> 4f; else -> DUAL_BLEND + b.id.toFloat() }
-val dualModes = listOf("Interseca", "Sottrai", "Contrasto", "Incidi", "Somma")
+val dualModes get() = listOf(tr("Interseca"), tr("Sottrai"), tr("Contrasto"), tr("Incidi"), tr("Somma"))
 
 object Defaults {
     private fun b(id: String, name: String, set: String, shape: String = "", grain: String = "", size: Float = .3f, opacity: Float = 1f, vararg v: Pair<P, Float>) =
@@ -419,10 +421,18 @@ object Defaults {
         b("neon", "Luce al neon", "Effetti", size = .4f, opacity = .9f, v = arrayOf(P.SPACING to .05f, P.HARDNESS to .15f, P.FLOW to .35f, P.STREAMLINE to .6f, P.MAX_SIZE to 200f)),
     )
 
+    /** I nomi che si mostrano tradotti: pennelli, raccolte e tavolozze di serie. */
+    internal val words by lazy { (brushes.flatMap { listOfNotNull(it.name, it.dual?.name) } + sets + MINE + listOf("Recenti", "Cestino", "Nuovo pennello", "Base", "Pelle", "Bosco", "Mare", "Tramonto", "Notte", "Seppia", "Brace", "Muschio", "Grigi")).toHashSet() }
     val brush = brushes.first { it.id == "china" }
     val smudge = brushes.first { it.id == "aero-medio" }
     val eraser = brushes.first { it.id == "aero-duro" }
 }
+
+/** Un nome da mostrare: quelli di serie si salvano sempre in italiano, così un pennello resta lo stesso in ogni lingua, e si traducono qui. */
+fun shown(name: String) = if (name in Defaults.words) tr(name) else name
+/** Il contrario, per un nome scritto a mano: se è quello di una raccolta di serie torna alla sua. */
+fun kept(name: String) = (Defaults.sets + MINE).firstOrNull { shown(it).equals(name.trim(), true) } ?: name
+val Brush.title get() = shown(name)
 
 /** Una punta o una grana trovata, con i pennelli che la usano. */
 class TipHit(val key: String, val name: String, val brushes: List<String>)
@@ -437,5 +447,5 @@ fun tipHits(base: Map<String, String>, brushes: List<Brush>, query: String, of: 
     val users = LinkedHashMap<String, MutableList<Brush>>(); for (k in base.keys) users[k] = ArrayList()
     for (b in brushes) for (x in listOfNotNull(b, b.dual)) for (k in of(x)) if (k in base && k.isNotEmpty() || k.startsWith("file:")) users.getOrPut(k) { ArrayList() }.let { if (b !in it) it.add(b) }
     val words = plain(query).split(' ').filter { it.isNotBlank() }
-    return users.mapNotNull { (k, l) -> val name = base[k] ?: l.first().name; val own = plain(name); val all = own + "\n" + l.joinToString("\n") { plain(it.name + " " + it.category) }
-        if (words.all { it in all }) TipHit(k, name, l.map { it.name }.distinct()) to words.all { it in own } else null }.sortedByDescending { it.second }.map { it.first } }
+    return users.mapNotNull { (k, l) -> val name = base[k]?.let { tr(it) } ?: l.first().title; val own = plain(name); val all = own + "\n" + l.joinToString("\n") { plain(it.title + " " + shown(it.category)) }
+        if (words.all { it in all }) TipHit(k, name, l.map { it.title }.distinct()) to words.all { it in own } else null }.sortedByDescending { it.second }.map { it.first } }

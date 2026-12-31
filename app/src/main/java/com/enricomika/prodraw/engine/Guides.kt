@@ -1,13 +1,16 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-enum class GuideType(val label: String) { NONE("Nessuna"), GRID("Griglia 2D"), ISO("Isometrica"), PERSPECTIVE("Prospettiva"), SYMMETRY("Simmetria") }
-enum class SymType(val label: String) { VERTICAL("Verticale"), HORIZONTAL("Orizzontale"), QUADRANT("Quadranti"), RADIAL("Radiale") }
+enum class GuideType(val raw: String) { NONE("Nessuna"), GRID("Griglia 2D"), ISO("Isometrica"), PERSPECTIVE("Prospettiva"), SYMMETRY("Simmetria");
+    val label get() = tr(raw) }
+enum class SymType(val raw: String) { VERTICAL("Verticale"), HORIZONTAL("Orizzontale"), QUADRANT("Quadranti"), RADIAL("Radiale");
+    val label get() = tr(raw) }
 
 data class Guide(
     val type: GuideType = GuideType.NONE,

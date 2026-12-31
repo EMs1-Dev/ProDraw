@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -17,7 +18,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** Quanto è fitta la registrazione: lato lungo e corto del video che ne può uscire, e qualità delle immagini. */
-enum class LapseQuality(val label: String, val long: Int, val short: Int, val jpeg: Int, val limit: Long) { LIGHT("Leggera, 720p", 1280, 720, 85, 400L shl 20), GOOD("Buona, 1080p", 1920, 1080, 90, 600L shl 20), BEST("Massima, 4K", 3840, 2160, 95, 1536L shl 20) }
+enum class LapseQuality(val raw: String, val long: Int, val short: Int, val jpeg: Int, val limit: Long) { LIGHT("Leggera, 720p", 1280, 720, 85, 400L shl 20), GOOD("Buona, 1080p", 1920, 1080, 90, 600L shl 20), BEST("Massima, 4K", 3840, 2160, 95, 1536L shl 20);
+    val label get() = tr(raw) }
 
 /**
  * Registrazione del disegno. Invece di un video si tiene, per ogni modifica, solo il rettangolo cambiato (JPEG):
@@ -29,10 +31,14 @@ class Lapse(private val file: File, val quality: LapseQuality = LapseQuality.GOO
     private val at = ArrayList<Long>()
     private var stopped = false
 
-    init { io.execute { runCatching { file.parentFile?.mkdirs(); f = RandomAccessFile(file, "rw").also { it.setLength(index(it).second) } } } }
+    private var closed = false
+
+    // Aprire un disegno non deve cambiarne i file: la registrazione nasce con il primo scatto, e si accorcia solo se la coda è rovinata.
+    init { io.execute { runCatching { if (file.exists()) f = RandomAccessFile(file, "rw").also { val end = index(it).second; if (end != it.length()) it.setLength(end) } } } }
+    private fun start(): RandomAccessFile? = f ?: if (closed) null else { file.parentFile?.mkdirs(); RandomAccessFile(file, "rw").also { f = it } }
 
     fun add(rgba: ByteArray, w: Int, h: Int, r: IRect, full: Boolean, view: FloatArray? = null, part: Int = 0) = io.execute { runCatching {
-        val o = f ?: return@execute; val pos = o.length(); if (pos > quality.limit) stopped = true
+        val o = start() ?: return@execute; val pos = o.length(); if (pos > quality.limit) stopped = true
         at += pos; if (stopped) return@execute
         val b = Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba)); val j = ByteArrayOutputStream(rgba.size / 16 + 1024); b.compress(Bitmap.CompressFormat.JPEG, quality.jpeg, j); b.recycle()
         val head = ByteBuffer.allocate(HEAD).put(((if (full) 1 else 0) or (if (view != null) 2 else 0) or (part.coerceIn(0, 31) shl 2)).toByte()).putShort(w.toShort()).putShort(h.toShort()).putShort(r.l.toShort()).putShort(r.t.toShort()).putShort(r.w.toShort()).putShort(r.h.toShort()).putInt(j.size() + if (view != null) VIEW else 0)
@@ -40,7 +46,7 @@ class Lapse(private val file: File, val quality: LapseQuality = LapseQuality.GOO
 
     /** Toglie gli ultimi [n] scatti di questa sessione. */
     fun drop(n: Int) = io.execute { runCatching { val o = f ?: return@execute; repeat(n) { if (at.isNotEmpty()) o.setLength(min(o.length(), at.removeAt(at.lastIndex))) } } }
-    fun close() = io.execute { runCatching { f?.close() }; f = null }
+    fun close() = io.execute { closed = true; runCatching { f?.close() }; f = null }
 
     /** [view]: da dove si guardava il modello, con i valori di [com.enricomika.prodraw.engine.Cam]. */
     class Rec(val at: Long, val size: Int, val full: Boolean, val w: Int, val h: Int, val l: Int, val t: Int, val view: FloatArray? = null, val part: Int = 0)

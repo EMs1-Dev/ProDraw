@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import kotlin.math.abs
 
@@ -48,14 +49,14 @@ import kotlin.math.abs
  * [freeEnds]: anche i due capi si spostano in orizzontale. [key] cambia quando si passa a un'altra curva.
  */
 @Composable
-fun CurveBox(pts: List<Pair<Float, Float>>, color: Color, modifier: Modifier = Modifier, key: Any? = Unit, freeEnds: Boolean = false, label: String = "Curva", draw: DrawScope.() -> Unit = {}, on: (List<Pair<Float, Float>>) -> Unit) {
+fun CurveBox(pts: List<Pair<Float, Float>>, color: Color, modifier: Modifier = Modifier, key: Any? = Unit, freeEnds: Boolean = false, label: String = tr("Curva"), draw: DrawScope.() -> Unit = {}, on: (List<Pair<Float, Float>>) -> Unit) {
     val cur by rememberUpdatedState(pts); val cb by rememberUpdatedState(on); val line = skin.line; var hit by remember { mutableStateOf(-1) }; val pad = with(androidx.compose.ui.platform.LocalDensity.current) { 11.dp.toPx() }
     // Il margine lascia intere le maniglie dei due capi, che stanno negli angoli.
     fun at(p: Offset, s: androidx.compose.ui.unit.IntSize) = Offset((p.x - pad) / (s.width - 2 * pad), 1 - (p.y - pad) / (s.height - 2 * pad))
     // A voce: il punto di mezzo si alza e si abbassa a passi; se non c'è, nasce.
     fun mid(d: Float) { val c = cur; val i = c.indices.filter { it in 1 until c.lastIndex }.minByOrNull { abs(c[it].first - .5f) }?.takeIf { abs(c[it].first - .5f) < .2f }
         cb(if (i != null) c.mapIndexed { q, o -> if (q == i) o.first to (o.second + d).coerceIn(0f, 1f) else o } else (c + (.5f to (com.enricomika.prodraw.engine.Curve.eval(c)[128] + d).coerceIn(0f, 1f))).sortedBy { it.first }) }
-    Canvas(modifier.semantics { contentDescription = label; stateDescription = "a metà vale ${Math.round(com.enricomika.prodraw.engine.Curve.eval(pts)[128] * 100)}%"; customActions = listOf(act("Alza a metà") { mid(.05f) }, act("Abbassa a metà") { mid(-.05f) }) }.clip(RoundedCornerShape(16.dp)).background(skin.raised).track(key, onStart = { p, s ->
+    Canvas(modifier.semantics { contentDescription = label; stateDescription = tr("a metà vale %1%", Math.round(com.enricomika.prodraw.engine.Curve.eval(pts)[128] * 100)); customActions = listOf(act(tr("Alza a metà")) { mid(.05f) }, act(tr("Abbassa a metà")) { mid(-.05f) }) }.clip(RoundedCornerShape(16.dp)).background(skin.raised).track(key, onStart = { p, s ->
         val (ax, ay) = at(p, s); val x = ax.coerceIn(0f, 1f); val y = ay.coerceIn(0f, 1f); val c = cur; val i = c.indices.minBy { abs(c[it].first - x) + abs(c[it].second - y) * .05f }
         if (abs(c[i].first - x) < .07f) hit = i else if (c.size < 11) { val n = (c + (x to y)).sortedBy { it.first }; hit = n.indexOfFirst { it.first == x }; cb(n) } else hit = -1 }) { p, s ->
         val c = cur; if (hit !in c.indices) return@track; val (ax, y) = at(p, s); val last = c.size - 1
@@ -73,23 +74,23 @@ fun DrawScope.curveLine(v: FloatArray, c: Color) { val path = Path(); v.forEachI
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PressureEditor(ed: Editor) { val p = ed.prefs; var open by rememberSaveable { mutableStateOf(false) }
-    PillSlider("Sensibilità alla pressione", 2f - p.pressure, .2f, 1.8f, text = if (p.curve != null) "Su misura" else if (p.pressure in .97f..1.03f) "Normale" else if (p.pressure < 1) "Più leggera" else "Più decisa") { ed.prefs = ed.prefs.copy(pressure = 2f - it, curve = null) }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Curva di pressione", open, Icons.Curve) { open = !open }; if (open && p.curve != null) Chip("Ripristina", icon = Icons.Reset) { ed.prefs = ed.prefs.copy(curve = null) } }
+    PillSlider(tr("Sensibilità alla pressione"), 2f - p.pressure, .2f, 1.8f, text = if (p.curve != null) tr("Su misura") else if (p.pressure in .97f..1.03f) tr("Normale") else if (p.pressure < 1) tr("Più leggera") else tr("Più decisa")) { ed.prefs = ed.prefs.copy(pressure = 2f - it, curve = null) }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chip(tr("Curva di pressione"), open, Icons.Curve) { open = !open }; if (open && p.curve != null) Chip(tr("Ripristina"), icon = Icons.Reset) { ed.prefs = ed.prefs.copy(curve = null) } }
     if (!open) return; var now by remember { mutableStateOf<Float?>(null) }; val acc = skin.accent; val ink = skin.text
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        CurveBox(p.handles, acc, Modifier.size(200.dp), freeEnds = true, label = "Curva di pressione", draw = { curveLine(FloatArray(256) { p.press(it / 255f) }, acc); now?.let { v -> val o = Offset(v * size.width, (1 - p.press(v)) * size.height); drawLine(ink.copy(alpha = .5f), Offset(o.x, size.height), o, 1.5.dp.toPx()); drawCircle(ink, 5.dp.toPx(), o) } }) { ed.prefs = ed.prefs.copy(curve = it) }
+        CurveBox(p.handles, acc, Modifier.size(200.dp), freeEnds = true, label = tr("Curva di pressione"), draw = { curveLine(FloatArray(256) { p.press(it / 255f) }, acc); now?.let { v -> val o = Offset(v * size.width, (1 - p.press(v)) * size.height); drawLine(ink.copy(alpha = .5f), Offset(o.x, size.height), o, 1.5.dp.toPx()); drawCircle(ink, 5.dp.toPx(), o) } }) { ed.prefs = ed.prefs.copy(curve = it) }
         TryPad(Modifier.size(200.dp), { ed.prefs.press(it) }) { now = it } }
-    Text("In basso la forza sulla punta, in altezza quanto preme il tratto. Tocca la curva per aggiungere un punto, trascinalo fuori per toglierlo.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+    Text(tr("In basso la forza sulla punta, in altezza quanto preme il tratto. Tocca la curva per aggiungere un punto, trascinalo fuori per toglierlo."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
 }
 
 /** Un foglietto che mostra lo spessore del tratto mentre si preme; a ogni tratto nuovo ne restano tre. */
 @Composable
 private fun TryPad(modifier: Modifier, press: (Float) -> Float, on: (Float?) -> Unit) { var lines by remember { mutableStateOf<List<List<Pair<Offset, Float>>>>(emptyList()) }; val f by rememberUpdatedState(press); val cb by rememberUpdatedState(on); val ink = skin.text
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(skin.raised).semantics { contentDescription = "Prova la penna" }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); 
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(skin.raised).semantics { contentDescription = tr("Prova la penna") }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); 
         fun add(o: Offset, q: Float) { val v = q.coerceIn(0f, 1f); cb(v); lines = lines.dropLast(1) + listOf(lines.last() + (o to v)) }
         lines = lines.takeLast(3) + listOf(emptyList()); add(d.position, d.pressure)
         while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; add(c.position, c.pressure); c.consume() }; cb(null) } }, Alignment.Center) {
-        if (lines.isEmpty()) Text("Prova qui la penna", fontSize = 13.sp, color = skin.dim)
+        if (lines.isEmpty()) Text(tr("Prova qui la penna"), fontSize = 13.sp, color = skin.dim)
         Canvas(Modifier.fillMaxSize()) { fun w(q: Float) = (1f + f(q) * 26f).dp.toPx()
             for (l in lines) { if (l.size == 1) drawCircle(ink, w(l[0].second) / 2, l[0].first); for (i in 1 until l.size) drawLine(ink, l[i - 1].first, l[i].first, w(l[i].second), StrokeCap.Round) } } }
 }

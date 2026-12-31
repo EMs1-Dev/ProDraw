@@ -1,6 +1,7 @@
 package com.enricomika.prodraw.io
 
 import android.content.Context
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Act
 import com.enricomika.prodraw.Gesture
 import com.enricomika.prodraw.Quick
@@ -13,7 +14,8 @@ import kotlin.math.pow
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class FingerMode(val label: String) { AUTO("Automatico"), ALWAYS("Sempre"), NEVER("Mai") }
+enum class FingerMode(val raw: String) { AUTO("Automatico"), ALWAYS("Sempre"), NEVER("Mai");
+    val label get() = tr(raw) }
 
 /** Un pennello nel cestino, e quando ci è finito. */
 class Binned(val brush: Brush, val at: Long) {
@@ -108,6 +110,10 @@ data class Prefs(
     val motionBack: Float = 0f,
     /** Il tratto comincia sotto la punta; spento, dalla media dei primi punti. */
     val tipStart: Boolean = true,
+    /** In Trasforma due dita muovono, ingrandiscono e girano il disegno; spento, la tela come sempre. */
+    val pinchBox: Boolean = true,
+    /** Nella galleria, la penna ferma sopra un disegno lo mostra in grande. */
+    val peek: Boolean = true,
 ) {
     companion object { const val SNAP_ALWAYS = 1500f }
     private val table by lazy { curve?.let(Curve::eval) }
@@ -140,9 +146,9 @@ class Settings(ctx: Context) {
         get() = sp.run { Prefs(runCatching { FingerMode.valueOf(getString("finger", "AUTO")!!) }.getOrDefault(FingerMode.AUTO), getBoolean("penSeen", false), getFloat("pressure", 1f), getFloat("smooth", 0f), getBoolean("rotate", true), getBoolean("sideRight", false),
             getBoolean("light", false), getBoolean("outline", false), getBoolean("holdShape", true), getInt("penButton", 0), getFloat("fillTolerance", .2f), getBoolean("tapOutside", true), getBoolean("hints", true), getBoolean("lapse", true), runCatching { LapseQuality.valueOf(getString("lapseQuality", "GOOD")!!) }.getOrDefault(LapseQuality.GOOD), getBoolean("project", false), getBoolean("hevc", false), points(getString("pressureCurve", null)), getBoolean("snap", false), getFloat("snapReach", 20f), getBoolean("snapTurn", false), getFloat("selectionVeil", .5f),
             getFloat("snapSpeed", Prefs.SNAP_ALWAYS), getFloat("undoRate", 9f), getFloat("undoWait", .62f), runCatching { PdfQuality.valueOf(getString("pdfQuality", "BEST")!!) }.getOrDefault(PdfQuality.BEST), getBoolean("dither", true), getBoolean("colorFree", false),
-            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), hoverTune = getBoolean("hoverTune", true), cropSnap = getBoolean("cropSnap", true), pickLayer = getBoolean("pickLayer", false), swatchNames = getBoolean("swatchNames", false)).copy(oneStep = getBoolean("oneStep", false), contrast = getBoolean("contrast", false), oneFinger = getBoolean("oneFinger", false), tellColor = getBoolean("tellColor", false), sounds = getBoolean("sounds", false), calmTouch = getBoolean("calmTouch", false), motion = getFloat("motion", 0f), motionBack = getFloat("motionBack", 0f), tipStart = getBoolean("tipStart", true), ringFill = getBoolean("ringFill", false), ringPress = getFloat("ringPress", 1f)) }
+            getBoolean("screenSize", false), getBoolean("tuck", false), getFloat("tuckWait", .5f), getFloat("holdWait", .52f), getFloat("shapeWait", .48f), getBoolean("ringDraw", false), getBoolean("ringColor", false), hoverTune = getBoolean("hoverTune", true), cropSnap = getBoolean("cropSnap", true), pickLayer = getBoolean("pickLayer", false), swatchNames = getBoolean("swatchNames", false)).copy(pinchBox = getBoolean("pinchBox", true), peek = getBoolean("peek", true), oneStep = getBoolean("oneStep", false), contrast = getBoolean("contrast", false), oneFinger = getBoolean("oneFinger", false), tellColor = getBoolean("tellColor", false), sounds = getBoolean("sounds", false), calmTouch = getBoolean("calmTouch", false), motion = getFloat("motion", 0f), motionBack = getFloat("motionBack", 0f), tipStart = getBoolean("tipStart", true), ringFill = getBoolean("ringFill", false), ringPress = getFloat("ringPress", 1f)) }
         set(p) { sp.edit().putString("finger", p.finger.name).putBoolean("penSeen", p.penSeen).putFloat("pressure", p.pressure).putFloat("smooth", p.smooth).putBoolean("rotate", p.rotate).putBoolean("sideRight", p.sideRight)
-            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putFloat("selectionVeil", p.veil)
+            .putBoolean("light", p.light).putBoolean("outline", p.hover).putBoolean("holdShape", p.holdShape).putInt("penButton", p.penButton).putFloat("fillTolerance", p.fillTolerance).putBoolean("tapOutside", p.tapOutside).putBoolean("hints", p.hints).putBoolean("lapse", p.lapse).putString("lapseQuality", p.lapseQuality.name).putBoolean("project", p.project).putBoolean("hevc", p.hevc).putString("pressureCurve", p.curve?.joinToString(" ") { "${it.first},${it.second}" }).putBoolean("snap", p.snap).putFloat("snapReach", p.snapReach).putBoolean("snapTurn", p.snapTurn).putBoolean("pinchBox", p.pinchBox).putBoolean("peek", p.peek).putFloat("selectionVeil", p.veil)
             .putFloat("snapSpeed", p.snapSpeed).putFloat("undoRate", p.undoRate).putFloat("undoWait", p.undoWait).putString("pdfQuality", p.pdf.name).putBoolean("dither", p.dither).putBoolean("colorFree", p.colorFree)
             .putBoolean("screenSize", p.screenSize).putBoolean("tuck", p.tuck).putFloat("tuckWait", p.tuckWait).putFloat("holdWait", p.holdWait).putFloat("shapeWait", p.shapeWait).putBoolean("ringDraw", p.ringDraw).putBoolean("ringColor", p.ringColor).putBoolean("hoverTune", p.hoverTune).putBoolean("cropSnap", p.cropSnap).putBoolean("pickLayer", p.pickLayer).putBoolean("swatchNames", p.swatchNames).putBoolean("oneStep", p.oneStep).putBoolean("contrast", p.contrast).putBoolean("oneFinger", p.oneFinger).putBoolean("tellColor", p.tellColor).putBoolean("sounds", p.sounds).putBoolean("calmTouch", p.calmTouch).putFloat("motion", p.motion).putFloat("motionBack", p.motionBack).putBoolean("tipStart", p.tipStart).putBoolean("ringFill", p.ringFill).putFloat("ringPress", p.ringPress).apply() }
 
@@ -221,7 +227,7 @@ class Settings(ctx: Context) {
 
     /** I menu rapidi, sei voci ciascuno. Fino alla 0.3 ce n'era uno solo, sotto "quick". */
     var quicks: List<Quick>
-        get() = runCatching { JSONArray(sp.getString("quicks", null)!!).let { a -> List(a.length()) { val o = a.getJSONObject(it); Quick(o.getString("n"), acts(o.getString("a"))!!) } } }.getOrNull()?.ifEmpty { null } ?: listOf(Quick("Menu 1", acts(sp.getString("quick", null)) ?: Act.quickDefaults))
+        get() = runCatching { JSONArray(sp.getString("quicks", null)!!).let { a -> List(a.length()) { val o = a.getJSONObject(it); Quick(o.getString("n"), acts(o.getString("a"))!!) } } }.getOrNull()?.ifEmpty { null } ?: listOf(Quick(tr("Menu 1"), acts(sp.getString("quick", null)) ?: Act.quickDefaults))
         set(v) = sp.edit().putString("quicks", JSONArray().apply { v.forEach { q -> put(JSONObject().put("n", q.name).put("a", q.acts.joinToString("|") { it.name })) } }.toString()).apply()
     private fun acts(s: String?) = s?.split("|")?.map { n -> Act.entries.firstOrNull { it.name == n } ?: Act.NONE }?.takeIf { it.size == 6 }
     /** Quello in uso. */

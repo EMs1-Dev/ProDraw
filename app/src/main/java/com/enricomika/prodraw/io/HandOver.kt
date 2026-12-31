@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -19,7 +20,7 @@ class HandOver : ContentProvider() {
     private fun find(u: Uri) = u.pathSegments.firstOrNull()?.toIntOrNull()?.let { synchronized(offers) { offers[it] } }
     override fun getType(u: Uri) = find(u)?.mime
     override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = find(u)?.let { f -> val cols = (p ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)); MatrixCursor(cols).apply { addRow(cols.map { if (it == OpenableColumns.DISPLAY_NAME) f.name else null }) } }
-    override fun openFile(u: Uri, mode: String): ParcelFileDescriptor { if (mode != "r") throw SecurityException("Sola lettura"); val f = find(u) ?: throw FileNotFoundException(); return try { ParcelFileDescriptor.open(f.file, ParcelFileDescriptor.MODE_READ_ONLY) } catch (e: Exception) { throw FileNotFoundException(e.message) } }
+    override fun openFile(u: Uri, mode: String): ParcelFileDescriptor { if (mode != "r") throw SecurityException(tr("Sola lettura")); val f = find(u) ?: throw FileNotFoundException(); return try { ParcelFileDescriptor.open(f.file, ParcelFileDescriptor.MODE_READ_ONLY) } catch (e: Exception) { throw FileNotFoundException(e.message) } }
     override fun insert(u: Uri, v: ContentValues?) = null
     override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
     override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0

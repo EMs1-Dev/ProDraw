@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -119,7 +120,7 @@ class Engine(private val app: Context) {
         gl.post {
             try { f() } catch (e: Throwable) {
                 Log.e("ProDraw", "motore", e)
-                val m = if (e is OutOfMemoryError) "Memoria insufficiente: riduci la tela o i livelli" else e.message ?: e.toString()
+                val m = if (e is OutOfMemoryError) tr("Memoria insufficiente: riduci la tela o i livelli") else e.message ?: e.toString()
                 main.post { onError(m) }
             }
         }
@@ -244,7 +245,7 @@ class Engine(private val app: Context) {
     /** Colori e materiali di ogni parte, uno alla volta, senza i livelli privati. */
     fun renderSheets(cb: (Int, Bitmap, Bitmap?) -> Unit) = post { val d = doc ?: return@post; d.sheets.forEachIndexed { k, o -> fun one(q: Doc) { val t = Tex(q.w, q.h, cf); composite(IRect(0, 0, q.w, q.h), t, true, q); val b = bitmap(t); t.release(); cb(k, b, finishOf(q)) }; if (o === d) one(d.hiding()) else aside(o.hiding()) { one(it) } } }
     /** Unendo colori e materiali non resterebbe né l'uno né l'altro. */
-    private fun mixed(ls: List<Layer>): Boolean { val m = ls.any { it.material } && ls.any { !it.material }; if (m) main.post { onError("Un livello di materiale non si può unire a uno di colore") }; return m }
+    private fun mixed(ls: List<Layer>): Boolean { val m = ls.any { it.material } && ls.any { !it.material }; if (m) main.post { onError(tr("Un livello di materiale non si può unire a uno di colore")) }; return m }
 
     /** Disegna lo schermo; se si sta guardando il modello, ne restituisce l'immagine. */
     private fun present(): Tex? {
@@ -448,7 +449,7 @@ class Engine(private val app: Context) {
     /** Avvisa e risponde vero se tra i livelli ce n'è uno bloccato. */
     private fun locked(ls: List<Layer>): Boolean { val l = ls.firstOrNull { it.locked } ?: return false; main.post { onError(lockedText(l)) }; return true }
     /** Toccando i pixel un testo smette di essere modificabile. */
-    private fun warnText(l: Layer) { if (l.text != null) main.post { onError("Il testo è diventato un'immagine. Annulla per tornare a modificarlo") } }
+    private fun warnText(l: Layer) { if (l.text != null) main.post { onError(tr("Il testo è diventato un'immagine. Annulla per tornare a modificarlo")) } }
 
     private fun sync(old: Doc?, new: Doc) {
         val resized = old == null || old.w != new.w || old.h != new.h || old.depth != new.depth || comp == null
@@ -636,22 +637,22 @@ class Engine(private val app: Context) {
 
     private fun emptyTiles(d: Doc) = arrayOfNulls<Tile>(d.tileCount)
     private fun nextId(d: Doc) = d.nextId()
-    private fun room(d: Doc, more: Int = 1): Boolean { val ok = d.layers.size + more <= maxLayers(d.w, d.h, d.depth); if (!ok) main.post { onError("Hai raggiunto il numero massimo di livelli per questa tela") }; return ok }
+    private fun room(d: Doc, more: Int = 1): Boolean { val ok = d.layers.size + more <= maxLayers(d.w, d.h, d.depth); if (!ok) main.post { onError(tr("Hai raggiunto il numero massimo di livelli per questa tela")) }; return ok }
     private fun Doc.insertAbove(l: Layer) = copy(layers = layers.toMutableList().apply { add(activeIndex + 1, l.copy(group = active.group)) }, activeId = l.id, editMask = false)
 
     fun addFrame() = edit { d -> if (!room(d)) null else d.addingFrame() }
     fun addFrames(list: List<Array<Tile?>>, name: String, set: ((Anim) -> Anim)?) = edit { d -> if (!room(d, list.size)) null else (if (set == null) d else d.copy(anim = set(d.anim ?: Anim()))).addingFrames(list, name) }
     fun duplicateFrame() = edit { d -> if (!room(d, d.frames[d.frameIndex].leaves().size)) null else d.duplicatingFrame() }
-    fun addMaterial() = edit { d -> if (!room(d)) null else { val id = nextId(d); val n = d.layers.count { it.material }; d.insertAbove(Layer(id, if (n == 0) "Materiale" else "Materiale ${n + 1}", emptyTiles(d), material = true)) } }
-    fun addLayer() = edit { d -> if (!room(d)) null else { val id = nextId(d); d.insertAbove(Layer(id, "Livello ${if (d.rest.isEmpty()) id else id % 1000}", emptyTiles(d), assist = d.active.assist)) } }
+    fun addMaterial() = edit { d -> if (!room(d)) null else { val id = nextId(d); val n = d.layers.count { it.material }; d.insertAbove(Layer(id, if (n == 0) tr("Materiale") else tr("Materiale %1", n + 1), emptyTiles(d), material = true)) } }
+    fun addLayer() = edit { d -> if (!room(d)) null else { val id = nextId(d); d.insertAbove(Layer(id, tr("Livello %1", if (d.rest.isEmpty()) id else id % 1000), emptyTiles(d), assist = d.active.assist)) } }
     /** Le operazioni qui sotto valgono sia per i livelli sia per i gruppi. */
     fun duplicateLayer(id: Int) = edit { d -> val n = d.node(id); if (n == null || !room(d, n.leaves().size)) null else d.duplicated(id) }
     fun deleteLayer(id: Int) = deleteNodes(listOf(id))
     fun deleteNodes(ids: Collection<Int>) = edit { d -> if (locked(d.roots(ids).flatMap { it.leaves() })) null else d.without(ids) }
     fun place(ids: Collection<Int>, parent: Int, below: Int?) = edit { d -> d.place(ids, parent, below).takeIf { it.layers.map { l -> l.id to l.group } != d.layers.map { l -> l.id to l.group } || it.groups != d.groups } }
-    fun groupNodes(ids: Collection<Int>) = edit { d -> d.grouped(ids, "Gruppo ${d.groups.size + 1}") }
+    fun groupNodes(ids: Collection<Int>) = edit { d -> d.grouped(ids, tr("Gruppo %1", d.groups.size + 1)) }
     fun ungroup(id: Int) = edit { d -> d.ungrouped(id) }
-    fun combineDown(id: Int) = edit { d -> d.combinedDown(id, "Gruppo ${d.groups.size + 1}") }
+    fun combineDown(id: Int) = edit { d -> d.combinedDown(id, tr("Gruppo %1", d.groups.size + 1)) }
     fun addMask(id: Int) = edit { d -> // dalla selezione, se c'è; altrimenti tutto visibile
         val s = d.selection?.raw()
         val m = Array(d.tileCount) { i -> val r = d.tileRect(i); Tile.of(ByteArray(r.w * r.h) { k -> if (s == null) -1 else s[(r.t + k / r.w) * d.w + r.l + k % r.w] }) }
@@ -747,7 +748,7 @@ class Engine(private val app: Context) {
 
     fun flatten() = post {
         val d = doc ?: return@post; if (busy() || locked(d.layers)) return@post
-        push(d.copy(layers = listOfNotNull(Layer(nextId(d), "Unito", baked(d) { g, r -> compose(d.paintTree, g, r, 0) }), if (d.hasMaterial) Layer(nextId(d) + 1, "Materiale", baked(d) { g, r -> compose(d.matTree, g, r, 0) }, material = true) else null), groups = emptyList(), activeId = nextId(d), editMask = false))
+        push(d.copy(layers = listOfNotNull(Layer(nextId(d), tr("Unito"), baked(d) { g, r -> compose(d.paintTree, g, r, 0) }), if (d.hasMaterial) Layer(nextId(d) + 1, tr("Materiale"), baked(d) { g, r -> compose(d.matTree, g, r, 0) }, material = true) else null), groups = emptyList(), activeId = nextId(d), editMask = false))
     }
 
     /** Ridisegna ogni livello in una tela nuova. [map] porta un punto della tela nuova in quella vecchia (0..1). */
@@ -786,8 +787,8 @@ class Engine(private val app: Context) {
     /** Passa da 8 a 16 bit per canale o viceversa. */
     fun changeDepth(n: Int) = post {
         val d = doc ?: return@post; if (busy() || d.depth == n) return@post
-        if (n == 16 && !halfFloat) return@post main.post { onError("La GPU di questo dispositivo non disegna a 16 bit per canale") }.let {}
-        if (d.sheets.any { it.layers.size > maxLayers(it.w, it.h, n) }) return@post main.post { onError("Troppi livelli per lavorare a 16 bit su questa tela") }.let {}
+        if (n == 16 && !halfFloat) return@post main.post { onError(tr("La GPU di questo dispositivo non disegna a 16 bit per canale")) }.let {}
+        if (d.sheets.any { it.layers.size > maxLayers(it.w, it.h, n) }) return@post main.post { onError(tr("Troppi livelli per lavorare a 16 bit su questa tela")) }.let {}
         push(everywhere(d) { redepth(it, n) })
     }
     private fun redepth(d: Doc, n: Int): Doc {
@@ -880,7 +881,7 @@ class Engine(private val app: Context) {
         post {
             val fx = filter?.paint == true
             val d = doc ?: return@post; if (live != null || floatTex != null || filter != null && !fx) return@post
-            val l = d.active; if (!d.shown(l)) { main.post { onError("Il livello attivo è nascosto") }; return@post }; if (locked(listOf(l))) return@post
+            val l = d.active; if (!d.shown(l)) { main.post { onError(tr("Il livello attivo è nascosto")) }; return@post }; if (locked(listOf(l))) return@post
             val clone = tool == Tool.CLONE; val wet = !clone && !fx && !d.editMask && (tool == Tool.SMUDGE || (tool == Tool.BRUSH && brush.on(P.WET)))
             val spec = StrokeSpec(brush, diameter, color, (System.nanoTime() and 0xFFFFFF).toInt(), pen, if (clone || cam != null) emptyList() else guide.syms(l.assist), smooth, wet, second, spin, hand)
             val so = on3d; val stamp = clone && so != null; so?.look(cam!!, sw, sh)
@@ -896,7 +897,7 @@ class Engine(private val app: Context) {
     /** Dipingendo i colori con un materiale, il tratto finisce anche nel livello di materiale più in alto; se manca si crea. */
     private fun pair(s: Live, l: Layer) { val own = s.spec?.brush?.takeIf { s.mode == 1 }?.finish; val k = own ?: finishPaint ?: return; if (l.material && !s.onMask && own != null) { s.flat = true; s.mateColor = k }
         if (solid == null || l.material || s.onMask || s.mode !in 1..2) return; val d = doc!!
-        val m = d.layers.lastOrNull { it.material && !it.locked && d.shown(it) } ?: run { if (s.mode == 2 || !room(d)) return; Layer(nextId(d), "Materiale", emptyTiles(d), material = true).also { val n = d.copy(layers = d.layers + it); s.before = d; doc = n; sync(d, n) } }
+        val m = d.layers.lastOrNull { it.material && !it.locked && d.shown(it) } ?: run { if (s.mode == 2 || !room(d)) return; Layer(nextId(d), tr("Materiale"), emptyTiles(d), material = true).also { val n = d.copy(layers = d.layers + it); s.before = d; doc = n; sync(d, n) } }
         s.mateId = m.id; s.mateColor = k }
 
     /** Una delle due punte ha una grana da stendere sulla superficie del modello? */
@@ -1217,14 +1218,14 @@ class Engine(private val app: Context) {
         val src = if (all) Tex(d.w, d.h, cf).also { composite(area, it) } else gpu[d.activeId]!!.color
         val t = tmp!!; t.bindFbo(); glDisable(GL_BLEND)
         rect(prog(Shaders.CUT_FS).tex("uTex", 0, src).tex("uSel", 1, sel).i("uHasSel", sel != null).f("uKeep", 1f), area, d.w, d.h)
-        clipboard = Clip(d.w, d.h, d.depth, d.space.p3, listOf(Layer(1, "Da selezione", Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) })))
+        clipboard = Clip(d.w, d.h, d.depth, d.space.p3, listOf(Layer(1, tr("Da selezione"), Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) })))
         if (all) src.release()
         if (cut) fillWhole(0, 2)
     }
 
     fun paste() = post {
         val d = doc ?: return@post; if (busy() || !room(d)) return@post
-        val c = clipboard ?: return@post main.post { onError("Non c'è nulla da incollare") }.let {}
+        val c = clipboard ?: return@post main.post { onError(tr("Non c'è nulla da incollare")) }.let {}
         push(d.adding(adapted(c, d)).copy(selection = null))
     }
 
@@ -1539,9 +1540,9 @@ class Engine(private val app: Context) {
 
     /** Un disegno che non è aperto, a grandezza naturale e pronto da esportare; con [frame] uno solo dei suoi fotogrammi. Nullo se la GPU non ce la fa. */
     fun renderOf(o: Doc, frame: Int = -1, cb: (Bitmap?, Array<Tile?>?) -> Unit) = post { var deep: Array<Tile?>? = null; val b = if (o.depth == 16 && !deepSupported) null else runCatching { aside(o.hiding()) { d -> val t = Tex(d.w, d.h, cf); try { val all = IRect(0, 0, d.w, d.h); if (frame < 0) composite(all, t, true, d) else composite(all, t, true, d, false, frame)
-        if (d.depth == 16) deep = Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) }; bitmap(t) } finally { t.release() } } }.onFailure { Log.e("ProDraw", "disegno chiuso", it) }.getOrNull(); cb(b, deep) }
+        if (d.depth == 16) deep = Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) }; bitmap(t) } finally { t.release() } } }.onFailure { Log.e("ProDraw", tr("disegno chiuso"), it) }.getOrNull(); cb(b, deep) }
     /** Colori e materiali di ogni parte di un modello che non è aperto. */
-    fun sheetsOf(o: Doc, cb: (Int, Bitmap?, Bitmap?) -> Unit) = post { o.sheets.forEachIndexed { k, x -> val r = runCatching { aside(x.hiding()) { q -> val t = Tex(q.w, q.h, cf); try { composite(IRect(0, 0, q.w, q.h), t, true, q); bitmap(t) to finishOf(q) } finally { t.release() } } }.onFailure { Log.e("ProDraw", "modello chiuso", it) }.getOrNull(); cb(k, r?.first, r?.second) } }
+    fun sheetsOf(o: Doc, cb: (Int, Bitmap?, Bitmap?) -> Unit) = post { o.sheets.forEachIndexed { k, x -> val r = runCatching { aside(x.hiding()) { q -> val t = Tex(q.w, q.h, cf); try { composite(IRect(0, 0, q.w, q.h), t, true, q); bitmap(t) to finishOf(q) } finally { t.release() } } }.onFailure { Log.e("ProDraw", tr("modello chiuso"), it) }.getOrNull(); cb(k, r?.first, r?.second) } }
 
     /** Versione ridotta per la galleria. Con [all] ci sono anche i livelli privati. */
     fun thumbnail(side: Int, all: Boolean = false, cb: (Bitmap) -> Unit): Unit = thumbnail(side, all, true, cb)
@@ -1618,7 +1619,7 @@ class Engine(private val app: Context) {
     fun whenIdle(f: () -> Unit) = post { f() }
 
     companion object {
-        fun lockedText(l: Layer) = "“${l.name}” è bloccato: sbloccalo dal pannello Livelli"
+        fun lockedText(l: Layer) = tr("“%1” è bloccato: sbloccalo dal pannello Livelli", l.name)
         const val MAX_UNDO = 5000
         /** Spinta che azzera tutte le altre. */
         private const val WIPE = -1

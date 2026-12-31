@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.engine.hsvToRgb
 import com.enricomika.prodraw.engine.rgbToHsv
@@ -79,8 +80,10 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private enum class CTab(val label: String) { DISC("Disco"), CLASSIC("Classico"), HARMONY("Armonia"), VALUES("Valori"), PALETTES("Tavolozze") }
-private enum class Harmony(val label: String, val turns: List<Float>) { COMP("Complementare", listOf(.5f)), SPLIT("Divisa", listOf(.4167f, .5833f)), ANALOG("Analoghe", listOf(-.0833f, .0833f)), TRIAD("Triade", listOf(.3333f, .6667f)), TETRA("Tetrade", listOf(.25f, .5f, .75f)) }
+private enum class CTab(val raw: String) { DISC("Disco"), CLASSIC("Classico"), HARMONY("Armonia"), VALUES("Valori"), PALETTES("Tavolozze");
+    val label get() = tr(raw) }
+private enum class Harmony(val raw: String, val turns: List<Float>) { COMP("Complementare", listOf(.5f)), SPLIT("Divisa", listOf(.4167f, .5833f)), ANALOG("Analoghe", listOf(-.0833f, .0833f)), TRIAD("Triade", listOf(.3333f, .6667f)), TETRA("Tetrade", listOf(.25f, .5f, .75f));
+    val label get() = tr(raw) }
 
 /** Disco -> quadrato, perché anche i colori "d'angolo" (bianco, nero, pieno) siano raggiungibili nel cerchio. */
 private fun discToSquare(x: Float, y: Float): Pair<Float, Float> {
@@ -120,16 +123,16 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
     // Il pannello ancorato si stacca trascinandolo per il titolo, e resta dove lo si lascia.
     val dens = androidx.compose.ui.platform.LocalDensity.current; var pull by remember { mutableStateOf(Offset.Zero) }; val spot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }; val home = { spot[0]?.takeIf { it.isAttached }?.positionInParentBox() ?: Offset.Zero }
     val grip = if (free) handle else Modifier.pointerInput(Unit) { detectDragGestures(onDragCancel = { pull = Offset.Zero }, onDragEnd = { val p = pull; pull = Offset.Zero; val o = home() + p; if (p.getDistance() > 32.dp.toPx()) with(dens) { ed.freeColor(o.x.toDp().value to o.y.toDp().value) } }) { c, d -> c.consume(); pull += d } }
-    PanelCard((if (free) modifier else modifier).onGloballyPositioned { val r = it.boundsInRoot(); ed.colorArea = floatArrayOf(r.left, r.top, r.right, r.bottom) }.let { m -> if (free) m else m.onGloballyPositioned { spot[0] = it }.graphicsLayer { translationX = pull.x; translationY = pull.y } }, "Colore", handle = grip, trailing = {
+    PanelCard((if (free) modifier else modifier).onGloballyPositioned { val r = it.boundsInRoot(); ed.colorArea = floatArrayOf(r.left, r.top, r.right, r.bottom) }.let { m -> if (free) m else m.onGloballyPositioned { spot[0] = it }.graphicsLayer { translationX = pull.x; translationY = pull.y } }, tr("Colore"), handle = grip, trailing = {
         if (!ed.onSecond) Row(Modifier.clip(CircleShape).border(1.dp, skin.line, CircleShape)) {
-            Box(Modifier.swatch(ed, ed.tint).size(44.dp, 30.dp).background(paint(ed.tint)).semantics { contentDescription = "Colore attuale: ${ed.colorName(ed.tint)}" })
-            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.previousColor)).clickable { ed.swapColor() }.semantics { contentDescription = "Torna al colore precedente: ${ed.colorName(ed.previousColor)}" }) }
-        Box(Modifier.size(4.dp)); if (free) { PillButton(Icons.Pin, "Riattacca il pannello dei colori", true, size = 34.dp) { ed.dockColor() }; PillButton(Icons.Close, "Chiudi i colori", size = 34.dp) { ed.toggleColor() } } else PillButton(Icons.Pin, "Stacca il pannello dei colori", size = 34.dp) { val o = home(); with(dens) { ed.freeColor(ed.colorSpot ?: (o.x.toDp().value - 24 to o.y.toDp().value + 24)) } }
+            Box(Modifier.swatch(ed, ed.tint).size(44.dp, 30.dp).background(paint(ed.tint)).semantics { contentDescription = tr("Colore attuale: %1", ed.colorName(ed.tint)) })
+            Box(Modifier.size(44.dp, 30.dp).background(paint(ed.previousColor)).clickable { ed.swapColor() }.semantics { contentDescription = tr("Torna al colore precedente: %1", ed.colorName(ed.previousColor)) }) }
+        Box(Modifier.size(4.dp)); if (free) { PillButton(Icons.Pin, tr("Riattacca il pannello dei colori"), true, size = 34.dp) { ed.dockColor() }; PillButton(Icons.Close, tr("Chiudi i colori"), size = 34.dp) { ed.toggleColor() } } else PillButton(Icons.Pin, tr("Stacca il pannello dei colori"), size = 34.dp) { val o = home(); with(dens) { ed.freeColor(ed.colorSpot ?: (o.x.toDp().value - 24 to o.y.toDp().value + 24)) } }
     }) {
         // Il secondario si sceglie con gli stessi comandi; chiudendo il pannello si torna al principale.
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ed.onSecond = false } }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { TintChip("Principale", ed.colorName(ed.color), ed.color, !ed.onSecond, Modifier.weight(1f)) { ed.onSecond = false }; TintChip("Secondario", ed.colorName(ed.second), ed.second, ed.onSecond, Modifier.weight(1f)) { ed.onSecond = true }
-            PillButton(Icons.Swap, "Scambia principale e secondario", size = 38.dp) { ed.swapTints() } }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { TintChip(tr("Principale"), ed.colorName(ed.color), ed.color, !ed.onSecond, Modifier.weight(1f)) { ed.onSecond = false }; TintChip(tr("Secondario"), ed.colorName(ed.second), ed.second, ed.onSecond, Modifier.weight(1f)) { ed.onSecond = true }
+            PillButton(Icons.Swap, tr("Scambia principale e secondario"), size = 38.dp) { ed.swapTints() } }
         Chips(CTab.entries, tab, { it.label }) { tab = it }
         val scroll = rememberScrollState()
         Column(Modifier.weight(1f, false).heightIn(max = minOf(460.dp, room)).verticalScroll(scroll), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
@@ -137,7 +140,7 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
                 CTab.DISC -> Disc(hsv, ed.colorName(ed.tint), ::set)
                 CTab.CLASSIC -> {
                     val cur = paint(ed.tint)
-                    Canvas(Modifier.fillMaxWidth().aspectRatio(1.35f).picker("Intensità e luce", ed.colorName(ed.tint), hsv, ::set).clip(RoundedCornerShape(18.dp)).track { p, s -> set(s = (p.x / s.width).coerceIn(0f, 1f), v = 1 - (p.y / s.height).coerceIn(0f, 1f)) }) {
+                    Canvas(Modifier.fillMaxWidth().aspectRatio(1.35f).picker(tr("Intensità e luce"), ed.colorName(ed.tint), hsv, ::set).clip(RoundedCornerShape(18.dp)).track { p, s -> set(s = (p.x / s.width).coerceIn(0f, 1f), v = 1 - (p.y / s.height).coerceIn(0f, 1f)) }) {
                         drawRect(Brush.horizontalGradient(listOf(Color.White, paint(hsvToRgb(hsv[0], 1f, 1f))))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
                         knob(Offset(hsv[1] * size.width, (1 - hsv[2]) * size.height), cur) }
                     Bars(hsv, ::set)
@@ -149,16 +152,16 @@ fun ColorPanel(ed: Editor, modifier: Modifier, share: (java.io.File, String) -> 
                     for ((n, sh) in listOf("R" to 16, "G" to 8, "B" to 0)) { val v = c shr sh and 255
                         Bar(n, v / 255f, "$v", (0..1).map { paint((c and (255 shl sh).inv()) or ((it * 255) shl sh)) }) { f -> ed.chooseTint((c and (255 shl sh).inv()) or ((f * 255 + .5f).toInt() shl sh)) } }
                     var hex by remember(c) { mutableStateOf("%06X".format(c and 0xFFFFFF)) }
-                    OutlinedTextField(hex, { t -> hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6); if (hex.length == 6) ed.chooseTint(hex.toInt(16)) }, Modifier.fillMaxWidth(), prefix = { Text("#") }, label = { Text("Esadecimale") }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
-                    ed.press?.let { p -> val k = remember(c, p) { p.percent(c) }; Text("In stampa: C ${k[0]}%  M ${k[1]}%  Y ${k[2]}%  K ${k[3]}%", Modifier.fillMaxWidth().padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim) }
+                    OutlinedTextField(hex, { t -> hex = t.uppercase().filter { it in "0123456789ABCDEF" }.take(6); if (hex.length == 6) ed.chooseTint(hex.toInt(16)) }, Modifier.fillMaxWidth(), prefix = { Text("#") }, label = { Text(tr("Esadecimale")) }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
+                    ed.press?.let { p -> val k = remember(c, p) { p.percent(c) }; Text(tr("In stampa: C %1%  M %2%  Y %3%  K %4%", k[0], k[1], k[2], k[3]), Modifier.fillMaxWidth().padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim) }
                 }
                 CTab.PALETTES -> PaletteTab(ed, scroll, share)
             }
         }
         // Le tavolozze possono avere centinaia di colori: se ne vedono due file e mezza, le altre scorrono.
         if (tab != CTab.PALETTES) ed.palette?.let { p -> val cur = ed.toShared(ed.tint); FlowRow(Modifier.fillMaxWidth().heightIn(max = 82.dp).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            for (c in p.colors) { val s = ed.fromShared(c); Box(Modifier.swatch(ed, s).size(29.dp).clip(RoundedCornerShape(9.dp)).background(paint(s)).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(9.dp)).clickable { ed.tellTint(s) }.semantics { contentDescription = "${ed.colorName(s)}, da “${p.name}”"; chosen(c == cur) }) } } }
-        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (c in ed.history) Box(Modifier.swatch(ed, c, true).weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.tellTint(c) }.semantics { contentDescription = "${ed.colorName(c)}, usato da poco" }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) }; PillButton(Icons.Trash, "Svuota la cronologia dei colori", size = 32.dp, tint = skin.dim) { ed.clearHistory() } }
+            for (c in p.colors) { val s = ed.fromShared(c); Box(Modifier.swatch(ed, s).size(29.dp).clip(RoundedCornerShape(9.dp)).background(paint(s)).border(if (c == cur) 2.dp else 1.dp, if (c == cur) skin.accent else skin.line, RoundedCornerShape(9.dp)).clickable { ed.tellTint(s) }.semantics { contentDescription = tr("%1, da “%2”", ed.colorName(s), p.name); chosen(c == cur) }) } } }
+        if (ed.history.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (c in ed.history) Box(Modifier.swatch(ed, c, true).weight(1f).aspectRatio(1f).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape).clickable { ed.tellTint(c) }.semantics { contentDescription = tr("%1, usato da poco", ed.colorName(c)) }); repeat(10 - ed.history.size) { Box(Modifier.weight(1f)) }; PillButton(Icons.Trash, tr("Svuota la cronologia dei colori"), size = 32.dp, tint = skin.dim) { ed.clearHistory() } }
     }
 }
 
@@ -196,7 +199,7 @@ private fun Disc(hsv: List<Float>, name: String, set: (Float, Float, Float) -> U
     val inner = remember(hue, paint) { Bitmap.createBitmap(DISC, DISC, Bitmap.Config.ARGB_8888, true, com.enricomika.prodraw.io.Export.P3).apply { copyPixelsFromBuffer(java.nio.IntBuffer.wrap(discPixels { s, v -> paint(hsvToRgb(hue / 180f, s, v)) })) }.asImageBitmap() }
     val ring = remember(paint) { Brush.sweepGradient((0..12).map { paint(hsvToRgb(it / 12f, 1f, 1f)) }) }
     var onRing by remember { mutableStateOf(false) }
-    Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp).picker("Disco dei colori", name, hsv, set).track(onStart = { p, s -> onRing = hypot(p.x - s.width / 2f, p.y - s.height / 2f) > s.width * .40f }) { p, s ->
+    Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp).picker(tr("Disco dei colori"), name, hsv, set).track(onStart = { p, s -> onRing = hypot(p.x - s.width / 2f, p.y - s.height / 2f) > s.width * .40f }) { p, s ->
         val x = p.x - s.width / 2f; val y = p.y - s.height / 2f
         if (onRing) set(((atan2(y, x) / (2 * PI).toFloat()) + 1f) % 1f, cur[1], cur[2])
         else { val r = s.width * .36f; val k = min(1f, r / max(1f, hypot(x, y))); val (u, v) = discToSquare(x * k / r, y * k / r); set(cur[0], (u + 1) / 2, (1 - v) / 2) }
@@ -217,7 +220,7 @@ private fun Modifier.picker(label: String, name: String, hsv: List<Float>, set: 
 private fun Bar(n: String, v: Float, text: String, colors: List<Color>, on: (Float) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     val cb by rememberUpdatedState(on)
     Text(n, Modifier.widthIn(min = 16.dp).clearAndSetSemantics { }, fontSize = 13.sp, color = skin.dim)
-    Canvas(Modifier.weight(1f).height(34.dp).adjustable(when (n) { "T" -> "Tinta"; "S" -> "Saturazione"; "L" -> "Luminosità"; "R" -> "Rosso"; "G" -> "Verde"; else -> "Blu" }, text, v, 0f, 1f, {}, on).track { p, s -> cb(((p.x - s.height / 2f) / (s.width - s.height)).coerceIn(0f, 1f)) }) {
+    Canvas(Modifier.weight(1f).height(34.dp).adjustable(when (n) { "T" -> tr("Tinta"); "S" -> tr("Saturazione"); "L" -> tr("Luminosità"); "R" -> tr("Rosso"); "G" -> tr("Verde"); else -> tr("Blu") }, text, v, 0f, 1f, {}, on).track { p, s -> cb(((p.x - s.height / 2f) / (s.width - s.height)).coerceIn(0f, 1f)) }) {
         val h = 18.dp.toPx(); drawRoundRect(Brush.horizontalGradient(colors), Offset(0f, (size.height - h) / 2), Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h))
         val i = (v * (colors.size - 1)); val k = i.toInt().coerceIn(0, colors.size - 2); knob(Offset(size.height / 2 + v * (size.width - size.height), size.height / 2), androidx.compose.ui.graphics.lerp(colors[k], colors[k + 1], i - k)) }
     Text(text, Modifier.widthIn(min = tall(34.dp)).clearAndSetSemantics { }, fontSize = 13.sp, color = skin.dim, maxLines = 1)
@@ -233,7 +236,7 @@ internal fun Bars(hsv: List<Float>, set: (Float, Float, Float) -> Unit) { val pa
 private fun HarmonyTab(ed: Editor, hsv: List<Float>, set: (Float, Float, Float) -> Unit) {
     val paint = LocalPaint.current; var kind by rememberSaveable { mutableStateOf(Harmony.COMP) }; val cur by rememberUpdatedState(hsv)
     val sweep = remember(paint) { Brush.sweepGradient((0..12).map { paint(hsvToRgb(it / 12f, 1f, 1f)) }) }
-    Canvas(Modifier.fillMaxWidth(.86f).aspectRatio(1f).picker("Ruota delle armonie", ed.colorName(ed.tint), hsv, set).track { p, s -> val x = p.x - s.width / 2f; val y = p.y - s.height / 2f; set((atan2(y, x) / (2 * PI).toFloat() + 1f) % 1f, min(1f, hypot(x, y) / (s.width * .48f)), cur[2]) }) {
+    Canvas(Modifier.fillMaxWidth(.86f).aspectRatio(1f).picker(tr("Ruota delle armonie"), ed.colorName(ed.tint), hsv, set).track { p, s -> val x = p.x - s.width / 2f; val y = p.y - s.height / 2f; set((atan2(y, x) / (2 * PI).toFloat() + 1f) % 1f, min(1f, hypot(x, y) / (s.width * .48f)), cur[2]) }) {
         val r = size.width * .48f; drawCircle(sweep, r); drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = r), r); drawCircle(Color.Black.copy(alpha = 1 - hsv[2]), r)
         for (t in listOf(0f) + kind.turns) { val a = (hsv[0] + t) * 2 * PI.toFloat(); knob(center + Offset(cos(a), sin(a)) * (r * hsv[1]), paint(hsvToRgb(hsv[0] + t, hsv[1], hsv[2])), (if (t == 0f) 15 else 11).dp.toPx()) } }
     Bar("L", hsv[2], "${(hsv[2] * 100).toInt()}%", listOf(Color.Black, paint(hsvToRgb(hsv[0], hsv[1], 1f)))) { set(hsv[0], hsv[1], it) }

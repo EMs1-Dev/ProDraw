@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.ui
 
+import com.enricomika.prodraw.tr
 import android.content.ClipData
 import android.content.ClipDescription
 import android.graphics.Bitmap

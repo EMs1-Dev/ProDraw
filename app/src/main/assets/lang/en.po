@@ -1,0 +1,7807 @@
+# Le traduzioni di ProDraw in inglese. I testi in italiano (msgid) sono quelli del codice.
+# %1, %2… e i formati come %.1f sono valori: vanno tenuti, anche in un altro ordine.
+msgid ""
+msgstr ""
+"Project-Id-Version: ProDraw\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: Actions.kt
+msgid "Ctrl + "
+msgstr "Ctrl + "
+
+#: Actions.kt
+msgid "Maiusc + "
+msgstr "Shift + "
+
+#: Actions.kt ui/BrushPanel.kt ui/EditorScreen.kt
+msgid "Modifica"
+msgstr "Edit"
+
+#: Actions.kt ui/Access.kt ui/EditorScreen.kt
+msgid "Annulla"
+msgstr "Undo"
+
+#: Actions.kt ui/Access.kt ui/EditorScreen.kt
+msgid "Ripeti"
+msgstr "Redo"
+
+#: Actions.kt ui/Access.kt ui/BrushPanel.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Copia"
+msgstr "Copy"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Taglia"
+msgstr "Cut"
+
+#: Actions.kt ui/Access.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Incolla"
+msgstr "Paste"
+
+#: Actions.kt
+msgid "Svuota il livello o la selezione"
+msgstr "Clear the layer or the selection"
+
+#: Actions.kt ui/Access.kt ui/EditorScreen.kt
+msgid "Conferma"
+msgstr "Confirm"
+
+#: Actions.kt
+msgid "Annulla l'operazione in corso"
+msgstr "Cancel the current operation"
+
+#: Actions.kt ui/EditorScreen.kt ui/GradientEditor.kt ui/Motion.kt ui/Panels.kt ui/Sign.kt
+msgid "Salva"
+msgstr "Save"
+
+#: Actions.kt
+msgid "Strumenti"
+msgstr "Tools"
+
+#: Actions.kt Editor.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Pennello"
+msgstr "Brush"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Sfumino"
+msgstr "Smudge"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Gomma"
+msgstr "Eraser"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Contagocce"
+msgstr "Eyedropper"
+
+#: Actions.kt
+msgid "Colore precedente"
+msgstr "Previous color"
+
+#: Actions.kt
+msgid "Pennello più piccolo"
+msgstr "Smaller brush"
+
+#: Actions.kt
+msgid "Pennello più grande"
+msgstr "Larger brush"
+
+#: Actions.kt
+msgid "Meno opacità"
+msgstr "Less opacity"
+
+#: Actions.kt
+msgid "Più opacità"
+msgstr "More opacity"
+
+#: Actions.kt ui/EditorScreen.kt
+msgid "Selezione"
+msgstr "Selection"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Trasforma"
+msgstr "Transform"
+
+#: Actions.kt
+msgid "Seleziona tutto"
+msgstr "Select all"
+
+#: Actions.kt ui/EditorScreen.kt
+msgid "Deseleziona"
+msgstr "Deselect"
+
+#: Actions.kt
+msgid "Inverti la selezione"
+msgstr "Invert selection"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Livelli"
+msgstr "Layers"
+
+#: Actions.kt ui/Access.kt ui/Panels.kt
+msgid "Nuovo livello"
+msgstr "New layer"
+
+#: Actions.kt
+msgid "Duplica il livello"
+msgstr "Duplicate layer"
+
+#: Actions.kt ui/Panels.kt
+msgid "Unisci giù"
+msgstr "Merge down"
+
+#: Actions.kt
+msgid "Vista"
+msgstr "View"
+
+#: Actions.kt ui/Access.kt ui/Extras.kt
+msgid "Ingrandisci"
+msgstr "Zoom in"
+
+#: Actions.kt ui/Access.kt ui/Extras.kt
+msgid "Riduci"
+msgstr "Zoom out"
+
+#: Actions.kt ui/Access.kt ui/Panels.kt
+msgid "Adatta allo schermo"
+msgstr "Fit to screen"
+
+#: Actions.kt
+msgid "Nascondi l'interfaccia"
+msgstr "Hide the interface"
+
+#: Actions.kt ui/Panels.kt
+msgid "Finestra di riferimento"
+msgstr "Reference window"
+
+#: Actions.kt
+msgid "Pannelli"
+msgstr "Panels"
+
+#: Actions.kt
+msgid "Colori"
+msgstr "Colors"
+
+#: Actions.kt Editor.kt ui/BrushPanel.kt ui/Welcome.kt
+msgid "Pennelli"
+msgstr "Brushes"
+
+#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Menu rapido"
+msgstr "Quick menu"
+
+#: Actions.kt ui/Panels.kt
+msgid "Niente"
+msgstr "None"
+
+#: Actions.kt
+msgid "Pennello o gomma"
+msgstr "Brush or eraser"
+
+#: Actions.kt
+msgid "Pennello precedente"
+msgstr "Previous brush"
+
+#: Actions.kt ui/Panels.kt
+msgid "Blocca alfa"
+msgstr "Alpha lock"
+
+#: Actions.kt
+msgid "Svuota il livello"
+msgstr "Clear layer"
+
+#: Actions.kt
+msgid "Pannello copia e incolla"
+msgstr "Copy and paste panel"
+
+#: Actions.kt
+msgid "Specchia la tela"
+msgstr "Flip canvas"
+
+#: Actions.kt
+msgid "Ricolora toccando"
+msgstr "Recolor by tapping"
+
+#: Actions.kt ui/Panels.kt
+msgid "Scatta una foto"
+msgstr "Take a photo"
+
+#: Actions.kt
+msgid "Menu rapido successivo"
+msgstr "Next quick menu"
+
+#: Actions.kt
+msgid "Scegli un livello toccando"
+msgstr "Pick a layer by tapping"
+
+#: Actions.kt ui/EditorScreen.kt
+msgid "Riprendi l'ultima selezione"
+msgstr "Restore last selection"
+
+#: Actions.kt
+msgid "Tocco con un dito (quando disegna la penna)"
+msgstr "One-finger tap (when the pen draws)"
+
+#: Actions.kt
+msgid "Tieni premuto fermo"
+msgstr "Touch and hold"
+
+#: Actions.kt
+msgid "Tocco con due dita"
+msgstr "Two-finger tap"
+
+#: Actions.kt
+msgid "Tocco con tre dita"
+msgstr "Three-finger tap"
+
+#: Actions.kt
+msgid "Tocco con quattro dita"
+msgstr "Four-finger tap"
+
+#: Actions.kt
+msgid "Pizzico veloce"
+msgstr "Quick pinch"
+
+#: Actions.kt
+msgid "Tre dita verso il basso"
+msgstr "Three fingers down"
+
+#: Actions.kt
+msgid "Tre dita verso l'alto"
+msgstr "Three fingers up"
+
+#: Actions.kt
+msgid "Tre dita avanti e indietro"
+msgstr "Three fingers back and forth"
+
+#: Actions.kt
+msgid "Tasto volume su"
+msgstr "Volume up key"
+
+#: Actions.kt
+msgid "Tasto volume giù"
+msgstr "Volume down key"
+
+#: Actions.kt
+msgid "Invio"
+msgstr "Enter"
+
+#: Actions.kt
+msgid "Esc"
+msgstr "Esc"
+
+#: Actions.kt
+msgid "Canc"
+msgstr "Del"
+
+#: Actions.kt
+msgid "Backspace"
+msgstr "Backspace"
+
+#: Actions.kt
+msgid "Tab"
+msgstr "Tab"
+
+#: ArActivity.kt
+msgid "Preparo la fotocamera…"
+msgstr "Getting the camera ready…"
+
+#: ArActivity.kt
+msgid "Per vedere il modello nella stanza serve il permesso della fotocamera. Puoi concederlo dalle impostazioni del dispositivo."
+msgstr "To see the model in your room, the app needs camera permission. You can grant it from the device settings."
+
+#: ArActivity.kt
+msgid "Chiudi la realtà aumentata"
+msgstr "Close augmented reality"
+
+#: ArActivity.kt
+msgid "Rimetti da capo"
+msgstr "Start over"
+
+#: ArActivity.kt ui/Motion.kt
+msgid "Ferma"
+msgstr "Pause"
+
+#: ArActivity.kt ui/Motion.kt
+msgid "Riproduci"
+msgstr "Play"
+
+#: ArActivity.kt
+msgid "Questo dispositivo non supporta la realtà aumentata di Google (ARCore)."
+msgstr "This device doesn't support Google's augmented reality (ARCore)."
+
+#: ArActivity.kt
+msgid "Per la realtà aumentata serve Google Play Services per AR."
+msgstr "Augmented reality needs Google Play Services for AR."
+
+#: ArActivity.kt
+msgid "Non riesco a installare Google Play Services per AR. Prova a installarlo dal Play Store e riapri."
+msgstr "Google Play Services for AR can't be installed. Try installing it from the Play Store, then open this again."
+
+#: ArActivity.kt
+msgid "La fotocamera è già in uso da un'altra app."
+msgstr "The camera is already in use by another app."
+
+#: ArActivity.kt
+msgid "La realtà aumentata non è disponibile su questo dispositivo."
+msgstr "Augmented reality isn't available on this device."
+
+#: ArActivity.kt
+msgid "La fotocamera è occupata da un'altra app."
+msgstr "The camera is busy with another app."
+
+#: ArActivity.kt
+msgid "Tocca la superficie dove appoggiare il modello"
+msgstr "Tap the surface where the model should stand"
+
+#: ArActivity.kt
+msgid "Muovi piano il dispositivo per trovare un tavolo o il pavimento"
+msgstr "Move the device slowly to find a table or the floor"
+
+#: ArActivity.kt
+msgid "Ho perso la posizione: inquadra di nuovo la superficie"
+msgstr "Position lost: point at the surface again"
+
+#: Editor.kt
+msgid "Senza titolo"
+msgstr "Untitled"
+
+#: Editor.kt ui/BrushPanel.kt
+msgid "Nuovo pennello"
+msgstr "New brush"
+
+#: Editor.kt
+msgid "Gli effetti si dipingono con il pennello o si tolgono con la gomma"
+msgstr "Paint effects with the brush, or remove them with the eraser"
+
+#: Editor.kt
+msgid "Ci stanno sei misure: togline una per memorizzarne un'altra"
+msgstr "There's room for six sizes: remove one to store another"
+
+#: Editor.kt
+msgid "Recuperato “%1” in “%2”"
+msgstr "Restored “%1” to “%2”"
+
+#: Editor.kt
+msgid "Recuperati %1 pennelli"
+msgstr "Restored %1 brushes"
+
+#: Editor.kt ui/BrushPanel.kt
+msgid "Libreria"
+msgstr "Library"
+
+#: Editor.kt
+msgid "“%1” è una raccolta di serie: i pennelli si portano in “%2” o in una raccolta tua"
+msgstr "“%1” is a built-in set: move brushes to “%2” or to a set of your own"
+
+#: Editor.kt
+msgid "Un pennello è nel cestino"
+msgstr "One brush is in the bin"
+
+#: Editor.kt
+msgid "%1 pennelli sono nel cestino"
+msgstr "%1 brushes are in the bin"
+
+#: Editor.kt
+msgid ". Quelli di serie restano"
+msgstr ". Built-in ones stay"
+
+#: Editor.kt
+msgid "Aggiunta una copia"
+msgstr "Copy added"
+
+#: Editor.kt
+msgid "Aggiunte %1 copie"
+msgstr "%1 copies added"
+
+#: Editor.kt
+msgid "Libreria ProDraw"
+msgstr "ProDraw library"
+
+#: Editor.kt
+msgid "Questa libreria è vuota"
+msgstr "This library is empty"
+
+#: Editor.kt engine/Doc.kt io/ArtworkStore.kt
+msgid "%1 copia"
+msgstr "%1 copy"
+
+#: Editor.kt ui/BrushPanel.kt
+msgid "Raccolta"
+msgstr "Set"
+
+#: Editor.kt ui/BrushPanel.kt
+msgid "%1 pennelli"
+msgstr "%1 brushes"
+
+#: Editor.kt
+msgid "%1 in “%2”"
+msgstr "%1 in “%2”"
+
+#: Editor.kt
+msgid "La gomma usa “%1”"
+msgstr "The eraser is using “%1”"
+
+#: Editor.kt
+msgid "Lo sfumino usa “%1”"
+msgstr "Smudge is using “%1”"
+
+#: Editor.kt
+msgid "Il pennello è “%1”"
+msgstr "The brush is “%1”"
+
+#: Editor.kt io/Export.kt io/Import.kt
+msgid "File troppo grande"
+msgstr "File too large"
+
+#: Editor.kt
+msgid "Importo i pennelli…"
+msgstr "Importing brushes…"
+
+#: Editor.kt
+msgid "Importo i pennelli… %1 di %2"
+msgstr "Importing brushes… %1 of %2"
+
+#: Editor.kt
+msgid "file non leggibile"
+msgstr "unreadable file"
+
+#: Editor.kt
+msgid "Aggiunta la libreria “%1” con %2 pennelli"
+msgstr "Added the library “%1” with %2 brushes"
+
+#: Editor.kt
+msgid "Aggiunto “%1”"
+msgstr "Added “%1”"
+
+#: Editor.kt
+msgid "Aggiunti %1 pennelli in "
+msgstr "Added %1 brushes to "
+
+#: Editor.kt
+msgid "%1 raccolte"
+msgstr "%1 sets"
+
+#: Editor.kt
+msgid "Nessun pennello trovato"
+msgstr "No brushes found"
+
+#: Editor.kt
+msgid "Immagine non leggibile"
+msgstr "Unreadable image"
+
+#: Editor.kt
+msgid "Esportazione non riuscita: %1"
+msgstr "Export failed: %1"
+
+#: Editor.kt ui/Tips.kt
+msgid "Da immagine"
+msgstr "From image"
+
+#: Editor.kt
+msgid "Aggiunta la tavolozza “%1”"
+msgstr "Added the palette “%1”"
+
+#: Editor.kt
+msgid "Aggiunte %1 tavolozze"
+msgstr "Added %1 palettes"
+
+#: Editor.kt ui/PaletteTab.kt
+msgid "Tavolozza"
+msgstr "Palette"
+
+#: Editor.kt ui/PaletteTab.kt
+msgid "%1 tavolozze"
+msgstr "%1 palettes"
+
+#: Editor.kt
+msgid "Texture non salvata"
+msgstr "Texture not saved"
+
+#: Editor.kt
+msgid "Profilo di stampa non trovato: uso quello incluso"
+msgstr "Print profile not found: using the built-in one"
+
+#: Editor.kt
+msgid "Profilo di stampa non leggibile: %1"
+msgstr "Unreadable print profile: %1"
+
+#: Editor.kt
+msgid "Profilo non leggibile"
+msgstr "Unreadable profile"
+
+#: Editor.kt
+msgid "%1 copia %2"
+msgstr "%1 copy %2"
+
+#: Editor.kt
+msgid "“%1” aveva già questo colore"
+msgstr "“%1” already had this color"
+
+#: Editor.kt
+msgid "Qui non c'è nessun livello"
+msgstr "There's no layer here"
+
+#: Editor.kt
+msgid "Selezione ripresa"
+msgstr "Selection restored"
+
+#: Editor.kt
+msgid "Non c'è una selezione da riprendere"
+msgstr "There's no selection to restore"
+
+#: Editor.kt
+msgid "Le guide si preparano sulla texture in piano"
+msgstr "Guides are set up on the flat texture"
+
+#: Editor.kt engine/Engine.kt ui/Motion.kt
+msgid "Materiale"
+msgstr "Material"
+
+#: Editor.kt engine/Engine.kt io/Export.kt io/Psd.kt
+msgid "Livello %1"
+msgstr "Layer %1"
+
+#: Editor.kt
+msgid "Preparo il modello…"
+msgstr "Preparing the model…"
+
+#: Editor.kt
+msgid "La tela è la texture di un modello: non si può ritagliare né girare"
+msgstr "The canvas is a model's texture: it can't be cropped or rotated"
+
+#: Editor.kt
+msgid "Modello non salvato"
+msgstr "Model not saved"
+
+#: Editor.kt
+msgid "Modello troppo grande per la memoria"
+msgstr "The model is too large for the memory"
+
+#: Editor.kt io/Models.kt
+msgid "Modello"
+msgstr "Model"
+
+#: Editor.kt
+msgid "Modello di %1 triangoli"
+msgstr "Model with %1 triangles"
+
+#: Editor.kt
+msgid " in %1 parti"
+msgstr " in %1 parts"
+
+#: Editor.kt
+msgid ", con un'animazione"
+msgstr ", with one animation"
+
+#: Editor.kt
+msgid ", con %1 animazioni"
+msgstr ", with %1 animations"
+
+#: Editor.kt
+msgid "Modello non leggibile: %1"
+msgstr "Unreadable model: %1"
+
+#: Editor.kt
+msgid "Colori del modello"
+msgstr "Model colors"
+
+#: Editor.kt
+msgid "Materiale del modello"
+msgstr "Model material"
+
+#: Editor.kt
+msgid "Livello 2"
+msgstr "Layer 2"
+
+#: Editor.kt
+msgid "Preparo %1…"
+msgstr "Preparing %1…"
+
+#: Editor.kt
+msgid "vista non disponibile"
+msgstr "view not available"
+
+#: Editor.kt
+msgid "Preparo %1… %2/%3"
+msgstr "Preparing %1… %2/%3"
+
+#: Editor.kt
+msgid "memoria insufficiente"
+msgstr "not enough memory"
+
+#: Editor.kt
+msgid "Prima scegli come si muove il modello"
+msgstr "First choose how the model moves"
+
+#: Editor.kt
+msgid "Preparo %1… %2%"
+msgstr "Preparing %1… %2%"
+
+#: Editor.kt
+msgid "immagine non riuscita"
+msgstr "image failed"
+
+#: Editor.kt
+msgid "Dodici menu rapidi sono il massimo"
+msgstr "Twelve quick menus is the maximum"
+
+#: Editor.kt
+msgid "Menu %1"
+msgstr "Menu %1"
+
+#: Editor.kt
+msgid "Sotto non c'è nessun livello"
+msgstr "There's no layer below"
+
+#: Editor.kt
+msgid "Alfa sbloccato"
+msgstr "Alpha unlocked"
+
+#: Editor.kt
+msgid "Alfa bloccato"
+msgstr "Alpha locked"
+
+#: Editor.kt
+msgid "Copiato"
+msgstr "Copied"
+
+#: Editor.kt
+msgid "Salvato"
+msgstr "Saved"
+
+#: Editor.kt
+msgid "Questo dispositivo non arriva a questa misura in HEVC: il video è in H.264"
+msgstr "This device can't reach this size in HEVC: the video is H.264"
+
+#: Editor.kt
+msgid "Selezione %1"
+msgstr "Selection %1"
+
+#: Editor.kt
+msgid "Selezione salvata"
+msgstr "Selection saved"
+
+#: Editor.kt
+msgid "Servono almeno due fotogrammi visibili"
+msgstr "At least two visible frames are needed"
+
+#: Editor.kt
+msgid "Interrompo…"
+msgstr "Stopping…"
+
+#: Editor.kt
+msgid "Apro il video…"
+msgstr "Opening the video…"
+
+#: Editor.kt ui/Panels.kt
+msgid "Video"
+msgstr "Video"
+
+#: Editor.kt
+msgid "Video non leggibile"
+msgstr "Unreadable video"
+
+#: Editor.kt
+msgid "Prendo i fotogrammi…"
+msgstr "Getting the frames…"
+
+#: Editor.kt
+msgid "Prendo i fotogrammi… %1/%2"
+msgstr "Getting the frames… %1/%2"
+
+#: Editor.kt
+msgid "nessun fotogramma leggibile"
+msgstr "no readable frames"
+
+#: Editor.kt
+msgid "Video %1"
+msgstr "Video %1"
+
+#: Editor.kt
+msgid "%1 fotogrammi importati"
+msgstr "%1 frames imported"
+
+#: Editor.kt
+msgid "Video non importato: %1"
+msgstr "Video not imported: %1"
+
+#: Editor.kt
+msgid "file non disponibile"
+msgstr "file not available"
+
+#: Editor.kt
+msgid "Leggo il PDF…"
+msgstr "Reading the PDF…"
+
+#: Editor.kt
+msgid "hai raggiunto il numero massimo di livelli"
+msgstr "you've reached the maximum number of layers"
+
+#: Editor.kt
+msgid "Leggo il PDF… %1/%2"
+msgstr "Reading the PDF… %1/%2"
+
+#: Editor.kt ui/Motion.kt
+msgid "Pagina %1"
+msgstr "Page %1"
+
+#: Editor.kt engine/Anim.kt
+msgid "Pagina"
+msgstr "Page"
+
+#: Editor.kt
+msgid "Il dispositivo ne regge %1: ho importato le prime %2 pagine su %3"
+msgstr "The device can handle %1: imported the first %2 pages of %3"
+
+#: Editor.kt
+msgid "Una pagina importata"
+msgstr "One page imported"
+
+#: Editor.kt
+msgid "%1 pagine importate"
+msgstr "%1 pages imported"
+
+#: Editor.kt
+msgid "PDF non importato: %1"
+msgstr "PDF not imported: %1"
+
+#: Editor.kt
+msgid "Preparo le pagine…"
+msgstr "Preparing the pages…"
+
+#: Editor.kt
+msgid "nessuna pagina visibile"
+msgstr "no visible pages"
+
+#: Editor.kt
+msgid "Preparo le pagine… %1/%2"
+msgstr "Preparing the pages… %1/%2"
+
+#: Editor.kt
+msgid "pagina %1 non riuscita"
+msgstr "page %1 failed"
+
+#: Editor.kt
+msgid "disegno"
+msgstr "drawing"
+
+#: Editor.kt
+msgid "nessun fotogramma visibile"
+msgstr "no visible frames"
+
+#: Editor.kt
+msgid "fotogramma non riuscito"
+msgstr "frame failed"
+
+#: Editor.kt
+msgid "Registrazione eliminata"
+msgstr "Recording deleted"
+
+#: Editor.kt
+msgid "Preparo il video…"
+msgstr "Preparing the video…"
+
+#: Editor.kt ui/Motion.kt
+msgid "Non c'è ancora niente di registrato"
+msgstr "Nothing has been recorded yet"
+
+#: Editor.kt
+msgid "Preparo il video… %1%"
+msgstr "Preparing the video… %1%"
+
+#: Editor.kt
+msgid "Livello aggiunto"
+msgstr "Layer added"
+
+#: Editor.kt
+msgid "%1 livelli aggiunti"
+msgstr "%1 layers added"
+
+#: Editor.kt engine/TextArt.kt ui/Extras.kt
+msgid "Testo"
+msgstr "Text"
+
+#: Editor.kt engine/TextArt.kt
+msgid "Carattere non leggibile"
+msgstr "Unreadable font"
+
+#: Editor.kt
+msgid "La forma non si può più ritoccare"
+msgstr "The shape can no longer be edited"
+
+#: Editor.kt
+msgid "Si vede solo “%1”. Tieni premuto l'occhio per rivedere il resto"
+msgstr "Only “%1” is visible. Hold the eye to see the rest again"
+
+#: Editor.kt
+msgid "Si vedono gli stessi livelli di prima"
+msgstr "The same layers as before are visible"
+
+#: Editor.kt
+msgid "Si vedono tutti i livelli"
+msgstr "All layers are visible"
+
+#: Editor.kt
+msgid "Non c'è niente da trasformare su questo livello"
+msgstr "There's nothing to transform on this layer"
+
+#: Editor.kt ui/Panels.kt
+msgid "Firma"
+msgstr "Signature"
+
+#: Editor.kt io/Export.kt io/Psd.kt ui/Extras.kt
+msgid "Immagine"
+msgstr "Image"
+
+#: Editor.kt
+msgid "La cornice è già aderente al disegno"
+msgstr "The frame already hugs the drawing"
+
+#: Editor.kt
+msgid "Mia %1"
+msgstr "Mine %1"
+
+#: Editor.kt
+msgid "Sfumatura salvata come “Mia %1”"
+msgstr "Gradient saved as “Mine %1”"
+
+#: Editor.kt
+msgid "Fluidifica richiede una GPU con texture a virgola mobile"
+msgstr "Liquify needs a GPU with floating-point textures"
+
+#: Editor.kt engine/Engine.kt
+msgid "Il livello attivo è nascosto"
+msgstr "The active layer is hidden"
+
+#: Editor.kt
+msgid "La tela deve essere tra 16 e %1 pixel per lato"
+msgstr "The canvas must be between 16 and %1 pixels per side"
+
+#: Editor.kt
+msgid "Troppi livelli per una tela così grande"
+msgstr "Too many layers for such a large canvas"
+
+#: Editor.kt MainActivity.kt
+msgid "Salvataggio non riuscito: %1"
+msgstr "Saving failed: %1"
+
+#: Editor.kt
+msgid "Questo disegno non c'è più"
+msgstr "This drawing no longer exists"
+
+#: Editor.kt
+msgid "Apro il disegno…"
+msgstr "Opening the drawing…"
+
+#: Editor.kt
+msgid "Questo disegno è a 16 bit per canale e la GPU del dispositivo non li gestisce"
+msgstr "This drawing has 16 bits per channel, which this device's GPU can't handle"
+
+#: Editor.kt
+msgid "Non riesco ad aprire il disegno: %1"
+msgstr "The drawing can't be opened: %1"
+
+#: Editor.kt
+msgid "Operazione non riuscita"
+msgstr "The operation didn't work"
+
+#: Editor.kt ui/Gallery.kt
+msgid "Pila"
+msgstr "Stack"
+
+#: Editor.kt
+msgid "Carattere “%1” aggiunto"
+msgstr "Font “%1” added"
+
+#: Editor.kt
+msgid "Questo file si apre dalla galleria"
+msgstr "This file can be opened from the gallery"
+
+#: Editor.kt
+msgid "Nessun file da aprire"
+msgstr "No file to open"
+
+#: Editor.kt
+msgid "Foto non leggibile"
+msgstr "Unreadable photo"
+
+#: Editor.kt ui/PaletteTab.kt
+msgid "Dalla fotocamera"
+msgstr "From the camera"
+
+#: Editor.kt
+msgid "Tavolozza di %1 colori"
+msgstr "Palette of %1 colors"
+
+#: Editor.kt
+msgid "Foto"
+msgstr "Photo"
+
+#: Editor.kt
+msgid "Importo le immagini…"
+msgstr "Importing the images…"
+
+#: Editor.kt
+msgid "Immagini non leggibili"
+msgstr "Unreadable images"
+
+#: Editor.kt
+msgid "file non pronto"
+msgstr "file not ready"
+
+#: Editor.kt
+msgid "c'è un disegno aperto"
+msgstr "a drawing is open"
+
+#: Editor.kt
+msgid "Preparo “%1”…"
+msgstr "Preparing “%1”…"
+
+#: Editor.kt
+msgid "File non pronto: %1"
+msgstr "File not ready: %1"
+
+#: Editor.kt
+msgid "Preparo i disegni…"
+msgstr "Preparing the drawings…"
+
+#: Editor.kt
+msgid "Disegni"
+msgstr "Drawings"
+
+#: Editor.kt
+msgid "Preparo i disegni… %1 di %2"
+msgstr "Preparing the drawings… %1 of %2"
+
+#: Editor.kt
+msgid " “%1” non è riuscito."
+msgstr " “%1” failed."
+
+#: Editor.kt
+msgid " %1 non sono riusciti."
+msgstr " %1 failed."
+
+#: Editor.kt
+msgid "Interrotto: %1 in %2"
+msgstr "Stopped: %1 in %2"
+
+#: Editor.kt
+msgid "Esportazione non riuscita."
+msgstr "Export failed."
+
+#: Editor.kt
+msgid "%1 in %2.%3"
+msgstr "%1 in %2.%3"
+
+#: Editor.kt
+msgid "Salvato un file"
+msgstr "One file saved"
+
+#: Editor.kt
+msgid "Salvati %1 file"
+msgstr "%1 files saved"
+
+#: Editor.kt
+msgid "Importo…"
+msgstr "Importing…"
+
+#: Editor.kt
+msgid "Importo… ne mancano %1"
+msgstr "Importing… %1 to go"
+
+#: Editor.kt
+msgid "Importato, ma "
+msgstr "Imported, but "
+
+#: Editor.kt
+msgid "Importato"
+msgstr "Imported"
+
+#: Editor.kt
+msgid "File non leggibile: %1"
+msgstr "Unreadable file: %1"
+
+#: Editor.kt
+msgid "Modello che gira"
+msgstr "Turning model"
+
+#: Editor.kt
+msgid "Come l'ho visto"
+msgstr "As I saw it"
+
+#: Editor.kt brush/Brush.kt ui/Motion.kt ui/Panels.kt
+msgid "Texture"
+msgstr "Texture"
+
+#: Editor.kt
+msgid "Automatica"
+msgstr "Automatic"
+
+#: Editor.kt
+msgid "Mano libera"
+msgstr "Freehand"
+
+#: Editor.kt engine/Shapes.kt
+msgid "Rettangolo"
+msgstr "Rectangle"
+
+#: Editor.kt engine/Shapes.kt
+msgid "Ellisse"
+msgstr "Ellipse"
+
+#: Editor.kt engine/Scene.kt
+msgid "Notte"
+msgstr "Night"
+
+#: Editor.kt
+msgid "Seppia"
+msgstr "Sepia"
+
+#: Editor.kt io/Settings.kt
+msgid "Mare"
+msgstr "Sea"
+
+#: Editor.kt
+msgid "Brace"
+msgstr "Embers"
+
+#: Editor.kt
+msgid "Muschio"
+msgstr "Moss"
+
+#: Editor.kt
+msgid "Grigi"
+msgstr "Grays"
+
+#: LastWidget.kt
+msgid "Nessun disegno"
+msgstr "No drawings"
+
+#: LastWidget.kt
+msgid "Tocca per cominciare"
+msgstr "Tap to begin"
+
+#: LastWidget.kt
+msgid "Tocca per continuare"
+msgstr "Tap to continue"
+
+#: MainActivity.kt
+msgid "Senza il permesso di usare la fotocamera non si può scattare"
+msgstr "Without camera permission you can't take a photo"
+
+#: MainActivity.kt
+msgid "Nessuna app per scattare foto"
+msgstr "No app available to take photos"
+
+#: MainActivity.kt
+msgid "Schermo collegato: per vederci la tela intera c'è “Tela sullo schermo esterno” nelle preferenze"
+msgstr "Display connected: to see the whole canvas there, use “Canvas on the external display” in the preferences"
+
+#: MainActivity.kt
+msgid "Salvato in "
+msgstr "Saved to "
+
+#: MainActivity.kt
+msgid "memoria non disponibile"
+msgstr "storage not available"
+
+#: MainActivity.kt ui/BrushPanel.kt ui/CloudTab.kt ui/Extras.kt ui/Gallery.kt ui/Motion.kt ui/Panels.kt
+msgctxt "finestra"
+msgid "Annulla"
+msgstr "Cancel"
+
+#: WhatsNew.kt
+msgid "L'app parla anche inglese. Segue la lingua del dispositivo, oppure la scegli tu nelle Preferenze."
+msgstr "The app now speaks English too. It follows the device language, or you can choose one in Preferences."
+
+#: WhatsNew.kt
+msgid "I disegni si possono copiare sul tuo Nextcloud o su un server WebDAV, anche per ritrovarli uguali su più dispositivi. Si comincia da Impostazioni, Cloud."
+msgstr "Drawings can be copied to your Nextcloud or to a WebDAV server, and kept the same on several devices. Start from Settings, Cloud."
+
+#: WhatsNew.kt
+msgid "Trasforma: due dita spostano, ingrandiscono e girano il disegno invece della tela. Si spegne dalla barra o dalle Preferenze."
+msgstr "Transform: two fingers move, scale and rotate the drawing instead of the canvas. You can turn this off from the bar or in Preferences."
+
+#: WhatsNew.kt
+msgid "Trasforma: la cornice si può inclinare come il disegno, per tirarne i lati senza deformarlo."
+msgstr "Transform: the frame can tilt like the drawing, so you can pull its sides without skewing it."
+
+#: WhatsNew.kt
+msgid "Nella galleria, la penna tenuta sospesa su un disegno lo mostra in grande."
+msgstr "In the gallery, holding the pen over a drawing shows it larger."
+
+#: WhatsNew.kt
+msgid "Annullare con due dita funziona appena alzi la penna, senza aspettare."
+msgstr "Undoing with two fingers works as soon as you lift the pen, without waiting."
+
+#: brush/Brush.kt
+msgid "Come nelle preferenze"
+msgstr "As in the preferences"
+
+#: brush/Brush.kt ui/Gallery.kt ui/Motion.kt
+msgid "Nessuno"
+msgstr "None"
+
+#: brush/Brush.kt ui/Panels.kt io/Palette.kt
+msgid "Bianco"
+msgstr "White"
+
+#: brush/Brush.kt ui/Panels.kt
+msgid "Nel colore scelto"
+msgstr "In the chosen color"
+
+#: brush/Brush.kt
+msgid "Diversa a ogni timbro"
+msgstr "Different at every stamp"
+
+#: brush/Brush.kt
+msgid "Diversa a ogni tratto"
+msgstr "Different at every stroke"
+
+#: brush/Brush.kt
+msgid "Sempre uguale"
+msgstr "Always the same"
+
+#: brush/Brush.kt
+msgid "Morbido"
+msgstr "Soft"
+
+#: brush/Brush.kt
+msgid "Nitido"
+msgstr "Sharp"
+
+#: brush/Brush.kt ui/EditorScreen.kt
+msgid "Netto"
+msgstr "Nearest"
+
+#: brush/Brush.kt
+msgid "Interseca"
+msgstr "Intersect"
+
+#: brush/Brush.kt engine/Doc.kt
+msgid "Sottrai"
+msgstr "Subtract"
+
+#: brush/Brush.kt
+msgid "Contrasto"
+msgstr "Contrast"
+
+#: brush/Brush.kt
+msgid "Incidi"
+msgstr "Carve"
+
+#: brush/Brush.kt
+msgid "Somma"
+msgstr "Add"
+
+#: brush/Brush.kt
+msgid "Tracciato"
+msgstr "Stroke path"
+
+#: brush/Brush.kt ui/Access.kt
+msgid "Stabilizzazione"
+msgstr "Stabilization"
+
+#: brush/Brush.kt
+msgid "Estremità"
+msgstr "Taper"
+
+#: brush/Brush.kt ui/EditorScreen.kt
+msgid "Forma"
+msgstr "Shape"
+
+#: brush/Brush.kt
+msgid "Grana"
+msgstr "Grain"
+
+#: brush/Brush.kt ui/Panels.kt
+msgid "Resa"
+msgstr "Rendering"
+
+#: brush/Brush.kt
+msgid "Colore bagnato"
+msgstr "Wet paint"
+
+#: brush/Brush.kt
+msgid "Variazione colore"
+msgstr "Color variation"
+
+#: brush/Brush.kt
+msgid "Dinamica"
+msgstr "Dynamics"
+
+#: brush/Brush.kt
+msgid "Penna"
+msgstr "Pen"
+
+#: brush/Brush.kt
+msgid "Doppio"
+msgstr "Dual"
+
+#: brush/Brush.kt
+msgid "Materiale 3D"
+msgstr "3D material"
+
+#: brush/Brush.kt
+msgid "Proprietà"
+msgstr "Properties"
+
+#: brush/Brush.kt ui/Welcome.kt
+msgid "Informazioni"
+msgstr "Information"
+
+#: brush/Brush.kt
+msgid "Spaziatura"
+msgstr "Spacing"
+
+#: brush/Brush.kt
+msgid "Dispersione laterale"
+msgstr "Lateral scatter"
+
+#: brush/Brush.kt
+msgid "Dispersione lineare"
+msgstr "Linear scatter"
+
+#: brush/Brush.kt
+msgid "Spaziatura casuale"
+msgstr "Random spacing"
+
+#: brush/Brush.kt
+msgid "Esaurimento"
+msgstr "Falloff"
+
+#: brush/Brush.kt
+msgid "Tratto fluido"
+msgstr "Smooth stroke"
+
+#: brush/Brush.kt
+msgid "Media dei punti"
+msgstr "Point averaging"
+
+#: brush/Brush.kt ui/Access.kt
+msgid "Filtro del movimento"
+msgstr "Motion filter"
+
+#: brush/Brush.kt
+msgid "Espressione"
+msgstr "Expression"
+
+#: brush/Brush.kt
+msgid "Pressione graduale"
+msgstr "Gradual pressure"
+
+#: brush/Brush.kt ui/Motion.kt
+msgid "Inizio"
+msgstr "Start"
+
+#: brush/Brush.kt ui/Motion.kt
+msgid "Fine"
+msgstr "End"
+
+#: brush/Brush.kt
+msgid "Inizio e fine insieme"
+msgstr "Start and end linked"
+
+#: brush/Brush.kt
+msgid "Dimensione in punta"
+msgstr "Tip size"
+
+#: brush/Brush.kt
+msgid "Dissolvenza in punta"
+msgstr "Tip fade"
+
+#: brush/Brush.kt
+msgid "Punta tozza"
+msgstr "Blunt tip"
+
+#: brush/Brush.kt
+msgid "Pressione in punta"
+msgstr "Tip pressure"
+
+#: brush/Brush.kt
+msgid "Fine visibile mentre disegni"
+msgstr "End visible while drawing"
+
+#: brush/Brush.kt
+msgid "Diverse per il dito"
+msgstr "Different for the finger"
+
+#: brush/Brush.kt
+msgid "Inizio con il dito"
+msgstr "Start with the finger"
+
+#: brush/Brush.kt
+msgid "Fine con il dito"
+msgstr "End with the finger"
+
+#: brush/Brush.kt
+msgid "Inizio e fine insieme con il dito"
+msgstr "Start and end linked with the finger"
+
+#: brush/Brush.kt
+msgid "Dimensione in punta con il dito"
+msgstr "Tip size with the finger"
+
+#: brush/Brush.kt
+msgid "Dissolvenza in punta con il dito"
+msgstr "Tip fade with the finger"
+
+#: brush/Brush.kt
+msgid "Punta tozza con il dito"
+msgstr "Blunt tip with the finger"
+
+#: brush/Brush.kt
+msgid "Pressione in punta con il dito"
+msgstr "Tip pressure with the finger"
+
+#: brush/Brush.kt
+msgid "Durezza (punta tonda)"
+msgstr "Hardness (round tip)"
+
+#: brush/Brush.kt
+msgid "Rotondità"
+msgstr "Roundness"
+
+#: brush/Brush.kt engine/Filters.kt ui/EditorScreen.kt
+msgid "Angolo"
+msgstr "Angle"
+
+#: brush/Brush.kt
+msgid "Segui il tratto"
+msgstr "Follow the stroke"
+
+#: brush/Brush.kt
+msgid "Segui l'orientamento della penna"
+msgstr "Follow the pen's orientation"
+
+#: brush/Brush.kt
+msgid "Dritta rispetto allo schermo"
+msgstr "Upright relative to the screen"
+
+#: brush/Brush.kt
+msgid "Rotazione casuale"
+msgstr "Random rotation"
+
+#: brush/Brush.kt
+msgid "Girata a caso a ogni tratto"
+msgstr "Turned at random on each stroke"
+
+#: brush/Brush.kt
+msgid "Timbri per punto"
+msgstr "Stamps per point"
+
+#: brush/Brush.kt
+msgid "Numero di timbri casuale"
+msgstr "Random stamp count"
+
+#: brush/Brush.kt
+msgid "Specchia a caso in orizzontale"
+msgstr "Random horizontal flip"
+
+#: brush/Brush.kt
+msgid "Specchia a caso in verticale"
+msgstr "Random vertical flip"
+
+#: brush/Brush.kt
+msgid "Filtro della punta"
+msgstr "Tip filter"
+
+#: brush/Brush.kt
+msgid "Profondità"
+msgstr "Depth"
+
+#: brush/Brush.kt
+msgid "Profondità minima"
+msgstr "Minimum depth"
+
+#: brush/Brush.kt
+msgid "Profondità casuale"
+msgstr "Random depth"
+
+#: brush/Brush.kt engine/Filters.kt ui/Loom.kt
+msgid "Scala"
+msgstr "Scale"
+
+#: brush/Brush.kt
+msgid "Cresce con la dimensione"
+msgstr "Grows with size"
+
+#: brush/Brush.kt engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt
+msgid "Luminosità"
+msgstr "Brightness"
+
+#: brush/Brush.kt
+msgid "Fusione della grana"
+msgstr "Grain blending"
+
+#: brush/Brush.kt
+msgid "Angolo della grana"
+msgstr "Grain angle"
+
+#: brush/Brush.kt
+msgid "La grana segue la punta"
+msgstr "Grain follows the tip"
+
+#: brush/Brush.kt
+msgid "Posizione della grana"
+msgstr "Grain position"
+
+#: brush/Brush.kt
+msgid "Quanto segue la punta"
+msgstr "How much it follows the tip"
+
+#: brush/Brush.kt
+msgid "Rotazione con il tratto"
+msgstr "Rotation with the stroke"
+
+#: brush/Brush.kt
+msgid "Sui modelli 3D segue la vista"
+msgstr "Follows the view on 3D models"
+
+#: brush/Brush.kt
+msgid "Filtro della grana"
+msgstr "Grain filter"
+
+#: brush/Brush.kt
+msgid "Flusso"
+msgstr "Flow"
+
+#: brush/Brush.kt
+msgid "Velatura uniforme"
+msgstr "Uniform glaze"
+
+#: brush/Brush.kt
+msgid "Bordi bagnati"
+msgstr "Wet edges"
+
+#: brush/Brush.kt
+msgid "Bordi bruciati"
+msgstr "Burnt edges"
+
+#: brush/Brush.kt
+msgid "Fusione dei bordi bruciati"
+msgstr "Burnt edge blending"
+
+#: brush/Brush.kt
+msgid "Fusione del tratto"
+msgstr "Stroke blending"
+
+#: brush/Brush.kt
+msgid "Soglia di trasparenza"
+msgstr "Transparency threshold"
+
+#: brush/Brush.kt
+msgid "Mescola per luminosità"
+msgstr "Mix by luminance"
+
+#: brush/Brush.kt
+msgid "Mescola con la tela"
+msgstr "Mix with the canvas"
+
+#: brush/Brush.kt
+msgid "Diluizione"
+msgstr "Dilution"
+
+#: brush/Brush.kt
+msgid "Trascinamento"
+msgstr "Pull"
+
+#: brush/Brush.kt
+msgid "Carica di colore"
+msgstr "Color charge"
+
+#: brush/Brush.kt
+msgid "Attacco"
+msgstr "Attack"
+
+#: brush/Brush.kt
+msgid "Grado"
+msgstr "Grade"
+
+#: brush/Brush.kt
+msgid "Sfocatura"
+msgstr "Blur"
+
+#: brush/Brush.kt
+msgid "Sfocatura casuale"
+msgstr "Random blur"
+
+#: brush/Brush.kt
+msgid "Bagnato casuale"
+msgstr "Random wetness"
+
+#: brush/Brush.kt
+msgid "Tonalità (per timbro)"
+msgstr "Hue (per stamp)"
+
+#: brush/Brush.kt
+msgid "Saturazione (per timbro)"
+msgstr "Saturation (per stamp)"
+
+#: brush/Brush.kt
+msgid "Luminosità (per timbro)"
+msgstr "Brightness (per stamp)"
+
+#: brush/Brush.kt
+msgid "Solo più chiaro (per timbro)"
+msgstr "Only lighter (per stamp)"
+
+#: brush/Brush.kt
+msgid "Solo più scuro (per timbro)"
+msgstr "Only darker (per stamp)"
+
+#: brush/Brush.kt
+msgid "Colore secondario (per timbro)"
+msgstr "Secondary color (per stamp)"
+
+#: brush/Brush.kt
+msgid "Tonalità (per tratto)"
+msgstr "Hue (per stroke)"
+
+#: brush/Brush.kt
+msgid "Saturazione (per tratto)"
+msgstr "Saturation (per stroke)"
+
+#: brush/Brush.kt
+msgid "Luminosità (per tratto)"
+msgstr "Brightness (per stroke)"
+
+#: brush/Brush.kt
+msgid "Solo più chiaro (per tratto)"
+msgstr "Only lighter (per stroke)"
+
+#: brush/Brush.kt
+msgid "Solo più scuro (per tratto)"
+msgstr "Only darker (per stroke)"
+
+#: brush/Brush.kt
+msgid "Colore secondario (per tratto)"
+msgstr "Secondary color (per stroke)"
+
+#: brush/Brush.kt
+msgid "Pressione → tonalità"
+msgstr "Pressure → hue"
+
+#: brush/Brush.kt
+msgid "Pressione → saturazione"
+msgstr "Pressure → saturation"
+
+#: brush/Brush.kt
+msgid "Pressione → luminosità"
+msgstr "Pressure → brightness"
+
+#: brush/Brush.kt
+msgid "Pressione → colore secondario"
+msgstr "Pressure → secondary color"
+
+#: brush/Brush.kt
+msgid "Inclinazione → tonalità"
+msgstr "Tilt → hue"
+
+#: brush/Brush.kt
+msgid "Inclinazione → saturazione"
+msgstr "Tilt → saturation"
+
+#: brush/Brush.kt
+msgid "Inclinazione → luminosità"
+msgstr "Tilt → brightness"
+
+#: brush/Brush.kt
+msgid "Inclinazione → colore secondario"
+msgstr "Tilt → secondary color"
+
+#: brush/Brush.kt
+msgid "Velocità → dimensione"
+msgstr "Speed → size"
+
+#: brush/Brush.kt
+msgid "Velocità → flusso"
+msgstr "Speed → flow"
+
+#: brush/Brush.kt
+msgid "Velocità → spaziatura"
+msgstr "Speed → spacing"
+
+#: brush/Brush.kt
+msgid "Dimensione casuale"
+msgstr "Random size"
+
+#: brush/Brush.kt
+msgid "Flusso casuale"
+msgstr "Random flow"
+
+#: brush/Brush.kt
+msgid "Rotondità casuale"
+msgstr "Random roundness"
+
+#: brush/Brush.kt
+msgid "Larghezza casuale"
+msgstr "Random width"
+
+#: brush/Brush.kt
+msgid "Pressione → dimensione"
+msgstr "Pressure → size"
+
+#: brush/Brush.kt
+msgid "Pressione → opacità"
+msgstr "Pressure → opacity"
+
+#: brush/Brush.kt
+msgid "Pressione → flusso"
+msgstr "Pressure → flow"
+
+#: brush/Brush.kt
+msgid "Pressione → riempie la grana"
+msgstr "Pressure → fills the grain"
+
+#: brush/Brush.kt
+msgid "Curva di pressione comune"
+msgstr "Common pressure curve"
+
+#: brush/Brush.kt
+msgid "Inclinazione: comincia da"
+msgstr "Tilt: starts at"
+
+#: brush/Brush.kt
+msgid "Inclinazione → dimensione"
+msgstr "Tilt → size"
+
+#: brush/Brush.kt
+msgid "Inclinazione → trasparenza"
+msgstr "Tilt → transparency"
+
+#: brush/Brush.kt
+msgid "Inclinazione → gradazione"
+msgstr "Tilt → gradation"
+
+#: brush/Brush.kt
+msgid "Inclinazione → la grana cresce"
+msgstr "Tilt → grain grows"
+
+#: brush/Brush.kt
+msgid "Inclinazione → meno flusso"
+msgstr "Tilt → less flow"
+
+#: brush/Brush.kt
+msgid "Inclinazione → riempie la grana"
+msgstr "Tilt → fills the grain"
+
+#: brush/Brush.kt
+msgid "Pressione → schiacciamento"
+msgstr "Pressure → squash"
+
+#: brush/Brush.kt
+msgid "Inclinazione → schiacciamento"
+msgstr "Tilt → squash"
+
+#: brush/Brush.kt
+msgid "Combinazione"
+msgstr "Combination"
+
+#: brush/Brush.kt
+msgid "Dimensione della seconda punta"
+msgstr "Second tip size"
+
+#: brush/Brush.kt
+msgid "Dimensioni indipendenti"
+msgstr "Independent sizes"
+
+#: brush/Brush.kt
+msgid "Dimensione della seconda punta (px)"
+msgstr "Second tip size (px)"
+
+#: brush/Brush.kt
+msgid "Dipingi anche il materiale"
+msgstr "Paint the material too"
+
+#: brush/Brush.kt ui/Motion.kt
+msgid "Metallo"
+msgstr "Metal"
+
+#: brush/Brush.kt
+msgid "Grana nel metallo"
+msgstr "Grain in metal"
+
+#: brush/Brush.kt ui/Motion.kt
+msgid "Ruvidità"
+msgstr "Roughness"
+
+#: brush/Brush.kt
+msgid "Grana nella ruvidità"
+msgstr "Grain in roughness"
+
+#: brush/Brush.kt
+msgid "Scala della grana"
+msgstr "Grain scale"
+
+#: brush/Brush.kt
+msgid "Grane separate per metallo e ruvidità"
+msgstr "Separate grains for metal and roughness"
+
+#: brush/Brush.kt
+msgid "Scala della grana nella ruvidità"
+msgstr "Grain scale in roughness"
+
+#: brush/Brush.kt
+msgid "Dimensione minima (px)"
+msgstr "Minimum size (px)"
+
+#: brush/Brush.kt
+msgid "Dimensione massima (px)"
+msgstr "Maximum size (px)"
+
+#: brush/Brush.kt
+msgid "Opacità minima"
+msgstr "Minimum opacity"
+
+#: brush/Brush.kt
+msgid "Opacità massima"
+msgstr "Maximum opacity"
+
+#: brush/Brush.kt
+msgid "Forza dello sfumino"
+msgstr "Smudge strength"
+
+#: brush/Brush.kt
+msgid "Anteprima con un timbro solo"
+msgstr "Preview with a single stamp"
+
+#: brush/Brush.kt
+msgid "Dimensione nell'anteprima"
+msgstr "Size in the preview"
+
+#: brush/Brush.kt
+msgid "Pressione minima nell'anteprima"
+msgstr "Minimum pressure in the preview"
+
+#: brush/Brush.kt
+msgid "Pressione massima nell'anteprima"
+msgstr "Maximum pressure in the preview"
+
+#: brush/Brush.kt
+msgid "Inclinazione nell'anteprima"
+msgstr "Tilt in the preview"
+
+#: brush/Brush.kt
+msgid "Orientamento della penna nell'anteprima"
+msgstr "Pen orientation in the preview"
+
+#: brush/Brush.kt
+msgid "Colore bagnato nell'anteprima"
+msgstr "Wet paint in the preview"
+
+#: brush/Brush.kt
+msgid "Contorno"
+msgstr "Outline"
+
+#: brush/Brush.kt io/Settings.kt
+msgid "Sempre"
+msgstr "Always"
+
+#: brush/Brush.kt ui/Panels.kt
+msgid "Premendo"
+msgstr "By pressing"
+
+#: brush/Brush.kt
+msgid "A mano leggera"
+msgstr "With a light hand"
+
+#: brush/Brush.kt
+msgid "Inclinando"
+msgstr "By tilting"
+
+#: brush/Brush.kt
+msgid "Velo leggero"
+msgstr "Light glaze"
+
+#: brush/Brush.kt
+msgid "Trasparente e uniforme: ripassando nello stesso tratto non si scurisce."
+msgstr "Transparent and even: going over it in the same stroke doesn't darken it."
+
+#: brush/Brush.kt
+msgid "Velo medio"
+msgstr "Medium glaze"
+
+#: brush/Brush.kt
+msgid "A metà tra trasparente e coprente, sempre uniforme."
+msgstr "Halfway between transparent and opaque, always even."
+
+#: brush/Brush.kt
+msgid "Velo pieno"
+msgstr "Full glaze"
+
+#: brush/Brush.kt
+msgid "Copre del tutto e i timbri non si sommano: la trama resta pulita."
+msgstr "Covers completely and stamps don't add up: the texture stays clean."
+
+#: brush/Brush.kt
+msgid "A strati"
+msgstr "Layered"
+
+#: brush/Brush.kt
+msgid "Una passata copre a metà; ripassando, anche senza staccare la penna, il colore cresce."
+msgstr "One pass covers halfway; going over it, even without lifting the pen, builds up color."
+
+#: brush/Brush.kt
+msgid "Coprente"
+msgstr "Opaque"
+
+#: brush/Brush.kt
+msgid "I timbri si sommano e il tratto è subito pieno."
+msgstr "Stamps add up and the stroke is solid right away."
+
+#: brush/Brush.kt
+msgid "Impasto morbido"
+msgstr "Soft blend"
+
+#: brush/Brush.kt
+msgid "Il colore si mescola con quello già sulla tela e si esaurisce piano."
+msgstr "Color mixes with what's already on the canvas and slowly runs out."
+
+#: brush/Brush.kt
+msgid "Impasto deciso"
+msgstr "Strong blend"
+
+#: brush/Brush.kt
+msgid "Molto colore, che trascina con sé quello sotto."
+msgstr "Plenty of color, dragging along what's underneath."
+
+#: brush/Brush.kt
+msgid "Matita HB"
+msgstr "HB pencil"
+
+#: brush/Brush.kt
+msgid "Matita bicolore"
+msgstr "Two-color pencil"
+
+#: brush/Brush.kt
+msgid "Matita morbida 6B"
+msgstr "Soft 6B pencil"
+
+#: brush/Brush.kt
+msgid "Portamine"
+msgstr "Mechanical pencil"
+
+#: brush/Brush.kt
+msgid "Matita da bozza"
+msgstr "Drafting pencil"
+
+#: brush/Brush.kt
+msgid "Pastello a cera"
+msgstr "Wax crayon"
+
+#: brush/Brush.kt
+msgid "Penna tecnica"
+msgstr "Technical pen"
+
+#: brush/Brush.kt
+msgid "China"
+msgstr "India ink"
+
+#: brush/Brush.kt
+msgid "Pennino"
+msgstr "Nib"
+
+#: brush/Brush.kt
+msgid "Penna gel"
+msgstr "Gel pen"
+
+#: brush/Brush.kt
+msgid "Pixel"
+msgstr "Pixel"
+
+#: brush/Brush.kt
+msgid "Inchiostro secco"
+msgstr "Dry ink"
+
+#: brush/Brush.kt
+msgid "Punta tronca"
+msgstr "Chisel tip"
+
+#: brush/Brush.kt
+msgid "Pennello da scrittura"
+msgstr "Lettering brush"
+
+#: brush/Brush.kt
+msgid "Monolinea"
+msgstr "Monoline"
+
+#: brush/Brush.kt
+msgid "Penna orientabile"
+msgstr "Rotating pen"
+
+#: brush/Brush.kt
+msgid "Tondo"
+msgstr "Round"
+
+#: brush/Brush.kt
+msgid "Due tinte"
+msgstr "Two tones"
+
+#: brush/Brush.kt
+msgid "Olio"
+msgstr "Oil"
+
+#: brush/Brush.kt
+msgid "Piatto"
+msgstr "Flat"
+
+#: brush/Brush.kt
+msgid "Guazzo"
+msgstr "Gouache"
+
+#: brush/Brush.kt
+msgid "Spatola"
+msgstr "Palette knife"
+
+#: brush/Brush.kt
+msgid "Olio grezzo"
+msgstr "Raw oil"
+
+#: brush/Brush.kt
+msgid "Lavatura"
+msgstr "Wash"
+
+#: brush/Brush.kt
+msgid "Acquerello tondo"
+msgstr "Round watercolor"
+
+#: brush/Brush.kt
+msgid "Sbavatura d'acqua"
+msgstr "Water bleed"
+
+#: brush/Brush.kt
+msgid "Lavis bruciato"
+msgstr "Burnt wash"
+
+#: brush/Brush.kt
+msgid "Bagnato su bagnato"
+msgstr "Wet on wet"
+
+#: brush/Brush.kt
+msgid "Medio"
+msgstr "Medium"
+
+#: brush/Brush.kt
+msgid "Duro"
+msgstr "Hard"
+
+#: brush/Brush.kt
+msgid "Bomboletta"
+msgstr "Spray can"
+
+#: brush/Brush.kt
+msgid "Carboncino"
+msgstr "Charcoal"
+
+#: brush/Brush.kt
+msgid "Fusaggine"
+msgstr "Vine charcoal"
+
+#: brush/Brush.kt
+msgid "Carbone strisciato"
+msgstr "Dragged charcoal"
+
+#: brush/Brush.kt
+msgid "Gessetto"
+msgstr "Chalk"
+
+#: brush/Brush.kt
+msgid "Evidenziatore"
+msgstr "Highlighter"
+
+#: brush/Brush.kt
+msgid "Pennarello"
+msgstr "Marker"
+
+#: brush/Brush.kt
+msgid "Pennarello a pennello"
+msgstr "Brush marker"
+
+#: brush/Brush.kt engine/Textures.kt
+msgid "Spugna"
+msgstr "Sponge"
+
+#: brush/Brush.kt
+msgid "Schizzi"
+msgstr "Splatter"
+
+#: brush/Brush.kt
+msgid "Trama intrecciata"
+msgstr "Crosshatch"
+
+#: brush/Brush.kt
+msgid "Foglie"
+msgstr "Leaves"
+
+#: brush/Brush.kt
+msgid "Carboncino su tela"
+msgstr "Charcoal on canvas"
+
+#: brush/Brush.kt engine/Textures.kt
+msgid "Trama"
+msgstr "Weave"
+
+#: brush/Brush.kt
+msgid "Muro scrostato"
+msgstr "Peeling wall"
+
+#: brush/Brush.kt
+msgid "Scaglie"
+msgstr "Flakes"
+
+#: brush/Brush.kt
+msgid "Coriandoli"
+msgstr "Confetti"
+
+#: brush/Brush.kt
+msgid "Stelle"
+msgstr "Stars"
+
+#: brush/Brush.kt
+msgid "Foglia d'oro"
+msgstr "Gold leaf"
+
+#: brush/Brush.kt
+msgid "Luce al neon"
+msgstr "Neon light"
+
+#: brush/Brush.kt
+msgid "Schizzo"
+msgstr "Sketch"
+
+#: brush/Brush.kt
+msgid "Inchiostro"
+msgstr "Ink"
+
+#: brush/Brush.kt
+msgid "Calligrafia"
+msgstr "Calligraphy"
+
+#: brush/Brush.kt
+msgid "Pittura"
+msgstr "Painting"
+
+#: brush/Brush.kt
+msgid "Acquerello"
+msgstr "Watercolor"
+
+#: brush/Brush.kt
+msgid "Aerografo"
+msgstr "Airbrush"
+
+#: brush/Brush.kt
+msgid "Carboncini"
+msgstr "Charcoals"
+
+#: brush/Brush.kt
+msgid "Pennarelli"
+msgstr "Markers"
+
+#: brush/Brush.kt ui/Panels.kt
+msgid "Effetti"
+msgstr "Effects"
+
+#: brush/Brush.kt
+msgid "Personali"
+msgstr "My brushes"
+
+#: brush/Brush.kt
+msgid "Recenti"
+msgstr "Recent"
+
+#: brush/Brush.kt
+msgid "Cestino"
+msgstr "Bin"
+
+#: engine/Anim.kt
+msgid "Fotogramma"
+msgstr "Frame"
+
+#: engine/Anim.kt
+msgid "A ciclo"
+msgstr "Loop"
+
+#: engine/Anim.kt
+msgid "Avanti e indietro"
+msgstr "Back and forth"
+
+#: engine/Anim.kt
+msgid "Una volta"
+msgstr "Once"
+
+#: engine/Color.kt io/Deep.kt io/Psd.kt
+msgid "Display P3"
+msgstr "Display P3"
+
+#: engine/Color.kt
+msgid "Non è un profilo ICC"
+msgstr "Not an ICC profile"
+
+#: engine/Color.kt
+msgid "Il profilo non è CMYK"
+msgstr "The profile isn't CMYK"
+
+#: engine/Color.kt
+msgid "Profilo CMYK di tipo non supportato"
+msgstr "Unsupported type of CMYK profile"
+
+#: engine/Color.kt
+msgid "Profilo senza le tabelle necessarie (serve un ICC versione 2)"
+msgstr "The profile lacks the required tables (an ICC version 2 is needed)"
+
+#: engine/Doc.kt
+msgid "Dati danneggiati"
+msgstr "Damaged data"
+
+#: engine/Doc.kt
+msgid "Livello 1"
+msgstr "Layer 1"
+
+#: engine/Doc.kt ui/Pressure.kt
+msgid "Normale"
+msgstr "Normal"
+
+#: engine/Doc.kt
+msgid "Moltiplica"
+msgstr "Multiply"
+
+#: engine/Doc.kt
+msgid "Scurisci"
+msgstr "Darken"
+
+#: engine/Doc.kt
+msgid "Colore brucia"
+msgstr "Color burn"
+
+#: engine/Doc.kt
+msgid "Brucia lineare"
+msgstr "Linear burn"
+
+#: engine/Doc.kt
+msgid "Colore più scuro"
+msgstr "Darker color"
+
+#: engine/Doc.kt
+msgid "Schiarisci"
+msgstr "Lighten"
+
+#: engine/Doc.kt
+msgid "Scolora"
+msgstr "Screen"
+
+#: engine/Doc.kt
+msgid "Colore schiva"
+msgstr "Color dodge"
+
+#: engine/Doc.kt ui/EditorScreen.kt ui/Motion.kt ui/Panels.kt
+msgid "Aggiungi"
+msgstr "Add"
+
+#: engine/Doc.kt
+msgid "Colore più chiaro"
+msgstr "Lighter color"
+
+#: engine/Doc.kt
+msgid "Sovrapponi"
+msgstr "Overlay"
+
+#: engine/Doc.kt
+msgid "Luce soffusa"
+msgstr "Soft light"
+
+#: engine/Doc.kt
+msgid "Luce intensa"
+msgstr "Hard light"
+
+#: engine/Doc.kt
+msgid "Luce vivida"
+msgstr "Vivid light"
+
+#: engine/Doc.kt
+msgid "Luce lineare"
+msgstr "Linear light"
+
+#: engine/Doc.kt
+msgid "Luce puntuale"
+msgstr "Pin light"
+
+#: engine/Doc.kt
+msgid "Miscela dura"
+msgstr "Hard mix"
+
+#: engine/Doc.kt
+msgid "Differenza"
+msgstr "Difference"
+
+#: engine/Doc.kt
+msgid "Esclusione"
+msgstr "Exclusion"
+
+#: engine/Doc.kt
+msgid "Dividi"
+msgstr "Divide"
+
+#: engine/Doc.kt engine/Filters.kt
+msgid "Tonalità"
+msgstr "Hue"
+
+#: engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt
+msgid "Saturazione"
+msgstr "Saturation"
+
+#: engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt ui/EditorScreen.kt ui/Panels.kt
+msgid "Colore"
+msgstr "Color"
+
+#: engine/Engine.kt
+msgid "Memoria insufficiente: riduci la tela o i livelli"
+msgstr "Not enough memory: reduce the canvas or the layers"
+
+#: engine/Engine.kt
+msgid "Un livello di materiale non si può unire a uno di colore"
+msgstr "A material layer can't be merged with a color layer"
+
+#: engine/Engine.kt
+msgid "Il testo è diventato un'immagine. Annulla per tornare a modificarlo"
+msgstr "The text has become an image. Undo to edit it again"
+
+#: engine/Engine.kt
+msgid "Hai raggiunto il numero massimo di livelli per questa tela"
+msgstr "You've reached the maximum number of layers for this canvas"
+
+#: engine/Engine.kt
+msgid "Materiale %1"
+msgstr "Material %1"
+
+#: engine/Engine.kt
+msgid "Gruppo %1"
+msgstr "Group %1"
+
+#: engine/Engine.kt
+msgid "Unito"
+msgstr "Merged"
+
+#: engine/Engine.kt
+msgid "La GPU di questo dispositivo non disegna a 16 bit per canale"
+msgstr "This device's GPU can't draw with 16 bits per channel"
+
+#: engine/Engine.kt
+msgid "Troppi livelli per lavorare a 16 bit su questa tela"
+msgstr "Too many layers to work at 16 bits on this canvas"
+
+#: engine/Engine.kt
+msgid "Da selezione"
+msgstr "From selection"
+
+#: engine/Engine.kt
+msgid "Non c'è nulla da incollare"
+msgstr "There's nothing to paste"
+
+#: engine/Engine.kt
+msgid "disegno chiuso"
+msgstr "drawing closed"
+
+#: engine/Engine.kt
+msgid "modello chiuso"
+msgstr "model closed"
+
+#: engine/Engine.kt
+msgid "“%1” è bloccato: sbloccalo dal pannello Livelli"
+msgstr "“%1” is locked: unlock it from the Layers panel"
+
+#: engine/Filters.kt
+msgid "Tonalità, saturazione, luminosità"
+msgstr "Hue, saturation, brightness"
+
+#: engine/Filters.kt
+msgid "Bilanciamento colore"
+msgstr "Color balance"
+
+#: engine/Filters.kt
+msgid "Ombre"
+msgstr "Shadows"
+
+#: engine/Filters.kt
+msgid "Mezzitoni"
+msgstr "Midtones"
+
+#: engine/Filters.kt
+msgid "Luci"
+msgstr "Highlights"
+
+#: engine/Filters.kt
+msgid "Ciano · Rosso"
+msgstr "Cyan · Red"
+
+#: engine/Filters.kt
+msgid "Magenta · Verde"
+msgstr "Magenta · Green"
+
+#: engine/Filters.kt
+msgid "Giallo · Blu"
+msgstr "Yellow · Blue"
+
+#: engine/Filters.kt
+msgid "Curve"
+msgstr "Curves"
+
+#: engine/Filters.kt
+msgid "Mappa sfumatura"
+msgstr "Gradient map"
+
+#: engine/Filters.kt
+msgid "Intensità"
+msgstr "Intensity"
+
+#: engine/Filters.kt
+msgid "Sfocatura gaussiana"
+msgstr "Gaussian blur"
+
+#: engine/Filters.kt
+msgid "Raggio"
+msgstr "Radius"
+
+#: engine/Filters.kt
+msgid "Sfocatura movimento"
+msgstr "Motion blur"
+
+#: engine/Filters.kt
+msgid "Distanza"
+msgstr "Distance"
+
+#: engine/Filters.kt
+msgid "Sfocatura prospettica"
+msgstr "Perspective blur"
+
+#: engine/Filters.kt
+msgid "Direzione"
+msgstr "Direction"
+
+#: engine/Filters.kt
+msgid "Posizionale"
+msgstr "Positional"
+
+#: engine/Filters.kt
+msgid "Direzionale"
+msgstr "Directional"
+
+#: engine/Filters.kt
+msgid "Rumore"
+msgstr "Noise"
+
+#: engine/Filters.kt
+msgid "Quantità"
+msgstr "Amount"
+
+#: engine/Filters.kt
+msgid "Ottave"
+msgstr "Octaves"
+
+#: engine/Filters.kt
+msgid "Turbolenza"
+msgstr "Turbulence"
+
+#: engine/Filters.kt
+msgid "A colori"
+msgstr "Colored"
+
+#: engine/Filters.kt
+msgid "Additivo"
+msgstr "Additive"
+
+#: engine/Filters.kt
+msgid "Grana fine"
+msgstr "Fine grain"
+
+#: engine/Filters.kt engine/Textures.kt
+msgid "Nuvole"
+msgstr "Clouds"
+
+#: engine/Filters.kt
+msgid "Cumuli"
+msgstr "Billows"
+
+#: engine/Filters.kt
+msgid "Creste"
+msgstr "Ridges"
+
+#: engine/Filters.kt
+msgid "Nitidezza"
+msgstr "Sharpen"
+
+#: engine/Filters.kt
+msgid "Bagliore"
+msgstr "Bloom"
+
+#: engine/Filters.kt ui/EditorScreen.kt
+msgid "Soglia"
+msgstr "Threshold"
+
+#: engine/Filters.kt
+msgid "Mezzetinte"
+msgstr "Halftone"
+
+#: engine/Filters.kt
+msgid "Punto"
+msgstr "Dot"
+
+#: engine/Filters.kt
+msgid "Bianco e nero"
+msgstr "Black and white"
+
+#: engine/Filters.kt
+msgid "Aberrazione cromatica"
+msgstr "Chromatic aberration"
+
+#: engine/Filters.kt
+msgid "Spostamento"
+msgstr "Offset"
+
+#: engine/Filters.kt
+msgid "Prospettica"
+msgstr "Perspective"
+
+#: engine/Filters.kt
+msgid "Disturbo digitale"
+msgstr "Glitch"
+
+#: engine/Filters.kt
+msgid "Altezza bande"
+msgstr "Band height"
+
+#: engine/Filters.kt
+msgid "Variante"
+msgstr "Variant"
+
+#: engine/Filters.kt
+msgid "Righe"
+msgstr "Lines"
+
+#: engine/Filters.kt
+msgid "Fluidifica"
+msgstr "Liquify"
+
+#: engine/Filters.kt ui/EditorScreen.kt ui/Extras.kt
+msgid "Dimensione"
+msgstr "Size"
+
+#: engine/Filters.kt ui/EditorScreen.kt
+msgid "Forza"
+msgstr "Strength"
+
+#: engine/Filters.kt
+msgid "Distorsione"
+msgstr "Distortion"
+
+#: engine/Filters.kt
+msgid "Inerzia"
+msgstr "Momentum"
+
+#: engine/Filters.kt
+msgid "Spingi"
+msgstr "Push"
+
+#: engine/Filters.kt
+msgid "Ruota destra"
+msgstr "Twirl right"
+
+#: engine/Filters.kt
+msgid "Ruota sinistra"
+msgstr "Twirl left"
+
+#: engine/Filters.kt
+msgid "Pizzica"
+msgstr "Pinch"
+
+#: engine/Filters.kt
+msgid "Espandi"
+msgstr "Expand"
+
+#: engine/Filters.kt
+msgid "Cristalli"
+msgstr "Crystals"
+
+#: engine/Filters.kt
+msgid "Bordo"
+msgstr "Edge"
+
+#: engine/Filters.kt
+msgid "Ricostruisci"
+msgstr "Reconstruct"
+
+#: engine/Filters.kt ui/EditorScreen.kt
+msgid "Clona"
+msgstr "Clone"
+
+#: engine/Gl.kt
+msgid "Nessuna configurazione OpenGL ES 3"
+msgstr "No OpenGL ES 3 configuration"
+
+#: engine/Guides.kt engine/Textures.kt ui/Motion.kt
+msgid "Nessuna"
+msgstr "None"
+
+#: engine/Guides.kt
+msgid "Griglia 2D"
+msgstr "2D grid"
+
+#: engine/Guides.kt
+msgid "Isometrica"
+msgstr "Isometric"
+
+#: engine/Guides.kt
+msgid "Prospettiva"
+msgstr "Perspective"
+
+#: engine/Guides.kt
+msgid "Simmetria"
+msgstr "Symmetry"
+
+#: engine/Guides.kt ui/Extras.kt
+msgid "Verticale"
+msgstr "Vertical"
+
+#: engine/Guides.kt
+msgid "Orizzontale"
+msgstr "Horizontal"
+
+#: engine/Guides.kt
+msgid "Quadranti"
+msgstr "Quadrants"
+
+#: engine/Guides.kt
+msgid "Radiale"
+msgstr "Radial"
+
+#: engine/Mesh.kt
+msgid "Sfera"
+msgstr "Sphere"
+
+#: engine/Mesh.kt
+msgid "Cubo"
+msgstr "Cube"
+
+#: engine/Mesh.kt
+msgid "Cilindro"
+msgstr "Cylinder"
+
+#: engine/Mesh.kt
+msgid "Cono"
+msgstr "Cone"
+
+#: engine/Mesh.kt
+msgid "Ciambella"
+msgstr "Donut"
+
+#: engine/Mesh.kt
+msgid "Vaso"
+msgstr "Vase"
+
+#: engine/Scene.kt
+msgid "Studio"
+msgstr "Studio"
+
+#: engine/Scene.kt
+msgid "Cielo aperto"
+msgstr "Open sky"
+
+#: engine/Scene.kt io/Settings.kt
+msgid "Tramonto"
+msgstr "Sunset"
+
+#: engine/Scene.kt
+msgid "Stanza"
+msgstr "Room"
+
+#: engine/Scene.kt io/Settings.kt
+msgid "Bosco"
+msgstr "Woods"
+
+#: engine/Scene.kt
+msgid "Neon"
+msgstr "Neon"
+
+#: engine/Scene.kt
+msgid "Buio"
+msgstr "Darkness"
+
+#: engine/Scene.kt
+msgid "Fermo"
+msgstr "Still"
+
+#: engine/Scene.kt
+msgid "Giro completo"
+msgstr "Full turn"
+
+#: engine/Scene.kt
+msgid "Oscilla"
+msgstr "Swing"
+
+#: engine/Scene.kt
+msgid "Galleggia"
+msgstr "Float"
+
+#: engine/Scene.kt
+msgid "Annuisce"
+msgstr "Nod"
+
+#: engine/Scene.kt
+msgid "Saltella"
+msgstr "Bounce"
+
+#: engine/Scene.kt
+msgid "Si avvicina"
+msgstr "Move closer"
+
+#: engine/Scene.kt
+msgid "Frontale"
+msgstr "Front"
+
+#: engine/Scene.kt
+msgid "Laterale"
+msgstr "Side"
+
+#: engine/Scene.kt
+msgid "Tre luci"
+msgstr "Three lights"
+
+#: engine/Scene.kt
+msgid "Controluce"
+msgstr "Backlight"
+
+#: engine/Scene.kt
+msgid "Caldo e freddo"
+msgstr "Warm and cool"
+
+#: engine/Shapes.kt
+msgid "Linea"
+msgstr "Line"
+
+#: engine/Shapes.kt
+msgid "Allinea"
+msgstr "Straighten to axis"
+
+#: engine/Shapes.kt
+msgid "Aggiungi un nodo"
+msgstr "Add a node"
+
+#: engine/Shapes.kt
+msgid "Arco"
+msgstr "Arc"
+
+#: engine/Shapes.kt
+msgid "Quarti di cerchio"
+msgstr "Quarter circles"
+
+#: engine/Shapes.kt
+msgid "Cerchio"
+msgstr "Circle"
+
+#: engine/Shapes.kt
+msgid "Spezzata"
+msgstr "Polyline"
+
+#: engine/Shapes.kt
+msgid "Triangolo"
+msgstr "Triangle"
+
+#: engine/Shapes.kt
+msgid "Quadrilatero"
+msgstr "Quadrilateral"
+
+#: engine/Shapes.kt
+msgid "Poligono"
+msgstr "Polygon"
+
+#: engine/Shapes.kt
+msgid "Quadrato"
+msgstr "Square"
+
+#: engine/Shapes.kt
+msgid "Equilatero"
+msgstr "Equilateral"
+
+#: engine/Shapes.kt
+msgid "Regolare"
+msgstr "Regular"
+
+#: engine/Shapes.kt ui/Gallery.kt
+msgid "Apri"
+msgstr "Open"
+
+#: engine/Shapes.kt ui/BrushPanel.kt ui/Gallery.kt ui/Kit.kt ui/Panels.kt
+msgid "Chiudi"
+msgstr "Close"
+
+#: engine/Swap.kt
+msgid "Cronologia danneggiata"
+msgstr "Damaged history"
+
+#: engine/TextArt.kt
+msgid "Non è un carattere .ttf o .otf"
+msgstr "Not a .ttf or .otf font"
+
+#: engine/TextArt.kt
+msgid "Lineare"
+msgstr "Sans serif"
+
+#: engine/TextArt.kt
+msgid "Graziato"
+msgstr "Serif"
+
+#: engine/TextArt.kt
+msgid "Stretto"
+msgstr "Condensed"
+
+#: engine/TextArt.kt
+msgid "Fisso"
+msgstr "Monospace"
+
+#: engine/TextArt.kt
+msgid "Corsivo"
+msgstr "Cursive"
+
+#: engine/Textures.kt
+msgid "Tonda"
+msgstr "Round"
+
+#: engine/Textures.kt
+msgid "Ruvida"
+msgstr "Rough"
+
+#: engine/Textures.kt
+msgid "Setole"
+msgstr "Bristles"
+
+#: engine/Textures.kt
+msgid "Piatta"
+msgstr "Flat"
+
+#: engine/Textures.kt
+msgid "Macchia"
+msgstr "Stain"
+
+#: engine/Textures.kt
+msgid "Spruzzo"
+msgstr "Spray"
+
+#: engine/Textures.kt
+msgid "Foglia"
+msgstr "Leaf"
+
+#: engine/Textures.kt
+msgid "Stella"
+msgstr "Star"
+
+#: engine/Textures.kt
+msgid "Carta"
+msgstr "Paper"
+
+#: engine/Textures.kt ui/Extras.kt ui/Panels.kt
+msgid "Tela"
+msgstr "Canvas"
+
+#: input/Transform.kt
+msgid "Libera"
+msgstr "Free"
+
+#: input/Transform.kt
+msgid "Uniforme"
+msgstr "Uniform"
+
+#: input/Transform.kt
+msgid "Distorci"
+msgstr "Distort"
+
+#: input/Transform.kt
+msgid "Altera"
+msgstr "Warp"
+
+#: io/Abr.kt
+msgid "Versione di pennelli Photoshop non supportata (%1)"
+msgstr "Unsupported version of Photoshop brushes (%1)"
+
+#: io/Abr.kt
+msgid "Nel file non ci sono punte leggibili"
+msgstr "There are no readable tips in the file"
+
+#: io/Abr.kt
+msgid "Immagine di dimensioni non valide"
+msgstr "Image with invalid dimensions"
+
+#: io/Abr.kt
+msgid "Voce sconosciuta: %1"
+msgstr "Unknown entry: %1"
+
+#: io/Abr.kt
+msgid "Pennello senza punta"
+msgstr "Brush without a tip"
+
+#: io/Abr.kt io/Import.kt ui/Panels.kt
+msgid "Seconda punta"
+msgstr "Second tip"
+
+#: io/ArtworkStore.kt
+msgid "Salvataggio non riuscito"
+msgstr "Saving failed"
+
+#: io/ArtworkStore.kt io/Psd.kt
+msgid "Livello danneggiato"
+msgstr "Damaged layer"
+
+#: io/Cloud.kt
+msgid "tempo scaduto"
+msgstr "timed out"
+
+#: io/Cloud.kt
+msgid "nome utente o password non accettati"
+msgstr "user name or password not accepted"
+
+#: io/Cloud.kt
+msgid "il server non permette di scrivere in questa cartella"
+msgstr "the server doesn't allow writing to this folder"
+
+#: io/Cloud.kt
+msgid "a questo indirizzo non c'è niente"
+msgstr "there's nothing at this address"
+
+#: io/Cloud.kt
+msgid "questo indirizzo non accetta WebDAV"
+msgstr "this address doesn't accept WebDAV"
+
+#: io/Cloud.kt
+msgid "il server rifiuta file di 8 MB: va alzato il suo limite di caricamento"
+msgstr "the server refuses 8 MB files: its upload limit needs to be raised"
+
+#: io/Cloud.kt
+msgid "sul server è finito lo spazio"
+msgstr "the server is out of space"
+
+#: io/Cloud.kt
+msgid "il server ha risposto %1"
+msgstr "the server replied %1"
+
+#: io/Cloud.kt
+msgid "server non trovato: controlla l'indirizzo e la connessione"
+msgstr "server not found: check the address and the connection"
+
+#: io/Cloud.kt
+msgid "il certificato del server non è valido"
+msgstr "the server's certificate isn't valid"
+
+#: io/Cloud.kt
+msgid "il server non risponde"
+msgstr "the server isn't responding"
+
+#: io/Cloud.kt
+msgid "qualcosa non ha funzionato"
+msgstr "something went wrong"
+
+#: io/CloudSync.kt
+msgid "il disegno sul dispositivo non si legge"
+msgstr "the drawing on the device can't be read"
+
+#: io/CloudSync.kt
+msgid "Il disegno è aperto"
+msgstr "The drawing is open"
+
+#: io/CloudSync.kt
+msgid "manca un pezzo"
+msgstr "a piece is missing"
+
+#: io/CloudSync.kt
+msgid "un pezzo è arrivato guasto"
+msgstr "a piece arrived damaged"
+
+#: io/CloudSync.kt
+msgid "cambiato nel frattempo"
+msgstr "changed in the meantime"
+
+#: io/CloudSync.kt
+msgid "dati sul server non validi"
+msgstr "invalid data on the server"
+
+#: io/Dav.kt
+msgid "file troppo grande"
+msgstr "file too large"
+
+#: io/Export.kt
+msgid "Serve un'animazione"
+msgstr "An animation is needed"
+
+#: io/Export.kt
+msgid "Serve un modello"
+msgstr "A model is needed"
+
+#: io/Export.kt
+msgid "nessun livello visibile"
+msgstr "no visible layers"
+
+#: io/Export.kt
+msgid "Senza nome"
+msgstr "Unnamed"
+
+#: io/Export.kt ui/Panels.kt
+msgid "materiale"
+msgstr "material"
+
+#: io/Export.kt
+msgid "File OpenRaster non valido"
+msgstr "Invalid OpenRaster file"
+
+#: io/Export.kt
+msgid "Dimensioni non valide"
+msgstr "Invalid dimensions"
+
+#: io/Export.kt io/Psd.kt ui/Panels.kt
+msgid "Gruppo"
+msgstr "Group"
+
+#: io/Export.kt
+msgid "Nessun livello nel file"
+msgstr "No layers in the file"
+
+#: io/Export.kt
+msgid "Alta qualità, tiene la trasparenza"
+msgstr "High quality, keeps transparency"
+
+#: io/Export.kt
+msgid "File leggero, senza livelli"
+msgstr "Small file, without layers"
+
+#: io/Export.kt
+msgid "Con livelli, maschere e fusioni"
+msgstr "With layers, masks and blend modes"
+
+#: io/Export.kt
+msgid "OpenRaster"
+msgstr "OpenRaster"
+
+#: io/Export.kt
+msgid "Con livelli, per Krita, GIMP e MyPaint"
+msgstr "With layers, for Krita, GIMP and MyPaint"
+
+#: io/Export.kt
+msgid "Livelli separati"
+msgstr "Separate layers"
+
+#: io/Export.kt
+msgid "Un PNG per ogni livello visibile, in un archivio"
+msgstr "One PNG for each visible layer, in an archive"
+
+#: io/Export.kt
+msgid "Senza perdite, per la stampa"
+msgstr "Lossless, for print"
+
+#: io/Export.kt
+msgid "Una pagina, per la stampa"
+msgstr "One page, for print"
+
+#: io/Export.kt
+msgid "Video MP4"
+msgstr "MP4 video"
+
+#: io/Export.kt
+msgid "Si vede ovunque, senza trasparenza"
+msgstr "Plays everywhere, without transparency"
+
+#: io/Export.kt
+msgid "Video WebM trasparente"
+msgstr "Transparent WebM video"
+
+#: io/Export.kt
+msgid "Senza sfondo, per il montaggio e il web"
+msgstr "Without background, for editing and the web"
+
+#: io/Export.kt
+msgid "GIF animata"
+msgstr "Animated GIF"
+
+#: io/Export.kt
+msgid "Per il web e le chat, 255 colori per fotogramma"
+msgstr "For the web and chats, 255 colors per frame"
+
+#: io/Export.kt
+msgid "PNG animato"
+msgstr "Animated PNG"
+
+#: io/Export.kt
+msgid "Colori pieni e trasparenza"
+msgstr "Full colors and transparency"
+
+#: io/Export.kt
+msgid "Fotogrammi PNG"
+msgstr "PNG frames"
+
+#: io/Export.kt
+msgid "Un'immagine per fotogramma, in un archivio"
+msgstr "One image per frame, in an archive"
+
+#: io/Export.kt
+msgid "Modello GLB"
+msgstr "GLB model"
+
+#: io/Export.kt
+msgid "Modello, texture e materiali in un solo file"
+msgstr "Model, textures and materials in a single file"
+
+#: io/Export.kt
+msgid "Modello USDZ"
+msgstr "USDZ model"
+
+#: io/Export.kt
+msgid "Per iPhone, iPad e i programmi che leggono USD"
+msgstr "For iPhone, iPad and programs that read USD"
+
+#: io/Export.kt
+msgid "Modello OBJ"
+msgstr "OBJ model"
+
+#: io/Export.kt
+msgid "OBJ, materiale e texture in un archivio"
+msgstr "OBJ, material and textures in an archive"
+
+#: io/Export.kt
+msgid "Texture separate"
+msgstr "Separate textures"
+
+#: io/Export.kt
+msgid "Per ogni parte un PNG del colore, del metallo e della ruvidità, più rilievo e ombre se ci sono"
+msgstr "For each part, a PNG with color, metal and roughness, plus relief and shading if present"
+
+#: io/Export.kt
+msgid "Immagine della vista 3D"
+msgstr "Image of the 3D view"
+
+#: io/Export.kt
+msgid "Il modello come lo vedi, su sfondo trasparente"
+msgstr "The model as you see it, on a transparent background"
+
+#: io/Film.kt
+msgid "nessuna immagine nel video"
+msgstr "no images in the video"
+
+#: io/Film.kt
+msgid "il decodificatore non risponde"
+msgstr "the decoder isn't responding"
+
+#: io/Film.kt
+msgid "formato chiuso"
+msgstr "format closed"
+
+#: io/Film.kt
+msgid "nessun fotogramma"
+msgstr "no frames"
+
+#: io/Film.kt
+msgid "il PDF è protetto da una password"
+msgstr "the PDF is password-protected"
+
+#: io/HandOver.kt
+msgid "Sola lettura"
+msgstr "Read only"
+
+#: io/Import.kt
+msgid "Nel file non ci sono pennelli"
+msgstr "There are no brushes in the file"
+
+#: io/Import.kt
+msgid "Nel file non ci sono tavolozze"
+msgstr "There are no palettes in the file"
+
+#: io/Import.kt
+msgid "La tavolozza è vuota"
+msgstr "The palette is empty"
+
+#: io/Import.kt
+msgid "Formato sconosciuto"
+msgstr "Unknown format"
+
+#: io/Lapse.kt
+msgid "Leggera, 720p"
+msgstr "Light, 720p"
+
+#: io/Lapse.kt
+msgid "Buona, 1080p"
+msgstr "Good, 1080p"
+
+#: io/Lapse.kt
+msgid "Massima, 4K"
+msgstr "Maximum, 4K"
+
+#: io/Models.kt
+msgid "Modello troppo complesso: al massimo mezzo milione di triangoli"
+msgstr "The model is too complex: half a million triangles at most"
+
+#: io/Models.kt
+msgid "Archivio troppo grande"
+msgstr "The archive is too large"
+
+#: io/Models.kt
+msgid "I file FBX non si possono leggere: esporta il modello come OBJ o GLB"
+msgstr "FBX files can't be read: export the model as OBJ or GLB"
+
+#: io/Models.kt
+msgid "Nell'archivio non c'è un modello OBJ, glTF, GLB o USD"
+msgstr "There's no OBJ, glTF, GLB or USD model in the archive"
+
+#: io/Models.kt
+msgid "File OBJ danneggiato"
+msgstr "Damaged OBJ file"
+
+#: io/Models.kt
+msgid "Versione di glTF non riconosciuta"
+msgstr "Unrecognized glTF version"
+
+#: io/Models.kt
+msgid "File GLB danneggiato"
+msgstr "Damaged GLB file"
+
+#: io/Models.kt
+msgid "Il modello è compresso (%1): esportalo senza compressione"
+msgstr "The model is compressed (%1): export it without compression"
+
+#: io/Models.kt
+msgid "Manca il file “%1”: usa un GLB, o uno ZIP con tutti i file"
+msgstr "The file “%1” is missing: use a GLB, or a ZIP with all the files"
+
+#: io/Models.kt
+msgid "File glTF non valido"
+msgstr "Invalid glTF file"
+
+#: io/Models.kt
+msgid "File glTF danneggiato"
+msgstr "Damaged glTF file"
+
+#: io/Models.kt
+msgid "Animazione %1"
+msgstr "Animation %1"
+
+#: io/Models.kt
+msgid "una texture non è leggibile"
+msgstr "a texture can't be read"
+
+#: io/Models.kt
+msgid "Altre parti"
+msgstr "Other parts"
+
+#: io/Models.kt
+msgid "Parte %1"
+msgstr "Part %1"
+
+#: io/Models.kt
+msgid "alcune parti non avevano coordinate per la texture: le ha create ProDraw"
+msgstr "some parts had no texture coordinates: ProDraw created them"
+
+#: io/Models.kt
+msgid "non aveva coordinate per la texture: le ha create ProDraw"
+msgstr "it had no texture coordinates: ProDraw created them"
+
+#: io/Models.kt
+msgid "Nell'archivio non c'è un modello"
+msgstr "There's no model in the archive"
+
+#: io/Models.kt
+msgid "Nel file non c'è nessuna superficie"
+msgstr "There are no surfaces in the file"
+
+#: io/Models.kt io/Usd.kt
+msgid "File USD danneggiato"
+msgstr "Damaged USD file"
+
+#: io/Models.kt ui/Motion.kt ui/Panels.kt
+msgid "Animazione"
+msgstr "Animation"
+
+#: io/Models.kt
+msgid "alcune parti descritte come solidi perfetti non sono state importate"
+msgstr "some parts described as perfect solids weren't imported"
+
+#: io/Models.kt
+msgid "Salvataggio del modello non riuscito"
+msgstr "Saving the model failed"
+
+#: io/Models.kt
+msgid "Il modello è stato salvato da una versione più recente di ProDraw"
+msgstr "The model was saved by a newer version of ProDraw"
+
+#: io/Models.kt ui/Motion.kt
+msgid "metallo"
+msgstr "metal"
+
+#: io/Models.kt ui/Motion.kt
+msgid "ruvido"
+msgstr "rough"
+
+#: io/Models.kt
+msgid "rilievo"
+msgstr "relief"
+
+#: io/Models.kt
+msgid "Parte"
+msgstr "Part"
+
+#: io/Models.kt
+msgid "colore"
+msgstr "color"
+
+#: io/Models.kt
+msgid "ruvidità"
+msgstr "roughness"
+
+#: io/Models.kt
+msgid "ombre"
+msgstr "shadows"
+
+#: io/Models.kt ui/ColorPanel.kt
+msgid "Tinta"
+msgstr "Hue"
+
+#: io/Motion.kt
+msgid "Questo dispositivo non sa creare video"
+msgstr "This device can't create videos"
+
+#: io/Motion.kt io/WebM.kt
+msgid "Nessun fotogramma"
+msgstr "No frames"
+
+#: io/Motion.kt io/WebM.kt
+msgid "Il codificatore non risponde"
+msgstr "The encoder isn't responding"
+
+#: io/Motion.kt
+msgid "Leggera"
+msgstr "Light"
+
+#: io/Motion.kt io/Print.kt
+msgid "Buona"
+msgstr "Good"
+
+#: io/Motion.kt io/Print.kt
+msgid "Massima"
+msgstr "Maximum"
+
+#: io/Print.kt
+msgid "nessuna pagina"
+msgstr "no pages"
+
+#: io/Print.kt
+msgid "File leggero, da leggere sullo schermo o spedire"
+msgstr "Small file, for reading on screen or sending"
+
+#: io/Print.kt
+msgid "Migliore"
+msgstr "Better"
+
+#: io/Print.kt
+msgid "Le perdite non si vedono a occhio nudo"
+msgstr "Losses can't be seen with the naked eye"
+
+#: io/Print.kt
+msgid "Ogni pixel resta com'è: per la stampa, ma pesa di più"
+msgstr "Every pixel stays as it is: for print, but larger"
+
+#: io/Profiles.kt
+msgid "Offset patinata"
+msgstr "Coated offset"
+
+#: io/Profiles.kt
+msgid "Profilo"
+msgstr "Profile"
+
+#: io/Psd.kt ui/Gallery.kt ui/Panels.kt
+msgid "Sfondo"
+msgstr "Background"
+
+#: io/Psd.kt
+msgid "Non è un file PSD"
+msgstr "Not a PSD file"
+
+#: io/Psd.kt
+msgid "Versione PSD sconosciuta"
+msgstr "Unknown PSD version"
+
+#: io/Psd.kt
+msgid "La tela è %1 × %2 pixel: qui si arriva a %3 per lato"
+msgstr "The canvas is %1 × %2 pixels: the limit here is %3 per side"
+
+#: io/Psd.kt
+msgid "I file a %1 bit per canale non sono supportati"
+msgstr "Files with %1 bits per channel aren't supported"
+
+#: io/Psd.kt
+msgid "Il file non è in RGB, CMYK o scala di grigi"
+msgstr "The file isn't in RGB, CMYK or grayscale"
+
+#: io/Psd.kt
+msgid "File incompleto"
+msgstr "Incomplete file"
+
+#: io/Psd.kt
+msgid "sconosciuto"
+msgstr "unknown"
+
+#: io/Psd.kt
+msgid "il profilo colore del file (%1) non è tra quelli supportati, quindi i colori possono risultare un po' diversi"
+msgstr "the file's color profile (%1) isn't among the supported ones, so colors may look slightly different"
+
+#: io/Psd.kt
+msgid "aperto a 8 bit per canale: la GPU non arriva a 16"
+msgstr "opened at 8 bits per channel: the GPU doesn't reach 16"
+
+#: io/Psd.kt
+msgid "un livello di regolazione è stato saltato"
+msgstr "an adjustment layer was skipped"
+
+#: io/Psd.kt
+msgid "%1 livelli di regolazione sono stati saltati"
+msgstr "%1 adjustment layers were skipped"
+
+#: io/Psd.kt
+msgid "un livello ha effetti (ombre, contorni…) che non sono stati ripresi"
+msgstr "a layer has effects (shadows, outlines…) that weren't carried over"
+
+#: io/Psd.kt
+msgid "%1 livelli hanno effetti (ombre, contorni…) che non sono stati ripresi"
+msgstr "%1 layers have effects (shadows, outlines…) that weren't carried over"
+
+#: io/Psd.kt
+msgid "le scritte restano come nell'originale finché non le modifichi: a quel punto prendono un carattere di ProDraw"
+msgstr "text stays as in the original until you edit it: then it takes one of ProDraw's fonts"
+
+#: io/Psd.kt
+msgid "i livelli sono %1, troppi per questo dispositivo: ho aperto l'immagine unita"
+msgstr "there are %1 layers, too many for this device: the merged image was opened"
+
+#: io/Psd.kt
+msgid "Nel file non ci sono immagini"
+msgstr "There are no images in the file"
+
+#: io/Psd.kt
+msgid "Immagine compressa in un modo non supportato"
+msgstr "Image compressed in an unsupported way"
+
+#: io/Psd.kt
+msgid "Livello troppo grande"
+msgstr "Layer too large"
+
+#: io/Psd.kt
+msgid "Livello compresso in un modo non supportato"
+msgstr "Layer compressed in an unsupported way"
+
+#: io/Settings.kt
+msgid "Menu 1"
+msgstr "Menu 1"
+
+#: io/Settings.kt ui/BrushPad.kt
+msgid "Automatico"
+msgstr "Automatic"
+
+#: io/Settings.kt
+msgid "Mai"
+msgstr "Never"
+
+#: io/Settings.kt
+msgid "Base"
+msgstr "Basics"
+
+#: io/Settings.kt
+msgid "Pelle"
+msgstr "Skin"
+
+#: io/Usd.kt
+msgid "dati compressi danneggiati"
+msgstr "damaged compressed data"
+
+#: io/Usd.kt
+msgid "File USD incompleto"
+msgstr "Incomplete USD file"
+
+#: io/Usd.kt
+msgid "Versione di USD troppo vecchia"
+msgstr "The USD version is too old"
+
+#: io/Usd.kt
+msgid "File USD non leggibile (carattere %1)"
+msgstr "Unreadable USD file (character %1)"
+
+#: io/WebM.kt
+msgid "Questo dispositivo non sa creare video WebM"
+msgstr "This device can't create WebM videos"
+
+#: io/WebM.kt
+msgid "nessun fotogramma compresso"
+msgstr "no compressed frames"
+
+#: ui/Access.kt
+msgid "Più chiaro"
+msgstr "Lighter"
+
+#: ui/Access.kt
+msgid "Più scuro"
+msgstr "Darker"
+
+#: ui/Access.kt
+msgid "Più intenso"
+msgstr "More vivid"
+
+#: ui/Access.kt
+msgid "Meno intenso"
+msgstr "Less vivid"
+
+#: ui/Access.kt
+msgid "Tinta successiva"
+msgstr "Next hue"
+
+#: ui/Access.kt
+msgid "Tinta precedente"
+msgstr "Previous hue"
+
+#: ui/Access.kt
+msgid "Tela “%1”"
+msgstr "Canvas “%1”"
+
+#: ui/Access.kt
+msgid "%1 per %2 pixel"
+msgstr "%1 by %2 pixels"
+
+#: ui/Access.kt
+msgid "livello attivo: %1"
+msgstr "active layer: %1"
+
+#: ui/Access.kt
+msgid "vista al %1%"
+msgstr "view at %1%"
+
+#: ui/Access.kt
+msgid "trasformazione in corso"
+msgstr "transforming"
+
+#: ui/Access.kt
+msgid "selezione in corso"
+msgstr "selecting"
+
+#: ui/Access.kt
+msgid "ritaglio in corso"
+msgstr "cropping"
+
+#: ui/Access.kt
+msgid "Sposta a sinistra"
+msgstr "Move left"
+
+#: ui/Access.kt
+msgid "Sposta a destra"
+msgstr "Move right"
+
+#: ui/Access.kt
+msgid "Sposta in su"
+msgstr "Move up"
+
+#: ui/Access.kt
+msgid "Sposta in giù"
+msgstr "Move down"
+
+#: ui/Access.kt ui/Extras.kt
+msgid "Più grande"
+msgstr "Larger"
+
+#: ui/Access.kt
+msgid "Più piccolo"
+msgstr "Smaller"
+
+#: ui/Access.kt
+msgid "Ruota di 15 gradi"
+msgstr "Rotate by 15 degrees"
+
+#: ui/Access.kt
+msgid "Annulla la trasformazione"
+msgstr "Cancel the transformation"
+
+#: ui/Access.kt
+msgid "Trasforma il livello"
+msgstr "Transform the layer"
+
+#: ui/Access.kt
+msgid "Mostra o nascondi l'interfaccia"
+msgstr "Show or hide the interface"
+
+#: ui/Access.kt
+msgid "Annulla, a un dito"
+msgstr "One-finger undo"
+
+#: ui/Access.kt
+msgid "Ripeti, a un dito"
+msgstr "One-finger redo"
+
+#: ui/Access.kt
+msgid "Ingrandisci con un dito"
+msgstr "One-finger zoom"
+
+#: ui/Access.kt
+msgid "Sposta la tela con un dito"
+msgstr "Move the canvas with one finger"
+
+#: ui/Access.kt
+msgid "Vedere"
+msgstr "Seeing"
+
+#: ui/Access.kt
+msgid "Contrasto alto"
+msgstr "High contrast"
+
+#: ui/Access.kt
+msgid "Testi, bordi e scelte più marcati. Si accende da sé se lo chiede il sistema"
+msgstr "Stronger text, borders and selections. Turns on by itself if the system asks for it"
+
+#: ui/Access.kt ui/Panels.kt ui/Welcome.kt
+msgid "Interfaccia chiara"
+msgstr "Light interface"
+
+#: ui/Access.kt
+msgid "Di' il nome del colore"
+msgstr "Say the color's name"
+
+#: ui/Access.kt
+msgid "Con il contagocce o da una tavolozza, un avviso dice che colore è"
+msgstr "With the eyedropper or from a palette, a message tells which color it is"
+
+#: ui/Access.kt
+msgid "Tavolozze con i nomi"
+msgstr "Palettes with names"
+
+#: ui/Access.kt
+msgid "Riquadri grandi, ciascuno con il nome del suo colore"
+msgstr "Large swatches, each with the name of its color"
+
+#: ui/Access.kt
+msgid "I testi seguono la dimensione scelta nelle impostazioni del dispositivo. Quando sono molto grandi, tenendo premuta un'icona se ne vede il nome in grande."
+msgstr "Text follows the size chosen in the device settings. When it's very large, holding an icon shows its name in big letters."
+
+#: ui/Access.kt
+msgid "Toccare"
+msgstr "Touching"
+
+#: ui/Access.kt
+msgid "Comandi a un dito"
+msgstr "One-finger controls"
+
+#: ui/Access.kt
+msgid "Una pillola sulla tela per annullare, ripetere, ingrandire, spostare e adattare senza gesti a più dita. Si trascina dalla maniglia"
+msgstr "A pill on the canvas to undo, redo, zoom, move and fit without multi-finger gestures. Drag it by its handle"
+
+#: ui/Access.kt
+msgid "Tocco tollerante"
+msgstr "Tolerant touch"
+
+#: ui/Access.kt
+msgid "Nei menu conta il primo punto toccato: un dito che scivola, un secondo dito o un tocco ripetuto non fanno scattare altro"
+msgstr "In menus only the first point touched counts: a sliding finger, a second finger or a repeated tap won't trigger anything else"
+
+#: ui/Access.kt ui/Panels.kt
+msgid "Tocco prolungato, attesa"
+msgstr "Touch and hold, delay"
+
+#: ui/Access.kt
+msgid "Mano che trema"
+msgstr "Shaky hand"
+
+#: ui/Access.kt
+msgid "Espressione da conservare"
+msgstr "Expression to keep"
+
+#: ui/Access.kt
+msgid "Il tratto parte sotto la punta"
+msgstr "The stroke starts under the tip"
+
+#: ui/Access.kt
+msgid "Spento, parte dalla media dei primi punti: aiuta se la punta trema mentre si appoggia"
+msgstr "When off, it starts from the average of the first points: helps if the tip shakes while landing"
+
+#: ui/Access.kt
+msgid "Il filtro toglie i tremolii e lascia la direzione; la stabilizzazione ammorbidisce tutto. Valgono per ogni pennello, insieme ai suoi."
+msgstr "The filter removes tremors and keeps the direction; stabilization softens everything. They apply to every brush, on top of its own."
+
+#: ui/Access.kt
+msgid "Sentire"
+msgstr "Hearing"
+
+#: ui/Access.kt
+msgid "Suoni di conferma"
+msgstr "Confirmation sounds"
+
+#: ui/Access.kt
+msgid "Due note che salgono se un'azione riesce, due che scendono se non si può fare, un tic per i gesti"
+msgstr "Two rising notes when an action works, two falling ones when it can't be done, a tick for gestures"
+
+#: ui/Access.kt
+msgid "Con la lettura dello schermo (TalkBack) pulsanti, cursori, colori e livelli si presentano per nome. Sulla tela le azioni si trovano nel menu di TalkBack, alla voce Azioni; per disegnare va messa in pausa."
+msgstr "With a screen reader (TalkBack), buttons, sliders, colors and layers introduce themselves by name. On the canvas, actions are in the TalkBack menu under Actions; to draw, TalkBack must be paused."
+
+#: ui/BrushPad.kt
+msgid "Foglio di prova"
+msgstr "Test sheet"
+
+#: ui/BrushPad.kt
+msgid "Prova il pennello qui sopra, o sulla tela: i ritocchi valgono subito."
+msgstr "Try the brush up here, or on the canvas: changes apply right away."
+
+#: ui/BrushPad.kt
+msgid "Colori del foglio di prova"
+msgstr "Test sheet colors"
+
+#: ui/BrushPad.kt
+msgid "Pulisci il foglio di prova"
+msgstr "Clear the test sheet"
+
+#: ui/BrushPad.kt
+msgid "Riduci il foglio di prova"
+msgstr "Shrink the test sheet"
+
+#: ui/BrushPad.kt
+msgid "Ingrandisci il foglio di prova"
+msgstr "Enlarge the test sheet"
+
+#: ui/BrushPad.kt
+msgid "Attuale"
+msgstr "Current"
+
+#: ui/BrushPad.kt ui/ColorPanel.kt
+msgid "Secondario"
+msgstr "Secondary"
+
+#: ui/BrushPanel.kt
+msgid "Clona con"
+msgstr "Clone with"
+
+#: ui/BrushPanel.kt
+msgid "Sfuma con"
+msgstr "Smudge with"
+
+#: ui/BrushPanel.kt
+msgid "Cancella con"
+msgstr "Erase with"
+
+#: ui/BrushPanel.kt
+msgid "Cerca un pennello"
+msgstr "Search for a brush"
+
+#: ui/BrushPanel.kt
+msgid "Importa pennelli da file"
+msgstr "Import brushes from a file"
+
+#: ui/BrushPanel.kt
+msgid "Modifica pennello"
+msgstr "Edit brush"
+
+#: ui/BrushPanel.kt
+msgid "Nome o categoria"
+msgstr "Name or category"
+
+#: ui/BrushPanel.kt
+msgid "Scegli la libreria"
+msgstr "Choose the library"
+
+#: ui/BrushPanel.kt
+msgid "Librerie di pennelli"
+msgstr "Brush libraries"
+
+#: ui/BrushPanel.kt
+msgid "Ordine di “%1”"
+msgstr "Order of “%1”"
+
+#: ui/BrushPanel.kt ui/PaletteTab.kt ui/Panels.kt
+msgid "Sposta su"
+msgstr "Move up"
+
+#: ui/BrushPanel.kt ui/PaletteTab.kt ui/Panels.kt
+msgid "Sposta giù"
+msgstr "Move down"
+
+#: ui/BrushPanel.kt
+msgid "Nuova libreria"
+msgstr "New library"
+
+#: ui/BrushPanel.kt
+msgid "Duplica questa"
+msgstr "Duplicate this one"
+
+#: ui/BrushPanel.kt
+msgid "Condividi questa"
+msgstr "Share this one"
+
+#: ui/BrushPanel.kt
+msgid "Rinomina questa"
+msgstr "Rename this one"
+
+#: ui/BrushPanel.kt
+msgid "Elimina questa"
+msgstr "Delete this one"
+
+#: ui/BrushPanel.kt
+msgid "Nuova raccolta"
+msgstr "New set"
+
+#: ui/BrushPanel.kt ui/Gallery.kt ui/PaletteTab.kt
+msgid "Scegli"
+msgstr "Select"
+
+#: ui/BrushPanel.kt
+msgid "Usa"
+msgstr "Use"
+
+#: ui/BrushPanel.kt
+msgid "Altro"
+msgstr "More"
+
+#: ui/BrushPanel.kt ui/Gallery.kt ui/Panels.kt
+msgid "Scegli insieme ad altri"
+msgstr "Select with others"
+
+#: ui/BrushPanel.kt
+msgid "Scelto"
+msgstr "Selected"
+
+#: ui/BrushPanel.kt
+msgid "Non scelto"
+msgstr "Not selected"
+
+#: ui/BrushPanel.kt
+msgid "Fissato"
+msgstr "Pinned"
+
+#: ui/BrushPanel.kt
+msgid "doppio"
+msgstr "dual"
+
+#: ui/BrushPanel.kt
+msgid "Altro su %1"
+msgstr "More about %1"
+
+#: ui/BrushPanel.kt
+msgid "Nessun pennello con questo nome."
+msgstr "No brush with this name."
+
+#: ui/BrushPanel.kt
+msgid "Qui compaiono gli ultimi pennelli usati. Con ⋯ se ne può fissare uno in cima."
+msgstr "The brushes you used last appear here. With ⋯ you can pin one to the top."
+
+#: ui/BrushPanel.kt
+msgid "Qui trovi i pennelli creati da te. Usa + per farne uno, copiane uno dalle altre raccolte con ⋯, oppure importane da file: .abr di Photoshop, .brush e .brushset, .probrush di ProDraw, o un'immagine da usare come punta."
+msgstr "Here are the brushes you made. Use + to make one, copy one from the other sets with ⋯, or import from files: Photoshop .abr, .brush and .brushset, ProDraw's .probrush, or an image to use as a tip."
+
+#: ui/BrushPanel.kt
+msgid "Svuota i recenti"
+msgstr "Clear recents"
+
+#: ui/BrushPanel.kt
+msgid "Icona"
+msgstr "Icon"
+
+#: ui/BrushPanel.kt
+msgid "Condividi tutti"
+msgstr "Share all"
+
+#: ui/BrushPanel.kt
+msgid "Pennelli ProDraw"
+msgstr "ProDraw brushes"
+
+#: ui/BrushPanel.kt
+msgid "Sposta la raccolta"
+msgstr "Move the set"
+
+#: ui/BrushPanel.kt
+msgid "Copia la raccolta"
+msgstr "Copy the set"
+
+#: ui/BrushPanel.kt ui/Gallery.kt ui/PaletteTab.kt ui/Panels.kt
+msgid "Rinomina"
+msgstr "Rename"
+
+#: ui/BrushPanel.kt
+msgid "Elimina la raccolta"
+msgstr "Delete the set"
+
+#: ui/BrushPanel.kt ui/Panels.kt
+msgid "1 scelto"
+msgstr "1 selected"
+
+#: ui/BrushPanel.kt ui/Panels.kt
+msgid "%1 scelti"
+msgstr "%1 selected"
+
+#: ui/BrushPanel.kt
+msgid "Tocca i pennelli da scegliere"
+msgstr "Tap the brushes to select"
+
+#: ui/BrushPanel.kt ui/Gallery.kt ui/Panels.kt
+msgid "Tutti"
+msgstr "All"
+
+#: ui/BrushPanel.kt
+msgid "Smetti di scegliere"
+msgstr "Stop selecting"
+
+#: ui/BrushPanel.kt ui/Gallery.kt
+msgid "Sposta in…"
+msgstr "Move to…"
+
+#: ui/BrushPanel.kt
+msgid "Copia in…"
+msgstr "Copy to…"
+
+#: ui/BrushPanel.kt ui/Gallery.kt ui/Motion.kt ui/PaletteTab.kt ui/Panels.kt
+msgid "Duplica"
+msgstr "Duplicate"
+
+#: ui/BrushPanel.kt ui/PaletteTab.kt
+msgid "Condividi"
+msgstr "Share"
+
+#: ui/BrushPanel.kt ui/Gallery.kt ui/Motion.kt ui/PaletteTab.kt ui/Panels.kt
+msgid "Elimina"
+msgstr "Delete"
+
+#: ui/BrushPanel.kt
+msgid "I pennelli eliminati restano qui %1 giorni."
+msgstr "Deleted brushes stay here for %1 days."
+
+#: ui/BrushPanel.kt
+msgid "Tocca di nuovo il pennello scelto per modificarlo. Tienilo premuto e trascinalo per spostarlo, anche in un'altra app; scorri verso destra per sceglierne più d'uno."
+msgstr "Tap the current brush again to edit it. Hold and drag it to move it, even into another app; swipe right to select more than one."
+
+#: ui/BrushPanel.kt
+msgid "Icona di “%1”"
+msgstr "Icon of “%1”"
+
+#: ui/BrushPanel.kt
+msgid "Nome della raccolta"
+msgstr "Set name"
+
+#: ui/BrushPanel.kt
+msgid "Eliminare “%1”?"
+msgstr "Delete “%1”?"
+
+#: ui/BrushPanel.kt
+msgid "I suoi pennelli vanno nel cestino, da cui si possono recuperare. I disegni già fatti non cambiano."
+msgstr "Its brushes go to the bin, where you can recover them. Existing drawings don't change."
+
+#: ui/BrushPanel.kt
+msgid "Nome della libreria"
+msgstr "Library name"
+
+#: ui/BrushPanel.kt
+msgid "Eliminare la libreria “%1”?"
+msgstr "Delete the library “%1”?"
+
+#: ui/BrushPanel.kt
+msgid "Tutti i suoi pennelli vanno nel cestino, da cui si possono recuperare."
+msgstr "All its brushes go to the bin, where you can recover them."
+
+#: ui/BrushPanel.kt
+msgid "Svuotare il cestino?"
+msgstr "Empty the bin?"
+
+#: ui/BrushPanel.kt
+msgid "I pennelli eliminati non si potranno più recuperare."
+msgstr "Deleted brushes can no longer be recovered."
+
+#: ui/BrushPanel.kt
+msgid "Svuota"
+msgstr "Empty"
+
+#: ui/BrushPanel.kt
+msgid "La copia è in “%1”"
+msgstr "The copy is in “%1”"
+
+#: ui/BrushPanel.kt
+msgid "Non fissare più"
+msgstr "Unpin"
+
+#: ui/BrushPanel.kt
+msgid "Fissa tra i recenti"
+msgstr "Pin to recents"
+
+#: ui/BrushPanel.kt
+msgid "Togli dai recenti"
+msgstr "Remove from recents"
+
+#: ui/BrushPanel.kt
+msgid "Scegli più pennelli"
+msgstr "Select more brushes"
+
+#: ui/BrushPanel.kt
+msgid "“%1” è nel cestino dei pennelli"
+msgstr "“%1” is in the brush bin"
+
+#: ui/BrushPanel.kt
+msgid "Sposta"
+msgstr "Move"
+
+#: ui/BrushPanel.kt
+msgid "Copia "
+msgstr "Copy "
+
+#: ui/BrushPanel.kt
+msgid "Sposta "
+msgstr "Move "
+
+#: ui/BrushPanel.kt
+msgid "Oppure una nuova"
+msgstr "Or a new one"
+
+#: ui/BrushPanel.kt
+msgid "ancora un giorno"
+msgstr "one more day"
+
+#: ui/BrushPanel.kt
+msgid "ancora %1 giorni"
+msgstr "%1 more days"
+
+#: ui/BrushPanel.kt
+msgid "Recupera %1"
+msgstr "Recover %1"
+
+#: ui/BrushPanel.kt
+msgid "Elimina %1 per sempre"
+msgstr "Delete %1 forever"
+
+#: ui/BrushPanel.kt
+msgid "Recupera tutti"
+msgstr "Recover all"
+
+#: ui/BrushPanel.kt
+msgid "Svuota il cestino"
+msgstr "Empty the bin"
+
+#: ui/CloudTab.kt
+msgid "Cloud: sincronizzo"
+msgstr "Cloud: syncing"
+
+#: ui/CloudTab.kt
+msgid "Cloud: c'è un problema"
+msgstr "Cloud: there's a problem"
+
+#: ui/CloudTab.kt ui/Welcome.kt
+msgid "Cloud"
+msgstr "Cloud"
+
+#: ui/CloudTab.kt
+msgid "Senza il permesso per la rete locale non si può raggiungere un server di casa"
+msgstr "Without the local network permission a home server can't be reached"
+
+#: ui/CloudTab.kt
+msgid "Scrivi l'indirizzo del server, per esempio cloud.esempio.it"
+msgstr "Enter the server address, for example cloud.example.com"
+
+#: ui/CloudTab.kt
+msgid "Una copia dei disegni sul tuo server, e gli stessi disegni su tutti i tuoi dispositivi. Funziona con Nextcloud e con qualunque spazio WebDAV."
+msgstr "A copy of your drawings on your own server, and the same drawings on all your devices. Works with Nextcloud and any WebDAV storage."
+
+#: ui/CloudTab.kt
+msgid "Indirizzo WebDAV"
+msgstr "WebDAV address"
+
+#: ui/CloudTab.kt
+msgid "Indirizzo del server"
+msgstr "Server address"
+
+#: ui/CloudTab.kt
+msgid "Nome utente"
+msgstr "User name"
+
+#: ui/CloudTab.kt
+msgid "Password"
+msgstr "Password"
+
+#: ui/CloudTab.kt
+msgid "Cartella"
+msgstr "Folder"
+
+#: ui/CloudTab.kt
+msgid "Collega"
+msgstr "Connect"
+
+#: ui/CloudTab.kt
+msgid "Accedi con Nextcloud"
+msgstr "Sign in with Nextcloud"
+
+#: ui/CloudTab.kt
+msgid "nessuna app può aprire la pagina di accesso"
+msgstr "no app can open the sign-in page"
+
+#: ui/CloudTab.kt
+msgid "Ho un Nextcloud"
+msgstr "I have a Nextcloud"
+
+#: ui/CloudTab.kt
+msgid "Un altro server WebDAV"
+msgstr "Another WebDAV server"
+
+#: ui/CloudTab.kt
+msgid "Nel browser entra nel tuo account e consenti l'accesso a ProDraw, poi torna qui."
+msgstr "In the browser, sign in to your account and grant access to ProDraw, then come back here."
+
+#: ui/CloudTab.kt
+msgid "L'indirizzo è quello che il tuo servizio indica per WebDAV. Se permette password per le singole app, usane una."
+msgstr "The address is the one your service gives for WebDAV. If it supports passwords for single apps, use one."
+
+#: ui/CloudTab.kt
+msgid "Si apre il browser per entrare: ProDraw riceve una password tutta sua, che puoi togliere quando vuoi dalle impostazioni di Nextcloud."
+msgstr "The browser opens for you to sign in: ProDraw receives a password of its own, which you can revoke at any time from the Nextcloud settings."
+
+#: ui/CloudTab.kt
+msgid "I disegni vanno solo al server che scegli. Non sono cifrati: può leggerli chi lo gestisce."
+msgstr "Drawings go only to the server you choose. They aren't encrypted: whoever runs it can read them."
+
+#: ui/CloudTab.kt
+msgid "Collega lo stesso"
+msgstr "Connect anyway"
+
+#: ui/CloudTab.kt
+msgid "Connessione non cifrata"
+msgstr "Unencrypted connection"
+
+#: ui/CloudTab.kt
+msgid "Con un indirizzo http:// password e disegni viaggiano in chiaro: chi è sulla stessa rete può leggerli. Va bene solo per un server nella tua rete di casa."
+msgstr "With an http:// address, password and drawings travel in the clear: anyone on the same network can read them. It's fine only for a server on your home network."
+
+#: ui/CloudTab.kt
+msgid "Confronto i disegni…"
+msgstr "Comparing drawings…"
+
+#: ui/CloudTab.kt
+msgid "Mando “%1”"
+msgstr "Uploading “%1”"
+
+#: ui/CloudTab.kt
+msgid "Scarico “%1”"
+msgstr "Downloading “%1”"
+
+#: ui/CloudTab.kt
+msgid "Non riuscito: %1"
+msgstr "Failed: %1"
+
+#: ui/CloudTab.kt
+msgid "Non ancora sincronizzato"
+msgstr "Not synced yet"
+
+#: ui/CloudTab.kt
+msgid "Tutto a posto, %1"
+msgstr "All good, %1"
+
+#: ui/CloudTab.kt
+msgid "Sincronizza ora"
+msgstr "Sync now"
+
+#: ui/CloudTab.kt
+msgid "Scollega"
+msgstr "Disconnect"
+
+#: ui/CloudTab.kt
+msgid "Cosa fare"
+msgstr "What to do"
+
+#: ui/CloudTab.kt
+msgid "Sincronizza"
+msgstr "Sync"
+
+#: ui/CloudTab.kt
+msgid "Solo copia"
+msgstr "Backup only"
+
+#: ui/CloudTab.kt
+msgid "I disegni sono gli stessi su tutti i dispositivi collegati, anche quando ne elimini uno: sul server resta recuperabile per 30 giorni. Se lo stesso disegno cambia in due posti si tengono entrambe le versioni."
+msgstr "Drawings are the same on all connected devices, even when you delete one: on the server it stays recoverable for 30 days. If the same drawing changes in two places, both versions are kept."
+
+#: ui/CloudTab.kt
+msgid "I disegni vanno solo da qui al server. Ciò che elimini qui resta là, e niente viene scaricato se non lo chiedi."
+msgstr "Drawings only go from here to the server. What you delete here stays there, and nothing is downloaded unless you ask."
+
+#: ui/CloudTab.kt
+msgid "Da solo"
+msgstr "Automatic sync"
+
+#: ui/CloudTab.kt
+msgid "Quando chiudi un disegno, quando apri l'app e quando la lasci"
+msgstr "When you close a drawing, when you open the app and when you leave it"
+
+#: ui/CloudTab.kt
+msgid "Solo con reti senza limiti"
+msgstr "Only on unmetered networks"
+
+#: ui/CloudTab.kt
+msgid "Di solito il Wi-Fi: non consuma i dati del telefono"
+msgstr "Usually Wi-Fi: it won't use up your mobile data"
+
+#: ui/CloudTab.kt
+msgid "Sul server e non qui"
+msgstr "On the server but not here"
+
+#: ui/CloudTab.kt
+msgid "Cerca"
+msgstr "Search"
+
+#: ui/CloudTab.kt
+msgid "Aggiorna l'elenco"
+msgstr "Refresh the list"
+
+#: ui/CloudTab.kt
+msgid "Qui ci sono tutti i disegni del server."
+msgstr "All the drawings on the server are here."
+
+#: ui/CloudTab.kt
+msgid "Eliminato %1"
+msgstr "Deleted %1"
+
+#: ui/CloudTab.kt
+msgid "Modificato %1"
+msgstr "Edited %1"
+
+#: ui/CloudTab.kt
+msgid "Riprendi %1"
+msgstr "Bring back %1"
+
+#: ui/CloudTab.kt
+msgid "“%1” è di nuovo nella galleria"
+msgstr "“%1” is back in the gallery"
+
+#: ui/CloudTab.kt
+msgid "Pennelli, tavolozze e impostazioni restano su questo dispositivo."
+msgstr "Brushes, palettes and settings stay on this device."
+
+#: ui/CloudTab.kt
+msgid "Scollegare il cloud?"
+msgstr "Disconnect the cloud?"
+
+#: ui/CloudTab.kt
+msgid "I disegni restano sia qui sia sul server, ma non si aggiornano più."
+msgstr "The drawings stay both here and on the server, but are no longer updated."
+
+#: ui/ColorPanel.kt
+msgid "Colore attuale: %1"
+msgstr "Current color: %1"
+
+#: ui/ColorPanel.kt
+msgid "Torna al colore precedente: %1"
+msgstr "Back to the previous color: %1"
+
+#: ui/ColorPanel.kt
+msgid "Riattacca il pannello dei colori"
+msgstr "Reattach the color panel"
+
+#: ui/ColorPanel.kt
+msgid "Chiudi i colori"
+msgstr "Close colors"
+
+#: ui/ColorPanel.kt
+msgid "Stacca il pannello dei colori"
+msgstr "Detach the color panel"
+
+#: ui/ColorPanel.kt
+msgid "Principale"
+msgstr "Primary"
+
+#: ui/ColorPanel.kt
+msgid "Scambia principale e secondario"
+msgstr "Swap primary and secondary"
+
+#: ui/ColorPanel.kt
+msgid "Intensità e luce"
+msgstr "Intensity and brightness"
+
+#: ui/ColorPanel.kt
+msgid "Esadecimale"
+msgstr "Hexadecimal"
+
+#: ui/ColorPanel.kt
+msgid "In stampa: C %1%  M %2%  Y %3%  K %4%"
+msgstr "In print: C %1%  M %2%  Y %3%  K %4%"
+
+#: ui/ColorPanel.kt
+msgid "%1, da “%2”"
+msgstr "%1, from “%2”"
+
+#: ui/ColorPanel.kt
+msgid "%1, usato da poco"
+msgstr "%1, used recently"
+
+#: ui/ColorPanel.kt
+msgid "Svuota la cronologia dei colori"
+msgstr "Clear color history"
+
+#: ui/ColorPanel.kt
+msgid "Disco dei colori"
+msgstr "Color disc"
+
+#: ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
+msgid "Rosso"
+msgstr "Red"
+
+#: ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
+msgid "Verde"
+msgstr "Green"
+
+#: ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
+msgid "Blu"
+msgstr "Blue"
+
+#: ui/ColorPanel.kt
+msgid "Ruota delle armonie"
+msgstr "Harmony wheel"
+
+#: ui/ColorPanel.kt
+msgid "Disco"
+msgstr "Disc"
+
+#: ui/ColorPanel.kt
+msgid "Classico"
+msgstr "Classic"
+
+#: ui/ColorPanel.kt
+msgid "Armonia"
+msgstr "Harmony"
+
+#: ui/ColorPanel.kt
+msgid "Valori"
+msgstr "Values"
+
+#: ui/ColorPanel.kt
+msgid "Tavolozze"
+msgstr "Palettes"
+
+#: ui/ColorPanel.kt
+msgid "Complementare"
+msgstr "Complementary"
+
+#: ui/ColorPanel.kt
+msgid "Divisa"
+msgstr "Split"
+
+#: ui/ColorPanel.kt
+msgid "Analoghe"
+msgstr "Analogous"
+
+#: ui/ColorPanel.kt
+msgid "Triade"
+msgstr "Triadic"
+
+#: ui/ColorPanel.kt
+msgid "Tetrade"
+msgstr "Tetradic"
+
+#: ui/EditorScreen.kt
+msgid "Mostra l'interfaccia"
+msgstr "Show the interface"
+
+#: ui/EditorScreen.kt ui/Extras.kt
+msgid "Galleria"
+msgstr "Gallery"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Azioni"
+msgstr "Actions"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Regolazioni"
+msgstr "Adjustments"
+
+#: ui/EditorScreen.kt
+msgid "Usa qui il pennello di adesso"
+msgstr "Use the current brush here"
+
+#: ui/EditorScreen.kt
+msgid "Togli questa tacca"
+msgstr "Remove this notch"
+
+#: ui/EditorScreen.kt
+msgid "Memorizza questa misura"
+msgstr "Store this size"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Opacità"
+msgstr "Opacity"
+
+#: ui/EditorScreen.kt
+msgid "Chiudi il contagocce"
+msgstr "Close the eyedropper"
+
+#: ui/EditorScreen.kt
+msgid "Solo “%1”"
+msgstr "Only “%1”"
+
+#: ui/EditorScreen.kt
+msgid "Tutta l'immagine"
+msgstr "Whole image"
+
+#: ui/EditorScreen.kt
+msgid "Tocca un punto della tela per sceglierne il livello"
+msgstr "Tap a point on the canvas to pick its layer"
+
+#: ui/EditorScreen.kt
+msgid "Lascia stare"
+msgstr "Never mind"
+
+#: ui/EditorScreen.kt
+msgid "Copia e incolla"
+msgstr "Copy and paste"
+
+#: ui/EditorScreen.kt
+msgid "Copia tutto"
+msgstr "Copy all"
+
+#: ui/EditorScreen.kt
+msgid "Taglia e incolla"
+msgstr "Cut and paste"
+
+#: ui/EditorScreen.kt ui/Extras.kt ui/Motion.kt ui/Panels.kt
+msgid "%1 px"
+msgstr "%1 px"
+
+#: ui/EditorScreen.kt ui/Extras.kt
+msgid "Torna al colore precedente"
+msgstr "Back to the previous color"
+
+#: ui/EditorScreen.kt
+msgid "Annulla le modifiche"
+msgstr "Discard the changes"
+
+#: ui/EditorScreen.kt ui/Extras.kt
+msgid "Riempimento"
+msgstr "Fill"
+
+#: ui/EditorScreen.kt
+msgid "Continua toccando altre zone"
+msgstr "Continue by tapping other areas"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Ricolora"
+msgstr "Recolor"
+
+#: ui/EditorScreen.kt
+msgid "Tocca una zona del livello attivo per darle il colore scelto. Tenendo giù, trascina di lato per regolare la soglia."
+msgstr "Tap an area of the active layer to give it the chosen color. Keep holding and drag sideways to adjust the threshold."
+
+#: ui/EditorScreen.kt
+msgid "Tutte le zone di quel colore"
+msgstr "All areas of that color"
+
+#: ui/EditorScreen.kt
+msgid "Solo la zona toccata"
+msgstr "Only the tapped area"
+
+#: ui/EditorScreen.kt
+msgid "Soglia (o trascina di lato sulla tela)"
+msgstr "Threshold (or drag sideways on the canvas)"
+
+#: ui/EditorScreen.kt
+msgid "Sfuma i bordi"
+msgstr "Feather the edges"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Velo fuori dalla selezione"
+msgstr "Veil outside the selection"
+
+#: ui/EditorScreen.kt ui/Extras.kt ui/GradientEditor.kt ui/Motion.kt ui/Panels.kt
+msgid "Togli"
+msgstr "Remove"
+
+#: ui/EditorScreen.kt ui/GradientEditor.kt ui/Panels.kt
+msgid "Inverti"
+msgstr "Invert"
+
+#: ui/EditorScreen.kt
+msgid "Sfuma"
+msgstr "Feather"
+
+#: ui/EditorScreen.kt
+msgid "Velo"
+msgstr "Veil"
+
+#: ui/EditorScreen.kt
+msgid "Salvate"
+msgstr "Saved"
+
+#: ui/EditorScreen.kt
+msgid "Copia su livello"
+msgstr "Copy to layer"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Riempi"
+msgstr "Fill"
+
+#: ui/EditorScreen.kt
+msgid "Cancella"
+msgstr "Clear"
+
+#: ui/EditorScreen.kt
+msgid "Tutto"
+msgstr "All"
+
+#: ui/EditorScreen.kt
+msgid "Riprendi l'ultima"
+msgstr "Restore last"
+
+#: ui/EditorScreen.kt
+msgid "%1 × %2 px · %3° · x %4 y %5"
+msgstr "%1 × %2 px · %3° · x %4 y %5"
+
+#: ui/EditorScreen.kt ui/Gallery.kt
+msgid "Larghezza"
+msgstr "Width"
+
+#: ui/EditorScreen.kt
+msgid "Mantieni le proporzioni"
+msgstr "Keep proportions"
+
+#: ui/EditorScreen.kt ui/Gallery.kt
+msgid "Altezza"
+msgstr "Height"
+
+#: ui/EditorScreen.kt
+msgid "Griglia %1 × %2"
+msgstr "%1 × %2 grid"
+
+#: ui/EditorScreen.kt
+msgid "Dove si ripiega"
+msgstr "Where it folds over"
+
+#: ui/EditorScreen.kt
+msgid "Davanti"
+msgstr "Front"
+
+#: ui/EditorScreen.kt
+msgid "In mezzo"
+msgstr "In between"
+
+#: ui/EditorScreen.kt
+msgid "Dietro"
+msgstr "Behind"
+
+#: ui/EditorScreen.kt
+msgid "Scrivi le misure"
+msgstr "Type the measurements"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Capovolgi in orizzontale"
+msgstr "Flip horizontally"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Capovolgi in verticale"
+msgstr "Flip vertically"
+
+#: ui/EditorScreen.kt
+msgid "Ruota di 45°"
+msgstr "Rotate by 45°"
+
+#: ui/EditorScreen.kt
+msgid "Riempi la tela"
+msgstr "Fill the canvas"
+
+#: ui/EditorScreen.kt
+msgid "Adatta alla tela"
+msgstr "Fit to canvas"
+
+#: ui/EditorScreen.kt
+msgid "Aggancio"
+msgstr "Snapping"
+
+#: ui/EditorScreen.kt ui/Panels.kt ui/Pressure.kt
+msgid "Ripristina"
+msgstr "Reset"
+
+#: ui/EditorScreen.kt
+msgid "Due dita muovono il disegno, non la tela"
+msgstr "Two fingers move the drawing, not the canvas"
+
+#: ui/EditorScreen.kt
+msgid "Due dita muovono e ingrandiscono la tela"
+msgstr "Two fingers move and zoom the canvas"
+
+#: ui/EditorScreen.kt
+msgid "Due dita spostano, ingrandiscono e girano il disegno"
+msgstr "Two fingers move, scale and rotate the drawing"
+
+#: ui/EditorScreen.kt
+msgid "Cornice inclinata"
+msgstr "Tilted frame"
+
+#: ui/EditorScreen.kt
+msgid "Bicubico"
+msgstr "Bicubic"
+
+#: ui/EditorScreen.kt
+msgid "Adatta la cornice al disegno"
+msgstr "Fit the frame to the drawing"
+
+#: ui/EditorScreen.kt
+msgid "Girala a mano"
+msgstr "Turn it by hand"
+
+#: ui/EditorScreen.kt
+msgid "Rimettila dritta"
+msgstr "Set it straight again"
+
+#: ui/EditorScreen.kt
+msgid "Trascina il pomello giallo: gira la cornice e il disegno resta fermo. Quando è a posto spegni “Girala a mano” e tira i lati in modo Libera."
+msgstr "Drag the yellow handle: the frame turns and the drawing stays still. When it's right, turn off “Turn it by hand” and pull the sides in Free mode."
+
+#: ui/EditorScreen.kt
+msgid "Per un disegno storto: con la cornice inclinata come lui, in modo Libera tirando un lato si allunga nella sua direzione senza deformarsi di sbieco."
+msgstr "For a crooked drawing: with the frame tilted like it, pulling a side in Free mode stretches it along its own direction without skewing it."
+
+#: ui/EditorScreen.kt
+msgid "Allinea allo schermo"
+msgstr "Align to screen"
+
+#: ui/EditorScreen.kt
+msgid "Allinea a tela e livelli"
+msgstr "Align to canvas and layers"
+
+#: ui/EditorScreen.kt
+msgid "Ruota a scatti di 15°"
+msgstr "Rotate in 15° steps"
+
+#: ui/EditorScreen.kt
+msgid "Con l'aggancio acceso il pulsante Adatta riempie tutta la tela: ciò che sporge viene tagliato confermando."
+msgstr "With snapping on, the Fit button fills the whole canvas: what sticks out is cut off when you confirm."
+
+#: ui/EditorScreen.kt
+msgid "Distanza di aggancio"
+msgstr "Snapping distance"
+
+#: ui/EditorScreen.kt
+msgid "Aggancia solo sotto questa velocità"
+msgstr "Snap only below this speed"
+
+#: ui/EditorScreen.kt
+msgid "sempre"
+msgstr "always"
+
+#: ui/EditorScreen.kt
+msgid "Sorgente bloccata: ogni tratto riparte dallo stesso punto."
+msgstr "Source locked: every stroke starts again from the same point."
+
+#: ui/EditorScreen.kt
+msgid "Trascina il disco sul punto da copiare, poi dipingi altrove."
+msgstr "Drag the disc onto the point to copy, then paint elsewhere."
+
+#: ui/EditorScreen.kt
+msgid "Blocca la sorgente"
+msgstr "Lock the source"
+
+#: ui/EditorScreen.kt
+msgid "Pennello: %1"
+msgstr "Brush: %1"
+
+#: ui/EditorScreen.kt
+msgid "A pennello"
+msgstr "With a brush"
+
+#: ui/EditorScreen.kt
+msgid "Tutto il livello"
+msgstr "Whole layer"
+
+#: ui/EditorScreen.kt
+msgid "Dipingi dove vuoi l'effetto; la gomma lo toglie. Il pennello si sceglie come sempre."
+msgstr "Paint where you want the effect; the eraser removes it. Choose the brush as usual."
+
+#: ui/EditorScreen.kt
+msgid "Quantità di tutto l'effetto"
+msgstr "Amount of the whole effect"
+
+#: ui/EditorScreen.kt
+msgid "Togli tutto e ricomincia"
+msgstr "Remove everything and start over"
+
+#: ui/EditorScreen.kt
+msgid "Sposta il cerchio e gira la maniglia per scegliere da che parte sfocare."
+msgstr "Move the circle and turn the handle to choose which side to blur."
+
+#: ui/EditorScreen.kt
+msgid "Sposta il cerchio sul punto che resta nitido."
+msgstr "Move the circle to the point that stays sharp."
+
+#: ui/EditorScreen.kt
+msgid "Trascina per spezzare i colori in schegge."
+msgstr "Drag to break colors into shards."
+
+#: ui/EditorScreen.kt
+msgid "Trascina lungo una linea: ciò che sta ai lati si stringe verso di lei."
+msgstr "Drag along a line: what's on either side is drawn toward it."
+
+#: ui/EditorScreen.kt
+msgid "Trascina dove vuoi tornare all'originale."
+msgstr "Drag where you want the original back."
+
+#: ui/EditorScreen.kt
+msgid "Trascina sulla tela per deformare."
+msgstr "Drag on the canvas to deform."
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Guide e simmetria"
+msgstr "Guides and symmetry"
+
+#: ui/EditorScreen.kt
+msgid "Tocca per aggiungere un punto di fuga (%1/3)"
+msgstr "Tap to add a vanishing point (%1/3)"
+
+#: ui/EditorScreen.kt
+msgid "Tre punti di fuga"
+msgstr "Three vanishing points"
+
+#: ui/EditorScreen.kt
+msgid "Togli l'ultimo"
+msgstr "Remove the last one"
+
+#: ui/EditorScreen.kt
+msgid "Passo"
+msgstr "Spacing"
+
+#: ui/EditorScreen.kt
+msgid "Visibilità"
+msgstr "Visibility"
+
+#: ui/EditorScreen.kt
+msgid "Ripeti il tratto"
+msgstr "Repeat the stroke"
+
+#: ui/EditorScreen.kt
+msgid "Tratto assistito"
+msgstr "Assisted drawing"
+
+#: ui/EditorScreen.kt
+msgid "Su “%1”"
+msgstr "On “%1”"
+
+#: ui/EditorScreen.kt
+msgid "Per rotazione"
+msgstr "Rotational"
+
+#: ui/EditorScreen.kt ui/Extras.kt ui/GradientEditor.kt
+msgid "Usa il colore attuale"
+msgstr "Use the current color"
+
+#: ui/EditorScreen.kt ui/Panels.kt
+msgid "Ritaglia e ridimensiona"
+msgstr "Crop and resize"
+
+#: ui/EditorScreen.kt
+msgid "Scambia larghezza e altezza"
+msgstr "Swap width and height"
+
+#: ui/EditorScreen.kt
+msgid "Aggancia ai bordi"
+msgstr "Snap to edges"
+
+#: ui/EditorScreen.kt
+msgid "Libero"
+msgstr "Free"
+
+#: ui/EditorScreen.kt
+msgid "Come la tela"
+msgstr "Like the canvas"
+
+#: ui/EditorScreen.kt
+msgid "Foglio A"
+msgstr "A-series sheet"
+
+#: ui/EditorScreen.kt
+msgid "Blocca così"
+msgstr "Lock as is"
+
+#: ui/EditorScreen.kt ui/Loom.kt
+msgid "Rotazione"
+msgstr "Rotation"
+
+#: ui/EditorScreen.kt
+msgid "Togli gli angoli vuoti"
+msgstr "Remove empty corners"
+
+#: ui/EditorScreen.kt
+msgid "Raddrizza"
+msgstr "Straighten"
+
+#: ui/EditorScreen.kt
+msgid "Ridimensiona anche il disegno"
+msgstr "Resize the drawing too"
+
+#: ui/EditorScreen.kt
+msgid "Tiene le proporzioni e ricalcola i pixel"
+msgstr "Keeps the proportions and resamples the pixels"
+
+#: ui/EditorScreen.kt ui/Extras.kt
+msgctxt "pulsante"
+msgid "Fine"
+msgstr "Done"
+
+#: ui/EditorScreen.kt
+msgctxt "campionamento"
+msgid "Lineare"
+msgstr "Bilinear"
+
+#: ui/Extras.kt
+msgid "Testo del livello"
+msgstr "Layer text"
+
+#: ui/Extras.kt
+msgid "Importa un carattere"
+msgstr "Import a font"
+
+#: ui/Extras.kt
+msgid "Grassetto"
+msgstr "Bold"
+
+#: ui/Extras.kt
+msgid "Sottolineato"
+msgstr "Underlined"
+
+#: ui/Extras.kt
+msgid "Solo contorno"
+msgstr "Outline only"
+
+#: ui/Extras.kt
+msgid "Spessore del contorno"
+msgstr "Outline thickness"
+
+#: ui/Extras.kt
+msgid "In alto"
+msgstr "Top"
+
+#: ui/Extras.kt
+msgid "Al centro"
+msgstr "Center"
+
+#: ui/Extras.kt
+msgid "In basso"
+msgstr "Bottom"
+
+#: ui/Extras.kt
+msgid "Giustificato"
+msgstr "Justified"
+
+#: ui/Extras.kt
+msgid "A sinistra"
+msgstr "Left"
+
+#: ui/Extras.kt
+msgid "A destra"
+msgstr "Right"
+
+#: ui/Extras.kt
+msgid "Le righe si allargano fino alla più lunga; l'ultima di ogni paragrafo resta com'è."
+msgstr "Lines stretch to the longest one; the last line of each paragraph stays as it is."
+
+#: ui/Extras.kt
+msgid "Interlinea"
+msgstr "Line spacing"
+
+#: ui/Extras.kt
+msgid "Spazio tra le lettere"
+msgstr "Letter spacing"
+
+#: ui/Extras.kt
+msgid "Sposta e ridimensiona"
+msgstr "Move and resize"
+
+#: ui/Extras.kt
+msgid "Il testo resta modificabile finché non ci disegni sopra."
+msgstr "Text stays editable until you draw on it."
+
+#: ui/Extras.kt
+msgid "Togliere questo carattere?"
+msgstr "Remove this font?"
+
+#: ui/Extras.kt
+msgid "I testi che lo usano restano come sono, ma modificandoli useranno il carattere lineare."
+msgstr "Texts that use it stay as they are, but editing them will use the sans serif font."
+
+#: ui/Extras.kt
+msgid "Togli il carattere"
+msgstr "Remove the font"
+
+#: ui/Extras.kt
+msgid "Selezioni salvate"
+msgstr "Saved selections"
+
+#: ui/Extras.kt
+msgid "Salva la selezione attuale"
+msgstr "Save the current selection"
+
+#: ui/Extras.kt
+msgid "Seleziona una zona e tocca + per ritrovarla qui quando serve. Le selezioni si salvano con il disegno."
+msgstr "Select an area and tap + to find it here when you need it. Selections are saved with the drawing."
+
+#: ui/Extras.kt
+msgid "Carica"
+msgstr "Load"
+
+#: ui/Extras.kt
+msgid "Aggiungi %1 alla selezione"
+msgstr "Add %1 to the selection"
+
+#: ui/Extras.kt
+msgid "Togli %1 dalla selezione"
+msgstr "Remove %1 from the selection"
+
+#: ui/Extras.kt
+msgid "Rinomina %1"
+msgstr "Rename %1"
+
+#: ui/Extras.kt
+msgid "Elimina %1"
+msgstr "Delete %1"
+
+#: ui/Extras.kt
+msgid "Un tocco sul nome la carica al posto di quella attuale."
+msgstr "Tapping the name loads it in place of the current one."
+
+#: ui/Extras.kt
+msgid "Nome della selezione"
+msgstr "Selection name"
+
+#: ui/Extras.kt
+msgid "Tocca un gesto per scegliere cosa fa."
+msgstr "Tap a gesture to choose what it does."
+
+#: ui/Extras.kt
+msgid " (tenendo premuto: a raffica)"
+msgstr " (when held: rapid repeat)"
+
+#: ui/Extras.kt
+msgid "Ripristina i gesti"
+msgstr "Reset gestures"
+
+#: ui/Extras.kt
+msgid "Sempre attivi"
+msgstr "Always active"
+
+#: ui/Extras.kt
+msgid "Due dita"
+msgstr "Two fingers"
+
+#: ui/Extras.kt
+msgid "Zoom, spostamento e rotazione"
+msgstr "Zoom, move and rotate"
+
+#: ui/Extras.kt
+msgid "Due dita con la penna sospesa"
+msgstr "Two fingers with the pen hovering"
+
+#: ui/Extras.kt
+msgid "Allargando, la dimensione del pennello; scorrendo in su o in giù, l'opacità"
+msgstr "Spread them for brush size; slide up or down for opacity"
+
+#: ui/Extras.kt
+msgid "Disegna e resta fermo"
+msgstr "Draw and hold still"
+
+#: ui/Extras.kt
+msgid "Forma pulita; con un altro dito diventa perfetta. Poi si ritocca con Modifica"
+msgstr "A clean shape; with another finger it becomes perfect. Then refine it with Edit"
+
+#: ui/Extras.kt
+msgid "Trascina il colore sulla tela"
+msgstr "Drag the color onto the canvas"
+
+#: ui/Extras.kt
+msgid "Tieni premuto il colore"
+msgstr "Hold the color"
+
+#: ui/Extras.kt
+msgid "Scorri un livello verso destra"
+msgstr "Swipe a layer to the right"
+
+#: ui/Extras.kt
+msgid "Lo sceglie insieme ad altri, per raggrupparli o spostarli"
+msgstr "Selects it with others, to group or move them"
+
+#: ui/Extras.kt
+msgid "Trascina un livello fuori dal pannello"
+msgstr "Drag a layer out of the panel"
+
+#: ui/Extras.kt
+msgid "Lo prendi in mano per portarlo in un altro disegno"
+msgstr "You pick it up to carry it into another drawing"
+
+#: ui/Extras.kt
+msgid "Tieni premuta una voce del menu rapido"
+msgstr "Hold an item of the quick menu"
+
+#: ui/Extras.kt
+msgid "La cambia con un'altra azione"
+msgstr "Swaps it for another action"
+
+#: ui/Extras.kt
+msgid "F6 sulla tastiera"
+msgstr "F6 on the keyboard"
+
+#: ui/Extras.kt
+msgid "Dalla tela ai pulsanti e ritorno: lì Tab e le frecce scorrono i comandi"
+msgstr "From the canvas to the buttons and back: there Tab and the arrows walk through the controls"
+
+#: ui/Extras.kt
+msgid "Penna sospesa su un'icona"
+msgstr "Pen hovering over an icon"
+
+#: ui/Extras.kt
+msgid "Mostra il suo nome"
+msgstr "Shows its name"
+
+#: ui/Extras.kt
+msgid "Se più dita sono scomode"
+msgstr "If using several fingers is uncomfortable"
+
+#: ui/Extras.kt
+msgid "In Accessibilità ci sono i Comandi a un dito: annulla, ripeti, ingrandisci e sposta con un tocco"
+msgstr "Accessibility has One-finger controls: undo, redo, zoom and move with a tap"
+
+#: ui/Extras.kt
+msgid "Con una tastiera collegata. In più: Spazio tenuto premuto sposta la tela, le frecce spostano ciò che stai trasformando, la rotella del mouse ingrandisce."
+msgstr "With a keyboard connected. Also: holding Space moves the canvas, the arrows move what you're transforming, the mouse wheel zooms."
+
+#: ui/Extras.kt
+msgid "Cambia questa voce"
+msgstr "Change this item"
+
+#: ui/Extras.kt
+msgid "Menu rapido: %1"
+msgstr "Quick menu: %1"
+
+#: ui/Extras.kt
+msgid "Chiudi il menu rapido"
+msgstr "Close the quick menu"
+
+#: ui/Extras.kt
+msgid "Voce del menu rapido"
+msgstr "Quick menu item"
+
+#: ui/Extras.kt
+msgid "Menu precedente"
+msgstr "Previous menu"
+
+#: ui/Extras.kt
+msgid "Scegli il menu rapido"
+msgstr "Choose the quick menu"
+
+#: ui/Extras.kt
+msgid "Nuovo menu rapido"
+msgstr "New quick menu"
+
+#: ui/Extras.kt
+msgid "Rinomina questo"
+msgstr "Rename this one"
+
+#: ui/Extras.kt
+msgid "Elimina questo"
+msgstr "Delete this one"
+
+#: ui/Extras.kt
+msgid "Menu successivo"
+msgstr "Next menu"
+
+#: ui/Extras.kt
+msgid "Nome del menu rapido"
+msgstr "Quick menu name"
+
+#: ui/Extras.kt
+msgid "Chiudi il riferimento"
+msgstr "Close the reference"
+
+#: ui/Extras.kt
+msgid "Scegli un'immagine"
+msgstr "Choose an image"
+
+#: ui/Extras.kt
+msgid "Cambia immagine di riferimento"
+msgstr "Change reference image"
+
+#: ui/Extras.kt
+msgid "Misura della finestra di riferimento"
+msgstr "Reference window size"
+
+#: ui/Extras.kt
+msgid "Più piccola"
+msgstr "Smaller"
+
+#: ui/Extras.kt
+msgid "Immagine di riferimento"
+msgstr "Reference image"
+
+#: ui/Extras.kt
+msgid "Vedi tutto"
+msgstr "See all"
+
+#: ui/Extras.kt
+msgid "In mano: %1"
+msgstr "Carrying: %1"
+
+#: ui/Extras.kt
+msgid "In mano: %1 livelli"
+msgstr "Carrying: %1 layers"
+
+#: ui/Extras.kt
+msgid "Tocca il disegno in cui lasciarli"
+msgstr "Tap the drawing where you want to leave them"
+
+#: ui/Extras.kt
+msgid "Lascia qui"
+msgstr "Leave here"
+
+#: ui/Extras.kt
+msgid "Lascia perdere"
+msgstr "Cancel"
+
+#: ui/Extras.kt
+msgctxt "stile"
+msgid "Corsivo"
+msgstr "Italic"
+
+#: ui/Gallery.kt
+msgid "Ancora nessun disegno"
+msgstr "No drawings yet"
+
+#: ui/Gallery.kt
+msgid "Crea una tela nuova, oppure importa un'immagine, un PSD, un file OpenRaster o un modello 3D."
+msgstr "Create a new canvas, or import an image, a PSD, an OpenRaster file or a 3D model."
+
+#: ui/Gallery.kt
+msgid "Nuova tela"
+msgstr "New canvas"
+
+#: ui/Gallery.kt
+msgid "Torna alla galleria"
+msgstr "Back to the gallery"
+
+#: ui/Gallery.kt
+msgid "Scegli più disegni"
+msgstr "Select more drawings"
+
+#: ui/Gallery.kt ui/Welcome.kt
+msgid "Impostazioni"
+msgstr "Settings"
+
+#: ui/Gallery.kt
+msgid "Importa un file"
+msgstr "Import a file"
+
+#: ui/Gallery.kt
+msgid "%1 disegni scelti"
+msgstr "%1 drawings selected"
+
+#: ui/Gallery.kt
+msgid "1 disegno scelto"
+msgstr "1 drawing selected"
+
+#: ui/Gallery.kt
+msgid "Tocca i disegni da scegliere"
+msgstr "Tap the drawings to select"
+
+#: ui/Gallery.kt
+msgid "Anteprima"
+msgstr "Preview"
+
+#: ui/Gallery.kt
+msgid "Esporta…"
+msgstr "Export…"
+
+#: ui/Gallery.kt
+msgid "Impila"
+msgstr "Stack"
+
+#: ui/Gallery.kt
+msgid "Togli dalla pila"
+msgstr "Remove from the stack"
+
+#: ui/Gallery.kt
+msgid "Sposta in una pila"
+msgstr "Move to a stack"
+
+#: ui/Gallery.kt
+msgid "Nuova pila"
+msgstr "New stack"
+
+#: ui/Gallery.kt
+msgid "Fuori dalle pile"
+msgstr "Out of the stacks"
+
+#: ui/Gallery.kt
+msgid "Eliminare il disegno scelto?"
+msgstr "Delete the selected drawing?"
+
+#: ui/Gallery.kt
+msgid "Eliminare %1 disegni?"
+msgstr "Delete %1 drawings?"
+
+#: ui/Gallery.kt
+msgid "Esporta “%1”"
+msgstr "Export “%1”"
+
+#: ui/Gallery.kt
+msgid "Esporta %1 disegni"
+msgstr "Export %1 drawings"
+
+#: ui/Gallery.kt ui/Panels.kt
+msgid "Salva %1 sul dispositivo"
+msgstr "Save %1 to the device"
+
+#: ui/Gallery.kt
+msgid "Un solo PDF"
+msgstr "A single PDF"
+
+#: ui/Gallery.kt
+msgid "Una pagina per disegno, in sRGB"
+msgstr "One page per drawing, in sRGB"
+
+#: ui/Gallery.kt
+msgid "Un PDF per disegno, con tutte le sue pagine"
+msgstr "One PDF per drawing, with all its pages"
+
+#: ui/Gallery.kt
+msgid "Tocca un formato per condividere, la freccia per salvare. I modelli 3D escono in GLB; nel PDF unico entra la loro anteprima."
+msgstr "Tap a format to share, the arrow to save. 3D models come out as GLB; the single PDF contains their preview."
+
+#: ui/Gallery.kt
+msgid "1 disegno"
+msgstr "1 drawing"
+
+#: ui/Gallery.kt
+msgid "%1 disegni"
+msgstr "%1 drawings"
+
+#: ui/Gallery.kt
+msgid "Sparirà da tutti i dispositivi collegati al cloud. Dalle impostazioni del cloud si può riprendere per 30 giorni."
+msgstr "It will disappear from all devices connected to the cloud. You can bring it back from the cloud settings for 30 days."
+
+#: ui/Gallery.kt
+msgid "Il disegno non si potrà recuperare."
+msgstr "The drawing can't be recovered."
+
+#: ui/Gallery.kt
+msgid "I disegni non si potranno recuperare."
+msgstr "The drawings can't be recovered."
+
+#: ui/Gallery.kt
+msgid "%1, %2 per %3 pixel, modificato %4"
+msgstr "%1, %2 by %3 pixels, edited %4"
+
+#: ui/Gallery.kt
+msgid "Opzioni di %1"
+msgstr "Options for %1"
+
+#: ui/Gallery.kt ui/Panels.kt
+msgid "Nome del disegno"
+msgstr "Drawing name"
+
+#: ui/Gallery.kt
+msgid "Eliminare \"%1\"?"
+msgstr "Delete \"%1\"?"
+
+#: ui/Gallery.kt
+msgid "Pila “%1”, %2"
+msgstr "Stack “%1”, %2"
+
+#: ui/Gallery.kt
+msgid "Duplica i disegni"
+msgstr "Duplicate the drawings"
+
+#: ui/Gallery.kt ui/Panels.kt
+msgid "Separa"
+msgstr "Unstack"
+
+#: ui/Gallery.kt
+msgid "Elimina tutto"
+msgstr "Delete everything"
+
+#: ui/Gallery.kt
+msgid "Nome della pila"
+msgstr "Stack name"
+
+#: ui/Gallery.kt
+msgid "Eliminare la pila \"%1\" con %2?"
+msgstr "Delete the stack \"%1\" with %2?"
+
+#: ui/Gallery.kt
+msgid "Schermo"
+msgstr "Screen"
+
+#: ui/Gallery.kt
+msgid "Quadrata"
+msgstr "Square"
+
+#: ui/Gallery.kt
+msgid "Verticale 9:16"
+msgstr "Vertical 9:16"
+
+#: ui/Gallery.kt
+msgid "Foto 10 × 15"
+msgstr "Photo 10 × 15"
+
+#: ui/Gallery.kt
+msgid "Crea"
+msgstr "Create"
+
+#: ui/Gallery.kt
+msgid "I tuoi formati"
+msgstr "Your formats"
+
+#: ui/Gallery.kt
+msgid "Togli “%1” dai tuoi formati"
+msgstr "Remove “%1” from your formats"
+
+#: ui/Gallery.kt
+msgid "Salva questo formato"
+msgstr "Save this format"
+
+#: ui/Gallery.kt
+msgid "Oppure un solido 3D da dipingere"
+msgstr "Or a 3D solid to paint"
+
+#: ui/Gallery.kt
+msgid "I tuoi modelli OBJ, GLB, glTF, STL e USDZ si aprono con Importa."
+msgstr "Your OBJ, GLB, glTF, STL and USDZ models open with Import."
+
+#: ui/Gallery.kt
+msgid "Fino a %1 livelli su questo dispositivo"
+msgstr "Up to %1 layers on this device"
+
+#: ui/Gallery.kt
+msgid "Ogni lato deve essere tra 16 e %1 pixel"
+msgstr "Each side must be between 16 and %1 pixels"
+
+#: ui/Gallery.kt
+msgid "Nome del formato"
+msgstr "Format name"
+
+#: ui/GradientEditor.kt
+msgid "Elimina la sfumatura"
+msgstr "Delete the gradient"
+
+#: ui/GradientEditor.kt
+msgid "Sfumatura %1"
+msgstr "Gradient %1"
+
+#: ui/GradientEditor.kt
+msgid "Colori della sfumatura"
+msgstr "Gradient colors"
+
+#: ui/GradientEditor.kt
+msgid "Modifica %1, al %2%"
+msgstr "Edit %1, at %2%"
+
+#: ui/GradientEditor.kt
+msgid "Aggiungi un colore a metà"
+msgstr "Add a color in the middle"
+
+#: ui/GradientEditor.kt
+msgid "Tocca la striscia per aggiungere un colore, trascinalo per spostarlo. Quelle salvate si tolgono tenendole premute."
+msgstr "Tap the strip to add a color, drag it to move it. Hold a saved gradient to remove it."
+
+#: ui/Loom.kt
+msgid "Texture ripetibile"
+msgstr "Seamless texture"
+
+#: ui/Loom.kt
+msgid "Lascia l'immagine com'è"
+msgstr "Leave the image as it is"
+
+#: ui/Loom.kt
+msgid "Usa questa texture"
+msgstr "Use this texture"
+
+#: ui/Loom.kt
+msgid "Anteprima della texture ripetuta"
+msgstr "Preview of the repeated texture"
+
+#: ui/Loom.kt
+msgid "L'immagine si ripete su tutto il tratto: qui i bordi si fondono perché non si vedano le giunte. Il chiaro è dove il colore manca."
+msgstr "The image repeats along the whole stroke: here its edges blend so that no seams show. Light areas are where color is missing."
+
+#: ui/Loom.kt
+msgid "Sovrapposizione dei bordi"
+msgstr "Edge overlap"
+
+#: ui/Loom.kt
+msgid "Fusione netta"
+msgstr "Sharp blending"
+
+#: ui/Loom.kt
+msgid "Uniforma la luce"
+msgstr "Even out the light"
+
+#: ui/Loom.kt
+msgid "Specchia invece di fondere"
+msgstr "Mirror instead of blending"
+
+#: ui/Loom.kt
+msgid "Adatto ai motivi regolari"
+msgstr "Good for regular patterns"
+
+#: ui/Loom.kt
+msgid "Contrasto pieno"
+msgstr "Full contrast"
+
+#: ui/Loom.kt
+msgid "Dal nero al bianco, anche se la foto è spenta"
+msgstr "From black to white, even if the photo is dull"
+
+#: ui/Loom.kt
+msgid "Inverti chiari e scuri"
+msgstr "Swap light and dark"
+
+#: ui/Loom.kt ui/Sign.kt
+msgid "Ricomincia"
+msgstr "Start over"
+
+#: ui/Loom.kt
+msgid "Com'è"
+msgstr "As it is"
+
+#: ui/Motion.kt
+msgid "Chiudi le opzioni"
+msgstr "Close the options"
+
+#: ui/Motion.kt
+msgid "Resta fermo"
+msgstr "Hold"
+
+#: ui/Motion.kt
+msgid "1 fotogramma"
+msgstr "1 frame"
+
+#: ui/Motion.kt
+msgid "%1 fotogrammi"
+msgstr "%1 frames"
+
+#: ui/Motion.kt
+msgid "Prima"
+msgstr "Earlier"
+
+#: ui/Motion.kt
+msgid "Dopo"
+msgstr "Later"
+
+#: ui/Motion.kt
+msgid "Sfondo fisso"
+msgstr "Fixed background"
+
+#: ui/Motion.kt
+msgid "Primo piano fisso"
+msgstr "Fixed foreground"
+
+#: ui/Motion.kt ui/Welcome.kt
+msgid "Chiudi le impostazioni"
+msgstr "Close the settings"
+
+#: ui/Motion.kt
+msgid "Fotogrammi al secondo"
+msgstr "Frames per second"
+
+#: ui/Motion.kt
+msgid "Fotogrammi vicini in trasparenza"
+msgstr "Nearby frames shown through"
+
+#: ui/Motion.kt
+msgid "Quanto si vedono"
+msgstr "How visible they are"
+
+#: ui/Motion.kt
+msgid "Colora i vicini"
+msgstr "Tint nearby frames"
+
+#: ui/Motion.kt
+msgid "In rosso quelli prima, in verde quelli dopo"
+msgstr "Earlier ones in red, later ones in green"
+
+#: ui/Motion.kt
+msgid "Fotogramma %1 di %2"
+msgstr "Frame %1 of %2"
+
+#: ui/Motion.kt ui/Panels.kt
+msgid "nascosto"
+msgstr "hidden"
+
+#: ui/Motion.kt
+msgid "Nuovo fotogramma"
+msgstr "New frame"
+
+#: ui/Motion.kt
+msgid "Impostazioni dell'animazione"
+msgstr "Animation settings"
+
+#: ui/Motion.kt
+msgid "Sotto tutte le pagine"
+msgstr "Below all pages"
+
+#: ui/Motion.kt
+msgid "Sopra tutte le pagine"
+msgstr "Above all pages"
+
+#: ui/Motion.kt
+msgid "Pagina %1 di %2"
+msgstr "Page %1 of %2"
+
+#: ui/Motion.kt
+msgid "Sotto a tutte"
+msgstr "Below all"
+
+#: ui/Motion.kt
+msgid "Sopra a tutte"
+msgstr "Above all"
+
+#: ui/Motion.kt
+msgid "Pagina precedente"
+msgstr "Previous page"
+
+#: ui/Motion.kt
+msgid "Pagina fissa"
+msgstr "Fixed page"
+
+#: ui/Motion.kt
+msgid "Pagina successiva"
+msgstr "Next page"
+
+#: ui/Motion.kt
+msgid "Nuova pagina"
+msgstr "New page"
+
+#: ui/Motion.kt
+msgid "Importa"
+msgstr "Import"
+
+#: ui/Motion.kt
+msgid "Importa il video"
+msgstr "Import the video"
+
+#: ui/Motion.kt
+msgid "Da"
+msgstr "From"
+
+#: ui/Motion.kt
+msgid "Dove"
+msgstr "Where"
+
+#: ui/Motion.kt
+msgid "In questo disegno"
+msgstr "Into this drawing"
+
+#: ui/Motion.kt
+msgid "In un disegno nuovo"
+msgstr "Into a new drawing"
+
+#: ui/Motion.kt
+msgid "Lato lungo"
+msgstr "Long side"
+
+#: ui/Motion.kt
+msgid "In questo disegno non c'è più posto per altri livelli."
+msgstr "There's no more room for layers in this drawing."
+
+#: ui/Motion.kt
+msgid "Sarebbero %1 fotogrammi, ma qui ce ne stanno %2: si importano i primi %3. Accorcia il pezzo, o scegli meno fotogrammi al secondo o un lato più corto."
+msgstr "That would be %1 frames, but only %2 fit here: the first %3 are imported. Shorten the clip, or choose fewer frames per second or a shorter side."
+
+#: ui/Motion.kt
+msgid "Un fotogramma."
+msgstr "One frame."
+
+#: ui/Motion.kt
+msgid "%1 fotogrammi, ognuno in un livello. L'audio non si importa."
+msgstr "%1 frames, each on its own layer. Audio isn't imported."
+
+#: ui/Motion.kt
+msgid "Assistente animazione"
+msgstr "Animation assistant"
+
+#: ui/Motion.kt
+msgid "Ogni livello o gruppo diventa un fotogramma. Si esporta come video, GIF o PNG animato"
+msgstr "Each layer or group becomes a frame. Export as video, GIF or animated PNG"
+
+#: ui/Motion.kt
+msgid "Importa un video"
+msgstr "Import a video"
+
+#: ui/Motion.kt
+msgid "Scegli il pezzo e quanti fotogrammi prendere"
+msgstr "Choose the clip and how many frames to take"
+
+#: ui/Motion.kt
+msgid "Pagine"
+msgstr "Pages"
+
+#: ui/Motion.kt
+msgid "Assistente pagine"
+msgstr "Page assistant"
+
+#: ui/Motion.kt
+msgid "Per fumetti e quaderni: ogni livello o gruppo diventa una pagina, e si esporta tutto in un PDF"
+msgstr "For comics and notebooks: each layer or group becomes a page, and everything exports to one PDF"
+
+#: ui/Motion.kt
+msgid "Importa le pagine di un PDF"
+msgstr "Import the pages of a PDF"
+
+#: ui/Motion.kt
+msgid "Si aggiungono dopo la pagina attuale"
+msgstr "They're added after the current page"
+
+#: ui/Motion.kt
+msgid "Time-lapse"
+msgstr "Time-lapse"
+
+#: ui/Motion.kt
+msgid "Guarda ed esporta il time-lapse"
+msgstr "Watch and export the time-lapse"
+
+#: ui/Motion.kt
+msgid "Meno di 1 MB sul dispositivo"
+msgstr "Less than 1 MB on the device"
+
+#: ui/Motion.kt
+msgid "%.0f MB sul dispositivo"
+msgstr "%.0f MB on the device"
+
+#: ui/Motion.kt
+msgid "Registra mentre disegno"
+msgstr "Record while I draw"
+
+#: ui/Motion.kt
+msgid "I passi annullati e i livelli privati non entrano nel video"
+msgstr "Undone steps and private layers stay out of the video"
+
+#: ui/Motion.kt
+msgid "Qualità della registrazione"
+msgstr "Recording quality"
+
+#: ui/Motion.kt
+msgid "Vale da adesso in poi, per tutti i disegni. Più è alta, più spazio occupa."
+msgstr "Applies from now on, to all drawings. The higher it is, the more space it takes."
+
+#: ui/Motion.kt
+msgid "Tocca ancora per eliminare la registrazione"
+msgstr "Tap again to delete the recording"
+
+#: ui/Motion.kt
+msgid "Elimina la registrazione"
+msgstr "Delete the recording"
+
+#: ui/Motion.kt
+msgid "Non si può annullare"
+msgstr "This can't be undone"
+
+#: ui/Motion.kt
+msgid "Luci e ambiente"
+msgstr "Lights and environment"
+
+#: ui/Motion.kt
+msgid "Ferma il movimento"
+msgstr "Stop the movement"
+
+#: ui/Motion.kt
+msgid "Movimento"
+msgstr "Movement"
+
+#: ui/Motion.kt
+msgid "Realtà aumentata"
+msgstr "Augmented reality"
+
+#: ui/Motion.kt
+msgid "Le dita spostano il modello"
+msgstr "Fingers move the model"
+
+#: ui/Motion.kt
+msgid "Le dita girano il modello"
+msgstr "Fingers turn the model"
+
+#: ui/Motion.kt
+msgid "Vista iniziale"
+msgstr "Initial view"
+
+#: ui/Motion.kt
+msgid "lucido"
+msgstr "glossy"
+
+#: ui/Motion.kt
+msgid "satinato"
+msgstr "satin"
+
+#: ui/Motion.kt
+msgid "opaco"
+msgstr "matte"
+
+#: ui/Motion.kt
+msgid "Si dipinge"
+msgstr "What to paint"
+
+#: ui/Motion.kt
+msgid "Il colore"
+msgstr "Color"
+
+#: ui/Motion.kt
+msgid "Il materiale"
+msgstr "Material"
+
+#: ui/Motion.kt
+msgid "Pennello, gomma e riempimento lavorano su “%1” e non toccano i colori."
+msgstr "Brush, eraser and fill work on “%1” and leave the colors alone."
+
+#: ui/Motion.kt
+msgid "I materiali stanno in livelli a parte: si vedono nel pannello Livelli."
+msgstr "Materials live on separate layers: find them in the Layers panel."
+
+#: ui/Motion.kt
+msgid "Specchio"
+msgstr "Mirror"
+
+#: ui/Motion.kt
+msgid "Metallo spazzolato"
+msgstr "Brushed metal"
+
+#: ui/Motion.kt
+msgid "Smalto"
+msgstr "Enamel"
+
+#: ui/Motion.kt
+msgid "Plastica"
+msgstr "Plastic"
+
+#: ui/Motion.kt
+msgid "Argilla"
+msgstr "Clay"
+
+#: ui/Motion.kt
+msgid "Anche mentre dipingo il colore"
+msgstr "While painting color too"
+
+#: ui/Motion.kt
+msgid "Ogni pennellata lascia insieme colore e materiale"
+msgstr "Each stroke lays down color and material together"
+
+#: ui/Motion.kt
+msgid "Tutta la parte “%1”"
+msgstr "The whole part “%1”"
+
+#: ui/Motion.kt
+msgid "Tutto il modello"
+msgstr "The whole model"
+
+#: ui/Motion.kt
+msgid "Dove non hai dipinto nessun materiale: %1."
+msgstr "Where you haven't painted any material: %1."
+
+#: ui/Motion.kt
+msgid "Metallo del modello"
+msgstr "Model metal"
+
+#: ui/Motion.kt
+msgid "Ruvidità del modello"
+msgstr "Model roughness"
+
+#: ui/Motion.kt
+msgid "Parti del modello"
+msgstr "Model parts"
+
+#: ui/Motion.kt
+msgid "Mostra la parte"
+msgstr "Show the part"
+
+#: ui/Motion.kt
+msgid "Nascondi la parte"
+msgstr "Hide the part"
+
+#: ui/Motion.kt
+msgid "Mostra tutte"
+msgstr "Show all"
+
+#: ui/Motion.kt
+msgid "Solo questa"
+msgstr "Only this one"
+
+#: ui/Motion.kt
+msgid "Luci accese"
+msgstr "Lights on"
+
+#: ui/Motion.kt
+msgid "Senza luci il modello mostra solo i colori dipinti."
+msgstr "Without lights the model shows only the painted colors."
+
+#: ui/Motion.kt
+msgid "Disposizioni pronte"
+msgstr "Ready-made setups"
+
+#: ui/Motion.kt
+msgid "Trascina il punto: al centro la luce viene da davanti, sul bordo da dietro."
+msgstr "Drag the point: at the center light comes from the front, at the edge from behind."
+
+#: ui/Motion.kt
+msgid "Intensità della luce %1"
+msgstr "Intensity of light %1"
+
+#: ui/Motion.kt
+msgid "Colore della luce"
+msgstr "Light color"
+
+#: ui/Motion.kt
+msgid "Colore attuale"
+msgstr "Current color"
+
+#: ui/Motion.kt
+msgid "Girano con il modello"
+msgstr "Turn with the model"
+
+#: ui/Motion.kt
+msgid "Le luci e l'ambiente restano attaccati al modello quando lo giri"
+msgstr "Lights and environment stay attached to the model when you turn it"
+
+#: ui/Motion.kt
+msgid "Ambiente"
+msgstr "Environment"
+
+#: ui/Motion.kt
+msgid "Quanto illumina"
+msgstr "How much it lights"
+
+#: ui/Motion.kt
+msgid "Gira l'ambiente"
+msgstr "Turn the environment"
+
+#: ui/Motion.kt
+msgid "Esposizione"
+msgstr "Exposure"
+
+#: ui/Motion.kt
+msgid "Mostra l'ambiente dietro"
+msgstr "Show the environment behind"
+
+#: ui/Motion.kt
+msgid "Sfocato, al posto dello sfondo dell'app"
+msgstr "Blurred, in place of the app background"
+
+#: ui/Motion.kt
+msgid "Posizione delle luci"
+msgstr "Light positions"
+
+#: ui/Motion.kt
+msgid "scelta la luce %1 di %2"
+msgstr "light %1 of %2 selected"
+
+#: ui/Motion.kt
+msgid "Scegli la luce %1"
+msgstr "Select light %1"
+
+#: ui/Motion.kt
+msgid "Luce a sinistra"
+msgstr "Light to the left"
+
+#: ui/Motion.kt
+msgid "Luce a destra"
+msgstr "Light to the right"
+
+#: ui/Motion.kt
+msgid "Luce in su"
+msgstr "Light up"
+
+#: ui/Motion.kt
+msgid "Luce in giù"
+msgstr "Light down"
+
+#: ui/Motion.kt
+msgid "Animazioni del modello"
+msgstr "Model animations"
+
+#: ui/Motion.kt
+msgid "Velocità"
+msgstr "Speed"
+
+#: ui/Motion.kt
+msgid "Momento"
+msgstr "Moment"
+
+#: ui/Motion.kt
+msgid "Fermandolo a metà si può dipingere il modello in quella posa."
+msgstr "Stop it halfway to paint the model in that pose."
+
+#: ui/Motion.kt
+msgid "Torna alla posa iniziale"
+msgstr "Back to the initial pose"
+
+#: ui/Motion.kt
+msgid "Movimento della vista"
+msgstr "View movement"
+
+#: ui/Motion.kt
+msgid "Durata"
+msgstr "Duration"
+
+#: ui/Motion.kt
+msgid "%.1f secondi"
+msgstr "%.1f seconds"
+
+#: ui/Motion.kt
+msgid "Ampiezza"
+msgstr "Range"
+
+#: ui/Motion.kt
+msgid "Dura %.1f secondi. Da Azioni, Esporta diventa un video, una GIF o un PNG animato."
+msgstr "Lasts %.1f seconds. From Actions, Export it becomes a video, a GIF or an animated PNG."
+
+#: ui/Motion.kt
+msgid "Scegli un movimento per riprodurlo o esportarlo come video."
+msgstr "Choose a movement to play it or export it as a video."
+
+#: ui/Motion.kt
+msgid "Quale versione?"
+msgstr "Which version?"
+
+#: ui/Motion.kt
+msgid "Questo modello contiene più versioni: se ne importa una."
+msgstr "This model contains several versions: one gets imported."
+
+#: ui/Motion.kt
+msgid "Non c'è ancora niente di registrato.\nDisegna qualcosa e torna qui."
+msgstr "Nothing has been recorded yet.\nDraw something and come back here."
+
+#: ui/Motion.kt
+msgid "Chiudi il time-lapse"
+msgstr "Close the time-lapse"
+
+#: ui/Motion.kt ui/Preview.kt
+msgid "%1 di %2"
+msgstr "%1 of %2"
+
+#: ui/Motion.kt
+msgid "30 secondi"
+msgstr "30 seconds"
+
+#: ui/Motion.kt
+msgid "Completo"
+msgstr "Full"
+
+#: ui/Motion.kt
+msgid "Qualità del video"
+msgstr "Video quality"
+
+#: ui/Motion.kt
+msgid "HEVC, più leggero"
+msgstr "HEVC, lighter"
+
+#: ui/Motion.kt
+msgid "Condividi il video"
+msgstr "Share the video"
+
+#: ui/Motion.kt
+msgctxt "modello"
+msgid "Luci"
+msgstr "Lights"
+
+#: ui/PaletteTab.kt
+msgid "Nuova"
+msgstr "New"
+
+#: ui/PaletteTab.kt
+msgid "Da file"
+msgstr "From file"
+
+#: ui/PaletteTab.kt
+msgid "Da una foto"
+msgstr "From a photo"
+
+#: ui/PaletteTab.kt
+msgid "Con i nomi"
+msgstr "With names"
+
+#: ui/PaletteTab.kt
+msgid "Tocca le tavolozze da scegliere"
+msgstr "Tap the palettes to select"
+
+#: ui/PaletteTab.kt
+msgid "1 scelta"
+msgstr "1 selected"
+
+#: ui/PaletteTab.kt
+msgid "%1 scelte"
+msgstr "%1 selected"
+
+#: ui/PaletteTab.kt
+msgid "Tutte"
+msgstr "All"
+
+#: ui/PaletteTab.kt
+msgid "Eliminare la tavolozza?"
+msgstr "Delete the palette?"
+
+#: ui/PaletteTab.kt
+msgid "Eliminare %1 tavolozze?"
+msgstr "Delete %1 palettes?"
+
+#: ui/PaletteTab.kt
+msgid "Non si potranno recuperare."
+msgstr "They can't be recovered."
+
+#: ui/PaletteTab.kt
+msgid "Scegli “%1”"
+msgstr "Select “%1”"
+
+#: ui/PaletteTab.kt
+msgid "Non mostrarla nelle altre schede"
+msgstr "Don't show it in the other tabs"
+
+#: ui/PaletteTab.kt
+msgid "Mostrala in tutte le schede"
+msgstr "Show it in all tabs"
+
+#: ui/PaletteTab.kt
+msgid "Aggiungi il colore attuale"
+msgstr "Add the current color"
+
+#: ui/PaletteTab.kt
+msgid "Altro su “%1”"
+msgstr "More about “%1”"
+
+#: ui/PaletteTab.kt
+msgid "Vuota: aggiungi un colore con +, o trascinane qui uno da un'altra tavolozza."
+msgstr "Empty: add a color with +, or drag one here from another palette."
+
+#: ui/PaletteTab.kt
+msgid "Tieni premuto un colore per sostituirlo, rinominarlo o toglierlo; senza alzare il dito lo sposti, anche in un'altra tavolozza. Trascinato subito di lato, fino al disegno, riempie: se ti fermi sulla tela, spostandoti di lato regoli la soglia. Con la puntina una tavolozza si vede anche nelle altre schede. Dalla maniglia ☰ una tavolozza si riordina, o si porta fuori dal pannello per lasciarla in un'altra app; con Scegli se ne portano via più d'una, in un file solo. Si aprono file .aco, .ase, .gpl, .act, .swatches, elenchi di codici esadecimali e immagini."
+msgstr "Hold a color to replace, rename or remove it; without lifting your finger you can move it, even to another palette. Dragged sideways right away, onto the drawing, it fills: stop on the canvas and slide sideways to adjust the threshold. A pinned palette shows up in the other tabs too. With the ☰ handle you can reorder a palette, or take it out of the panel to drop it in another app; with Select you can take several, in a single file. Opens .aco, .ase, .gpl, .act and .swatches files, lists of hex codes and images."
+
+#: ui/PaletteTab.kt
+msgid "Nome del colore"
+msgstr "Color name"
+
+#: ui/PaletteTab.kt
+msgid "Altro su questo colore"
+msgstr "More about this color"
+
+#: ui/PaletteTab.kt
+msgid "Sposta prima"
+msgstr "Move before"
+
+#: ui/PaletteTab.kt
+msgid "Sposta dopo"
+msgstr "Move after"
+
+#: ui/PaletteTab.kt
+msgid "Sostituisci con il colore attuale"
+msgstr "Replace with the current color"
+
+#: ui/PaletteTab.kt
+msgid "Rimetti il nome automatico"
+msgstr "Restore the automatic name"
+
+#: ui/PaletteTab.kt
+msgid "Togli dalla tavolozza"
+msgstr "Remove from the palette"
+
+#: ui/Panels.kt
+msgid "Scegli più livelli"
+msgstr "Select more layers"
+
+#: ui/Panels.kt
+msgid "Scegli un livello toccando la tela"
+msgstr "Pick a layer by tapping the canvas"
+
+#: ui/Panels.kt
+msgid "Nuovo livello di materiale"
+msgstr "New material layer"
+
+#: ui/Panels.kt
+msgid "Lascia qui per portarlo in un altro disegno"
+msgstr "Drop here to carry it into another drawing"
+
+#: ui/Panels.kt
+msgid "Tocca i livelli da scegliere"
+msgstr "Tap the layers to select"
+
+#: ui/Panels.kt
+msgid "Raggruppa"
+msgstr "Group"
+
+#: ui/Panels.kt
+msgid "Porta in un altro disegno"
+msgstr "Carry into another drawing"
+
+#: ui/Panels.kt
+msgid "Unisci"
+msgstr "Merge"
+
+#: ui/Panels.kt
+msgid "Usa il colore attuale come sfondo"
+msgstr "Use the current color as background"
+
+#: ui/Panels.kt
+msgid "Tocca il riquadro per usare il colore attuale"
+msgstr "Tap the swatch to use the current color"
+
+#: ui/Panels.kt
+msgid "Mostra o nascondi lo sfondo"
+msgstr "Show or hide the background"
+
+#: ui/Panels.kt
+msgid "Chiudi %1"
+msgstr "Close %1"
+
+#: ui/Panels.kt
+msgid "Apri %1"
+msgstr "Open %1"
+
+#: ui/Panels.kt
+msgid "1 livello"
+msgstr "1 layer"
+
+#: ui/Panels.kt
+msgid "%1 livelli"
+msgstr "%1 layers"
+
+#: ui/Panels.kt
+msgid "Nascondi %1"
+msgstr "Hide %1"
+
+#: ui/Panels.kt
+msgid "Mostra %1"
+msgstr "Show %1"
+
+#: ui/Panels.kt
+msgid "Mostra solo questo"
+msgstr "Show only this"
+
+#: ui/Panels.kt
+msgid "Passante"
+msgstr "Pass through"
+
+#: ui/Panels.kt
+msgid "Trasforma tutto"
+msgstr "Transform everything"
+
+#: ui/Panels.kt
+msgid "Unisci in un livello"
+msgstr "Merge into one layer"
+
+#: ui/Panels.kt
+msgid "Raggruppa col sotto"
+msgstr "Group with the one below"
+
+#: ui/Panels.kt
+msgid "Nome del gruppo"
+msgstr "Group name"
+
+#: ui/Panels.kt
+msgid "Togli dalla scelta"
+msgstr "Remove from the selection"
+
+#: ui/Panels.kt
+msgid "Apri le opzioni"
+msgstr "Open the options"
+
+#: ui/Panels.kt
+msgid "Rendi attivo"
+msgstr "Make active"
+
+#: ui/Panels.kt
+msgid "attivo"
+msgstr "active"
+
+#: ui/Panels.kt
+msgid "scelto"
+msgstr "selected"
+
+#: ui/Panels.kt
+msgid "visibile"
+msgstr "visible"
+
+#: ui/Panels.kt
+msgid "Maschera di ritaglio"
+msgstr "Clipping mask"
+
+#: ui/Panels.kt
+msgid "Dipingi su “%1”"
+msgstr "Paint on “%1”"
+
+#: ui/Panels.kt
+msgid "Dipingi sulla maschera di “%1”"
+msgstr "Paint on the mask of “%1”"
+
+#: ui/Panels.kt
+msgid "bloccato"
+msgstr "locked"
+
+#: ui/Panels.kt
+msgid "privato"
+msgstr "private"
+
+#: ui/Panels.kt
+msgid "alfa"
+msgstr "alpha"
+
+#: ui/Panels.kt
+msgid "riferimento"
+msgstr "reference"
+
+#: ui/Panels.kt
+msgid "non assistito"
+msgstr "not assisted"
+
+#: ui/Panels.kt
+msgid "Modifica testo"
+msgstr "Edit text"
+
+#: ui/Panels.kt
+msgid "Blocca"
+msgstr "Lock"
+
+#: ui/Panels.kt
+msgid "Privato"
+msgstr "Private"
+
+#: ui/Panels.kt
+msgid "Privato: non compare nelle esportazioni e nelle anteprime della galleria"
+msgstr "Private: it doesn't appear in exports and gallery previews"
+
+#: ui/Panels.kt
+msgid "Ritaglio"
+msgstr "Clipping"
+
+#: ui/Panels.kt
+msgid "Maschera"
+msgstr "Mask"
+
+#: ui/Panels.kt
+msgid "Maschera attiva"
+msgstr "Mask on"
+
+#: ui/Panels.kt
+msgid "Togli maschera"
+msgstr "Remove mask"
+
+#: ui/Panels.kt
+msgid "Segui le guide"
+msgstr "Follow guides"
+
+#: ui/Panels.kt
+msgid "Riferimento"
+msgstr "Reference"
+
+#: ui/Panels.kt
+msgid "Seleziona"
+msgstr "Select"
+
+#: ui/Panels.kt
+msgid "Metti in %1"
+msgstr "Put into %1"
+
+#: ui/Panels.kt
+msgid "Nome del livello"
+msgstr "Layer name"
+
+#: ui/Panels.kt
+msgid "Editor pennello"
+msgstr "Brush editor"
+
+#: ui/Panels.kt ui/Sign.kt
+msgid "Chiudi senza salvare"
+msgstr "Close without saving"
+
+#: ui/Panels.kt
+msgid "Salva pennello"
+msgstr "Save brush"
+
+#: ui/Panels.kt
+msgid "Punta principale"
+msgstr "Main tip"
+
+#: ui/Panels.kt
+msgid "Punta"
+msgstr "Tip"
+
+#: ui/Panels.kt
+msgid "Rotondità e angolo"
+msgstr "Roundness and angle"
+
+#: ui/Panels.kt
+msgid "Su misura: scegline una per ripartire da valori già pronti."
+msgstr "Custom: choose one to start again from ready-made values."
+
+#: ui/Panels.kt
+msgid "Rendi ripetibile"
+msgstr "Make seamless"
+
+#: ui/Panels.kt
+msgid "Solo sui modelli 3D: insieme al colore il tratto lascia questo metallo e questa ruvidità, al posto di quelli del pannello Materiale. Si vedono con le luci accese."
+msgstr "Only on 3D models: along with color, the stroke lays down this metal and this roughness, instead of those in the Material panel. They show with the lights on."
+
+#: ui/Panels.kt
+msgid "Nome"
+msgstr "Name"
+
+#: ui/Panels.kt
+msgid "Limiti e anteprima"
+msgstr "Limits and preview"
+
+#: ui/Panels.kt
+msgid "Muovendo una delle due lunghezze si muove anche l'altra"
+msgstr "Moving one of the two lengths moves the other too"
+
+#: ui/Panels.kt
+msgid "Contorno sotto la penna"
+msgstr "Outline under the pen"
+
+#: ui/Panels.kt
+msgid "Curva di “%1”"
+msgstr "Curve of “%1”"
+
+#: ui/Panels.kt
+msgid ", propria"
+msgstr ", its own"
+
+#: ui/Panels.kt
+msgid ", quella comune"
+msgstr ", the common one"
+
+#: ui/Panels.kt
+msgid ", con una gradualità propria"
+msgstr ", with its own easing"
+
+#: ui/Panels.kt
+msgid "Vale solo per questo effetto."
+msgstr "Applies only to this effect."
+
+#: ui/Panels.kt
+msgid "È quella comune: toccala per darne una propria a questo effetto."
+msgstr "This is the common one: touch it to give this effect its own."
+
+#: ui/Panels.kt
+msgid "Torna alla comune"
+msgstr "Back to the common one"
+
+#: ui/Panels.kt
+msgid "Gradualità"
+msgstr "Easing"
+
+#: ui/Panels.kt
+msgid "Questo effetto segue la mano con un passo tutto suo."
+msgstr "This effect follows the hand at its own pace."
+
+#: ui/Panels.kt
+msgid "È quella della scheda %1: spostala per dare a questo effetto un passo suo."
+msgstr "This is the one from the %1 tab: move it to give this effect its own pace."
+
+#: ui/Panels.kt
+msgid "Come gli altri"
+msgstr "Like the others"
+
+#: ui/Panels.kt
+msgid "Scala della grana nel metallo"
+msgstr "Grain scale in metal"
+
+#: ui/Panels.kt
+msgid "spenta"
+msgstr "off"
+
+#: ui/Panels.kt
+msgid "automatica"
+msgstr "automatic"
+
+#: ui/Panels.kt
+msgid "Angolo di “%1”"
+msgstr "Angle of “%1”"
+
+#: ui/Panels.kt
+msgid ", proprio"
+msgstr ", its own"
+
+#: ui/Panels.kt
+msgid ", quello comune"
+msgstr ", the common one"
+
+#: ui/Panels.kt
+msgid "Comincia da"
+msgstr "Starts at"
+
+#: ui/Panels.kt
+msgid "È quello comune: spostalo per darne uno proprio a questo effetto."
+msgstr "This is the common one: move it to give this effect its own."
+
+#: ui/Panels.kt
+msgid "Torna al comune"
+msgstr "Back to the common one"
+
+#: ui/Panels.kt
+msgid "Grana del metallo"
+msgstr "Metal grain"
+
+#: ui/Panels.kt
+msgid "Grana del materiale"
+msgstr "Material grain"
+
+#: ui/Panels.kt
+msgid "Grana della ruvidità"
+msgstr "Roughness grain"
+
+#: ui/Panels.kt
+msgid "Se non ne scegli una vale quella del tratto."
+msgstr "If you don't choose one, the stroke's grain is used."
+
+#: ui/Panels.kt
+msgid "Segui il tratto: al 100% la punta gira con la linea, a metà la segue solo in parte, sotto lo zero gira al contrario."
+msgstr "Follow the stroke: at 100% the tip turns with the line, halfway it follows only partly, below zero it turns the other way."
+
+#: ui/Panels.kt
+msgid "Attacco: quanto colore resta sulla tela a ogni passaggio. Grado: fa risaltare la trama della punta. Grado e sfocatura valgono anche per lo sfumino; la sfocatura scioglie il colore già steso."
+msgstr "Attack: how much color stays on the canvas at each pass. Grade: brings out the texture of the tip. Grade and blur also apply to smudging; blur dissolves color already laid down."
+
+#: ui/Panels.kt
+msgid "Pressione in punta: agli estremi è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione."
+msgstr "Tip pressure: at the ends it's like pressing less and less, and it changes everything the brush ties to pressure."
+
+#: ui/Panels.kt
+msgid "Quanto segue la punta: a zero ci passa sopra come sulla carta, al massimo la punta se la porta dietro e la striscia."
+msgstr "How much it follows the tip: at zero it passes over it as on paper, at the maximum the tip carries it along and drags it."
+
+#: ui/Panels.kt
+msgid "Diversa a ogni timbro la trama si confonde. Con le altre due si può scegliere quanto la punta se la trascina dietro."
+msgstr "Different at every stamp, the texture blurs together. With the other two you can choose how much the tip drags it along."
+
+#: ui/Panels.kt
+msgid "Soglia: dove il tratto copre più di così è pieno, il resto sparisce, senza bordi sfumati. Per luminosità: i colori si mescolano come luci, e tra due tinte lontane non passa il grigio."
+msgstr "Threshold: where the stroke covers more than this it's solid, the rest disappears, with no soft edges. By luminance: colors mix like light, with no gray between two distant hues."
+
+#: ui/Panels.kt
+msgid "Filtro: morbido media i dettagli troppo fini per vedersi; nitido ne conserva di più; netto non sfuma mai, e ingrandendo si vedono i quadretti."
+msgstr "Filter: soft averages details too fine to be seen; sharp keeps more of them; nearest never smooths, and zooming in shows the squares."
+
+#: ui/Panels.kt
+msgid "Il filtro del movimento toglie i tremolii allo stesso modo a ogni velocità; l'espressione ne lascia tornare una parte. Con la pressione graduale il tratto si ingrossa a poco a poco."
+msgstr "The motion filter removes tremors equally at any speed; expression lets part of them back in. With gradual pressure the stroke thickens little by little."
+
+#: ui/Panels.kt
+msgid "Sui modelli 3D: se segue la vista, la grana sta ferma davanti a te e girando il modello i tratti si coprono a vicenda, come su stoffa e pieghe. Spento, è stesa sulla superficie e continua uguale da ogni lato, come i mattoni di un muro."
+msgstr "On 3D models: if it follows the view, the grain stays still in front of you and strokes overlap as you turn the model, as on cloth and folds. When off, it's laid on the surface and continues evenly on every side, like the bricks of a wall."
+
+#: ui/Panels.kt
+msgid "L'inclinazione si misura dalla penna dritta: sotto l'angolo scelto non succede niente (ogni effetto può averne uno suo, con il pulsante accanto al cursore), e l'effetto è pieno quando la penna è quasi sdraiata. La gradazione sfuma il timbro verso il bordo, come la mina usata di piatto."
+msgstr "Tilt is measured from the upright pen: below the chosen angle nothing happens (each effect can have its own, with the button next to its slider), and the effect is full when the pen is almost lying down. Gradation fades the stamp toward its edge, like a pencil lead used on its side."
+
+#: ui/Panels.kt
+msgid "La curva comune vale per tutti gli effetti che non ne hanno una propria: si modella con il pulsante accanto al cursore. Schiacciamento: sopra lo zero la punta si stringe premendo; sotto è stretta a mano leggera e premendo si apre."
+msgstr "The common curve applies to every effect without its own: shape it with the button next to the slider. Squash: above zero the tip narrows as you press; below, it's narrow with a light hand and opens as you press."
+
+#: ui/Panels.kt
+msgid "Il colore secondario si sceglie nel pannello Colore. Con la pressione, sotto lo zero si parte da lui e premendo si arriva al principale."
+msgstr "Choose the secondary color in the Color panel. With pressure, below zero you start from it and pressing takes you to the primary."
+
+#: ui/Panels.kt
+msgid "Da cosa dipende “%1”: %2"
+msgstr "What “%1” depends on: %2"
+
+#: ui/Panels.kt
+msgid "Il valore scelto vale per tutto il tratto."
+msgstr "The chosen value applies to the whole stroke."
+
+#: ui/Panels.kt
+msgid "Si parte %1 e premendo a fondo si arriva al valore scelto."
+msgstr "It starts %1 and pressing all the way reaches the chosen value."
+
+#: ui/Panels.kt
+msgid "da uno"
+msgstr "from one"
+
+#: ui/Panels.kt
+msgid "da zero"
+msgstr "from zero"
+
+#: ui/Panels.kt
+msgid "Il valore scelto si ha a mano leggera, e premendo si riduce."
+msgstr "The chosen value is reached with a light hand, and pressing reduces it."
+
+#: ui/Panels.kt
+msgid "Con la penna dritta non c'è, e inclinandola si arriva al valore scelto. Con il dito resta spento."
+msgstr "It's absent with the pen upright, and tilting it reaches the chosen value. With a finger it stays off."
+
+#: ui/Panels.kt
+msgid "Misure di partenza"
+msgstr "Starting sizes"
+
+#: ui/Panels.kt
+msgid "Dimensione di partenza"
+msgstr "Starting size"
+
+#: ui/Panels.kt
+msgid "Forza di partenza"
+msgstr "Starting strength"
+
+#: ui/Panels.kt
+msgid "Opacità di partenza"
+msgstr "Starting opacity"
+
+#: ui/Panels.kt
+msgid "Usa quelle dei cursori"
+msgstr "Use the slider values"
+
+#: ui/Panels.kt
+msgid "Come il pennello"
+msgstr "Like the brush"
+
+#: ui/Panels.kt
+msgid "I cursori laterali ci vanno quando scegli questo pennello. Sfumino e gomma, finché non le cambi, partono dalla dimensione del pennello."
+msgstr "The side sliders go there when you choose this brush. Smudge and eraser start from the brush size until you change theirs."
+
+#: ui/Panels.kt
+msgid "Autore del pennello"
+msgstr "Brush author"
+
+#: ui/Panels.kt
+msgid "Creato il %1"
+msgstr "Created on %1"
+
+#: ui/Panels.kt
+msgid "Firma dell'autore"
+msgstr "Author's signature"
+
+#: ui/Panels.kt
+msgid "Firma questo pennello"
+msgstr "Sign this brush"
+
+#: ui/Panels.kt
+msgid "Togli la firma"
+msgstr "Remove the signature"
+
+#: ui/Panels.kt
+msgid "Per firmare serve il tuo nome o la tua firma: li chiede una volta sola."
+msgstr "Signing needs your name or your signature: you're asked only once."
+
+#: ui/Panels.kt
+msgid "Punto di ripristino"
+msgstr "Restore point"
+
+#: ui/Panels.kt
+msgid "Conserva il pennello com'è adesso: dopo averlo ritoccato potrai tornarci."
+msgstr "Keeps the brush as it is now: after retouching it you can come back to this."
+
+#: ui/Panels.kt
+msgid "Il pennello è com'era quando l'hai conservato."
+msgstr "The brush is as it was when you stored it."
+
+#: ui/Panels.kt
+msgid "Il pennello è cambiato da quando l'hai conservato."
+msgstr "The brush has changed since you stored it."
+
+#: ui/Panels.kt
+msgid "Conserva com'è"
+msgstr "Store as it is"
+
+#: ui/Panels.kt
+msgid "Aggiorna"
+msgstr "Update"
+
+#: ui/Panels.kt
+msgid "Torna a com'era"
+msgstr "Back to how it was"
+
+#: ui/Panels.kt
+msgid "A caso, a ogni timbro"
+msgstr "Random, at every stamp"
+
+#: ui/Panels.kt
+msgid "A caso, a ogni tratto"
+msgstr "Random, at every stroke"
+
+#: ui/Panels.kt
+msgid "Inclinando la penna"
+msgstr "By tilting the pen"
+
+#: ui/Panels.kt
+msgid "Seconda punta: "
+msgstr "Second tip: "
+
+#: ui/Panels.kt
+msgid "Oppure una fusione dei livelli"
+msgstr "Or a layer blend mode"
+
+#: ui/Panels.kt
+msgid "Dimensioni legate"
+msgstr "Linked sizes"
+
+#: ui/Panels.kt
+msgid "La seconda punta ha una misura sua, che il cursore della dimensione non cambia"
+msgstr "The second tip has its own size, which the size slider doesn't change"
+
+#: ui/Panels.kt
+msgid "La seconda punta cresce e si stringe insieme alla prima"
+msgstr "The second tip grows and shrinks with the first"
+
+#: ui/Panels.kt
+msgid "Modifica la seconda punta"
+msgstr "Edit the second tip"
+
+#: ui/Panels.kt
+msgid "Cambia"
+msgstr "Change"
+
+#: ui/Panels.kt
+msgid "Aggiungi una seconda punta: la sua traccia ritaglia, scava o rinforza quella principale. Scegli da quale pennello partire."
+msgstr "Add a second tip: its trace clips, carves or reinforces the main one. Choose which brush to start from."
+
+#: ui/Panels.kt
+msgid "Tocca una zona per darle il colore scelto"
+msgstr "Tap an area to give it the chosen color"
+
+#: ui/Panels.kt
+msgid "Si applicano al livello attivo o alla sola parte selezionata."
+msgstr "They apply to the active layer or only to the selected part."
+
+#: ui/Panels.kt
+msgid "Curva: %1"
+msgstr "Curve: %1"
+
+#: ui/Panels.kt
+msgid "Inserisci una foto"
+msgstr "Insert a photo"
+
+#: ui/Panels.kt
+msgid "In un livello nuovo, pronta da posizionare"
+msgstr "On a new layer, ready to be placed"
+
+#: ui/Panels.kt
+msgid "Si apre la fotocamera, e lo scatto finisce in un livello nuovo"
+msgstr "The camera opens, and the shot ends up on a new layer"
+
+#: ui/Panels.kt
+msgid "Aggiungi testo"
+msgstr "Add text"
+
+#: ui/Panels.kt
+msgid "Resta modificabile dal pannello dei livelli"
+msgstr "It stays editable from the layers panel"
+
+#: ui/Panels.kt
+msgid "Creala una volta sola, poi la ritrovi qui"
+msgstr "Create it once, then find it here"
+
+#: ui/Panels.kt
+msgid "In un livello nuovo, del colore scelto"
+msgstr "On a new layer, in the chosen color"
+
+#: ui/Panels.kt
+msgid "Copia tutto il visibile"
+msgstr "Copy everything visible"
+
+#: ui/Panels.kt
+msgid "Attiva: "
+msgstr "On: "
+
+#: ui/Panels.kt
+msgid "Ruota di 90°"
+msgstr "Rotate by 90°"
+
+#: ui/Panels.kt
+msgid "Unisci tutti i livelli"
+msgstr "Merge all layers"
+
+#: ui/Panels.kt
+msgid "Tutta la tela, o un'immagine da tenere d'occhio"
+msgstr "The whole canvas, or an image to keep in sight"
+
+#: ui/Panels.kt
+msgid "Rinomina il disegno"
+msgstr "Rename the drawing"
+
+#: ui/Panels.kt
+msgid "Anteprima di stampa"
+msgstr "Print preview"
+
+#: ui/Panels.kt
+msgid "Mostra i colori come usciranno dagli inchiostri"
+msgstr "Shows colors as the inks will render them"
+
+#: ui/Panels.kt
+msgid "Informazioni e statistiche"
+msgstr "Information and statistics"
+
+#: ui/Panels.kt
+msgid "Per portare un file in un'altra app a schermo diviso, tieni premuto un formato e trascinalo."
+msgstr "To take a file into another app in split screen, hold a format and drag it."
+
+#: ui/Panels.kt
+msgid "Tutte le pagine"
+msgstr "All pages"
+
+#: ui/Panels.kt
+msgid "PDF di più pagine"
+msgstr "Multi-page PDF"
+
+#: ui/Panels.kt
+msgid "Tutte le pagine visibili, in ordine"
+msgstr "All visible pages, in order"
+
+#: ui/Panels.kt
+msgid "Immagini PNG"
+msgstr "PNG images"
+
+#: ui/Panels.kt
+msgid "Un'immagine per pagina, in un archivio"
+msgstr "One image per page, in an archive"
+
+#: ui/Panels.kt
+msgid "Pagina attuale"
+msgstr "Current page"
+
+#: ui/Panels.kt
+msgid "Video e immagini animate"
+msgstr "Video and animated images"
+
+#: ui/Panels.kt
+msgid "Misura piena"
+msgstr "Full size"
+
+#: ui/Panels.kt
+msgid "Fino a %1 px"
+msgstr "Up to %1 px"
+
+#: ui/Panels.kt
+msgid "Qualità del video MP4"
+msgstr "MP4 video quality"
+
+#: ui/Panels.kt
+msgid "Video leggero (HEVC)"
+msgstr "Lighter video (HEVC)"
+
+#: ui/Panels.kt
+msgid "Pesa fino alla metà; qualche programma vecchio non lo apre"
+msgstr "Up to half the size; some old programs can't open it"
+
+#: ui/Panels.kt
+msgid "Il video riprende il modello che si muove: scegli il movimento dal pulsante ▷ sotto il modello."
+msgstr "The video shows the model moving: choose the movement with the ▷ button below the model."
+
+#: ui/Panels.kt
+msgid "Modello 3D"
+msgstr "3D model"
+
+#: ui/Panels.kt
+msgid "Texture di “%1”"
+msgstr "Texture of “%1”"
+
+#: ui/Panels.kt
+msgid "Fotogramma attuale"
+msgstr "Current frame"
+
+#: ui/Panels.kt
+msgid "Retinatura nella GIF"
+msgstr "Dithering in GIFs"
+
+#: ui/Panels.kt
+msgid "Imita con puntini i colori che mancano. Spenta, le zone restano piatte e il file pesa meno"
+msgstr "Imitates missing colors with small dots. When off, areas stay flat and the file is smaller"
+
+#: ui/Panels.kt
+msgid "Qualità del PDF"
+msgstr "PDF quality"
+
+#: ui/Panels.kt
+msgid "In CMYK le immagini restano sempre senza perdite."
+msgstr "In CMYK, images are always lossless."
+
+#: ui/Panels.kt
+msgid "Dimensioni: %1 × %2 px\nRisoluzione: %3 DPI (%4 × %5 cm)\nLivelli: %6 su %7\nColore: %8, %9 bit per canale"
+msgstr "Size: %1 × %2 px\nResolution: %3 DPI (%4 × %5 cm)\nLayers: %6 of %7\nColor: %8, %9 bits per channel"
+
+#: ui/Panels.kt
+msgid "Statistiche"
+msgstr "Statistics"
+
+#: ui/Panels.kt
+msgid "Tratti: %1"
+msgstr "Strokes: %1"
+
+#: ui/Panels.kt
+msgid "Tempo di lavoro: %1"
+msgstr "Working time: %1"
+
+#: ui/Panels.kt
+msgid "Spazio sul dispositivo: %1 MB"
+msgstr "Space on the device: %1 MB"
+
+#: ui/Panels.kt
+msgid "Autore"
+msgstr "Author"
+
+#: ui/Panels.kt
+msgid "Nome, finisce nei file esportati"
+msgstr "Name, goes into exported files"
+
+#: ui/Panels.kt
+msgid "meno di un minuto"
+msgstr "less than a minute"
+
+#: ui/Panels.kt
+msgid "%1 min"
+msgstr "%1 min"
+
+#: ui/Panels.kt
+msgid "%1 h %2 min"
+msgstr "%1 h %2 min"
+
+#: ui/Panels.kt
+msgid "Bit per canale"
+msgstr "Bits per channel"
+
+#: ui/Panels.kt
+msgid "%1 bit"
+msgstr "%1 bits"
+
+#: ui/Panels.kt
+msgid "Sfumature senza gradini anche dopo molte regolazioni. Occupa il doppio della memoria."
+msgstr "Gradients without banding even after many adjustments. Takes twice the memory."
+
+#: ui/Panels.kt
+msgid "Più livelli a disposizione. Con sfumature molto ampie possono vedersi dei gradini."
+msgstr "More layers available. Very wide gradients may show banding."
+
+#: ui/Panels.kt
+msgid "Profilo colore"
+msgstr "Color profile"
+
+#: ui/Panels.kt
+msgid "Va bene ovunque: web, social, altri schermi."
+msgstr "Fine everywhere: web, social media, other screens."
+
+#: ui/Panels.kt
+msgid "Colori più accesi, sugli schermi che li mostrano."
+msgstr "More vivid colors, on screens that show them."
+
+#: ui/Panels.kt
+msgid "Per la stampa: lo schermo simula gli inchiostri, TIFF e PDF escono in CMYK."
+msgstr "For print: the screen simulates the inks, TIFF and PDF come out in CMYK."
+
+#: ui/Panels.kt
+msgid "Importa un profilo ICC"
+msgstr "Import an ICC profile"
+
+#: ui/Panels.kt
+msgid "Lingua"
+msgstr "Language"
+
+#: ui/Panels.kt
+msgid "Come il dispositivo"
+msgstr "Same as the device"
+
+#: ui/Panels.kt ui/Welcome.kt
+msgid "Il dito disegna"
+msgstr "Draw with a finger"
+
+#: ui/Panels.kt
+msgid "Automatico: dopo il primo uso della penna le dita servono solo per i gesti, così il palmo non lascia segni."
+msgstr "Automatic: after the pen is first used, fingers are only for gestures, so the palm leaves no marks."
+
+#: ui/Panels.kt
+msgid "Dita sotto la penna sospesa"
+msgstr "Fingers under the hovering pen"
+
+#: ui/Panels.kt
+msgid "Con la penna sollevata sopra la tela, due dita dell'altra mano: allargale per la dimensione, scorri in su o in giù per l'opacità. Non tutti i dispositivi sentono le dita con la penna vicina"
+msgstr "With the pen raised above the canvas, two fingers of the other hand: spread them for size, slide up or down for opacity. Not all devices sense fingers with the pen nearby"
+
+#: ui/Panels.kt
+msgid "Stabilizzazione per tutti i pennelli"
+msgstr "Stabilization for all brushes"
+
+#: ui/Panels.kt
+msgid "Pulsante della penna"
+msgstr "Pen button"
+
+#: ui/Panels.kt
+msgid "Dimensione del pennello"
+msgstr "Brush size"
+
+#: ui/Panels.kt
+msgid "Legata allo schermo"
+msgstr "Tied to the screen"
+
+#: ui/Panels.kt
+msgid "Legata alla tela"
+msgstr "Tied to the canvas"
+
+#: ui/Panels.kt
+msgid "Ingrandendo la vista il tratto resta largo uguale sotto la penna: per i dettagli basta avvicinarsi."
+msgstr "When you zoom in, the stroke keeps the same width under the pen: for details, just get closer."
+
+#: ui/Panels.kt
+msgid "Il pennello copre sempre gli stessi pixel, comunque sia ingrandita la vista."
+msgstr "The brush always covers the same pixels, whatever the zoom."
+
+#: ui/Panels.kt
+msgid "Nascondi l'interfaccia mentre disegni"
+msgstr "Hide the interface while drawing"
+
+#: ui/Panels.kt
+msgid "Torna poco dopo l'ultimo tratto, o subito toccando con un dito"
+msgstr "It comes back shortly after the last stroke, or right away with a finger tap"
+
+#: ui/Panels.kt
+msgid "Dopo un tratto di"
+msgstr "After a stroke of"
+
+#: ui/Panels.kt
+msgid "Tocca fuori per chiudere"
+msgstr "Tap outside to close"
+
+#: ui/Panels.kt
+msgid "Un tocco del dito fuori dal pannello aperto lo chiude senza disegnare"
+msgstr "A finger tap outside the open panel closes it without drawing"
+
+#: ui/Panels.kt
+msgid "Anteprima dei disegni con la penna"
+msgstr "Drawing previews with the pen"
+
+#: ui/Panels.kt
+msgid "Nella galleria, tenendo la penna sospesa sopra un disegno lo si vede in grande"
+msgstr "In the gallery, hold the pen hovering over a drawing to see it larger"
+
+#: ui/Panels.kt
+msgid "Nomi delle icone con la penna"
+msgstr "Icon names with the pen"
+
+#: ui/Panels.kt
+msgid "Compaiono tenendo la penna sospesa sopra un'icona"
+msgstr "They appear when the pen hovers over an icon"
+
+#: ui/Panels.kt
+msgid "Forme automatiche"
+msgstr "Automatic shapes"
+
+#: ui/Panels.kt
+msgid "Resta fermo a fine tratto"
+msgstr "Hold still at the end of the stroke"
+
+#: ui/Panels.kt
+msgid "Forme automatiche, attesa"
+msgstr "Automatic shapes, delay"
+
+#: ui/Panels.kt
+msgid "In Trasforma due dita muovono il disegno"
+msgstr "In Transform, two fingers move the drawing"
+
+#: ui/Panels.kt
+msgid "Lo spostano, lo ingrandiscono e lo girano; spento, muovono la tela come sempre"
+msgstr "They move, scale and rotate it; when off, they move the canvas as usual"
+
+#: ui/Panels.kt
+msgid "Trasforma in un passo solo"
+msgstr "Transform in a single step"
+
+#: ui/Panels.kt
+msgid "Dopo la conferma Annulla toglie l'intera trasformazione, invece di ripercorrerla"
+msgstr "After confirming, Undo removes the whole transformation instead of retracing it"
+
+#: ui/Panels.kt
+msgid "Annulla continuo, attesa"
+msgstr "Continuous undo, delay"
+
+#: ui/Panels.kt
+msgid "Annulla continuo, velocità"
+msgstr "Continuous undo, speed"
+
+#: ui/Panels.kt
+msgid "%1 al secondo"
+msgstr "%1 per second"
+
+#: ui/Panels.kt
+msgid "Tieni ferme due dita per annullare a raffica, tre per ripetere."
+msgstr "Hold two fingers still to undo rapidly, three to redo."
+
+#: ui/Panels.kt
+msgid "Rotazione con due dita"
+msgstr "Two-finger rotation"
+
+#: ui/Panels.kt
+msgid "Contorno del pennello"
+msgstr "Brush outline"
+
+#: ui/Panels.kt
+msgid "La sagoma del pennello sotto la penna sospesa. Alcuni dispositivi mostrano già una loro punta. Ogni pennello può avere il suo, dalle Proprietà"
+msgstr "The brush shape under the hovering pen. Some devices already show a pointer of their own. Each brush can have its own setting, in Properties"
+
+#: ui/Panels.kt
+msgid "Contorno mentre disegni"
+msgstr "Outline while drawing"
+
+#: ui/Panels.kt
+msgid "Segue anche la penna o il dito che disegna"
+msgstr "It also follows the pen or finger as it draws"
+
+#: ui/Panels.kt
+msgid "Punta dentro il contorno"
+msgstr "Tip inside the outline"
+
+#: ui/Panels.kt
+msgid "Sotto la penna sospesa si vede già il segno che lascerebbe: forma, colore e opacità"
+msgstr "Under the hovering pen you already see the mark it would leave: shape, color and opacity"
+
+#: ui/Panels.kt
+msgid "Pressione stimata"
+msgstr "Assumed pressure"
+
+#: ui/Panels.kt
+msgid "Il contorno è largo come il tratto a quella pressione. Conta solo con i pennelli che cambiano premendo."
+msgstr "The outline is as wide as the stroke at that pressure. Only matters with brushes that respond to pressure."
+
+#: ui/Panels.kt ui/Welcome.kt
+msgid "Barra laterale a destra"
+msgstr "Sidebar on the right"
+
+#: ui/Panels.kt
+msgid "Tela sullo schermo esterno"
+msgstr "Canvas on the external display"
+
+#: ui/Panels.kt
+msgid "Con un monitor o una TV collegati, lì si vede il disegno intero senza menu"
+msgstr "With a monitor or TV connected, it shows the whole drawing without menus"
+
+#: ui/Panels.kt
+msgid "Firma e autore"
+msgstr "Signature and author"
+
+#: ui/Panels.kt
+msgid "Il tuo nome, per i disegni nuovi"
+msgstr "Your name, for new drawings"
+
+#: ui/Panels.kt
+msgid "Il nome entra nelle informazioni di PNG, JPEG, TIFF e PDF. Lascialo vuoto per non metterlo. La foto va sui pennelli che firmi e nei disegni nuovi, e non entra nelle immagini esportate."
+msgstr "The name goes into the information of PNG, JPEG, TIFF and PDF files. Leave it empty to keep it out. The photo goes on the brushes you sign and in new drawings, not in exported images."
+
+#: ui/Panels.kt
+msgctxt "livello"
+msgid "Svuota"
+msgstr "Clear"
+
+#: ui/Panels.kt
+msgid "Esporta"
+msgstr "Export"
+
+#: ui/Panels.kt ui/Welcome.kt
+msgid "Preferenze"
+msgstr "Preferences"
+
+#: ui/Panels.kt ui/Welcome.kt
+msgid "Accessibilità"
+msgstr "Accessibility"
+
+#: ui/Panels.kt ui/Welcome.kt
+msgid "Gesti"
+msgstr "Gestures"
+
+#: ui/Panels.kt ui/Welcome.kt
+msgid "Tastiera"
+msgstr "Keyboard"
+
+#: ui/Pressure.kt
+msgid "Curva"
+msgstr "Curve"
+
+#: ui/Pressure.kt
+msgid "a metà vale %1%"
+msgstr "halfway it's %1%"
+
+#: ui/Pressure.kt
+msgid "Alza a metà"
+msgstr "Raise in the middle"
+
+#: ui/Pressure.kt
+msgid "Abbassa a metà"
+msgstr "Lower in the middle"
+
+#: ui/Pressure.kt
+msgid "Sensibilità alla pressione"
+msgstr "Pressure sensitivity"
+
+#: ui/Pressure.kt
+msgid "Su misura"
+msgstr "Custom"
+
+#: ui/Pressure.kt
+msgid "Più leggera"
+msgstr "Lighter"
+
+#: ui/Pressure.kt
+msgid "Più decisa"
+msgstr "Firmer"
+
+#: ui/Pressure.kt
+msgid "Curva di pressione"
+msgstr "Pressure curve"
+
+#: ui/Pressure.kt
+msgid "In basso la forza sulla punta, in altezza quanto preme il tratto. Tocca la curva per aggiungere un punto, trascinalo fuori per toglierlo."
+msgstr "Across, the force on the tip; up, how strongly the stroke responds. Tap the curve to add a point, drag it out to remove it."
+
+#: ui/Pressure.kt
+msgid "Prova la penna"
+msgstr "Try the pen"
+
+#: ui/Pressure.kt
+msgid "Prova qui la penna"
+msgstr "Try the pen here"
+
+#: ui/Preview.kt
+msgid "Chiudi l'anteprima"
+msgstr "Close the preview"
+
+#: ui/Preview.kt
+msgid "Apri il disegno"
+msgstr "Open the drawing"
+
+#: ui/Preview.kt
+msgid "Disegno precedente"
+msgstr "Previous drawing"
+
+#: ui/Preview.kt
+msgid "Disegno successivo"
+msgstr "Next drawing"
+
+#: ui/Sign.kt
+msgid "La tua firma"
+msgstr "Your signature"
+
+#: ui/Sign.kt
+msgid "Foglio per la firma"
+msgstr "Signature sheet"
+
+#: ui/Sign.kt
+msgid "Firma qui"
+msgstr "Sign here"
+
+#: ui/Sign.kt
+msgid "Crea la tua firma"
+msgstr "Create your signature"
+
+#: ui/Sign.kt
+msgid "Rifai"
+msgstr "Do it again"
+
+#: ui/Sign.kt
+msgid "Elimina la firma"
+msgstr "Delete the signature"
+
+#: ui/Sign.kt
+msgid "Aggiungi una foto dell'autore"
+msgstr "Add a photo of the author"
+
+#: ui/Sign.kt
+msgid "Cambia la foto dell'autore"
+msgstr "Change the author's photo"
+
+#: ui/Sign.kt
+msgid "Usa la mia foto"
+msgstr "Use my photo"
+
+#: ui/Sign.kt
+msgid "Togli la foto"
+msgstr "Remove the photo"
+
+#: ui/TipBox.kt
+msgid "Forma della punta"
+msgstr "Tip shape"
+
+#: ui/TipBox.kt
+msgid "rotondità %1%, angolo %2 gradi"
+msgstr "roundness %1%, angle %2 degrees"
+
+#: ui/TipBox.kt
+msgid "Schiaccia"
+msgstr "Flatten"
+
+#: ui/TipBox.kt
+msgid "Arrotonda"
+msgstr "Make rounder"
+
+#: ui/TipBox.kt
+msgid "Gira a destra"
+msgstr "Turn right"
+
+#: ui/TipBox.kt
+msgid "Gira a sinistra"
+msgstr "Turn left"
+
+#: ui/TipBox.kt
+msgid "Trascina i due punti chiari per schiacciare la punta e quello colorato per girarla: ogni 15 gradi si ferma un attimo."
+msgstr "Drag the two light points to flatten the tip and the colored one to turn it: it pauses every 15 degrees."
+
+#: ui/Tips.kt
+msgid "Cerca una grana"
+msgstr "Search for a grain"
+
+#: ui/Tips.kt
+msgid "Cerca una punta"
+msgstr "Search for a tip"
+
+#: ui/Tips.kt
+msgid "Tua immagine"
+msgstr "Your image"
+
+#: ui/Tips.kt
+msgid "Nome, o pennello che la usa"
+msgstr "Name, or brush that uses it"
+
+#: ui/Tips.kt
+msgid "Nessun risultato"
+msgstr "No results"
+
+#: ui/Tips.kt
+msgid "E altre %1: scrivi qualcosa di più preciso."
+msgstr "And %1 more: type something more specific."
+
+#: ui/Tips.kt
+msgid "%1, usata da %2"
+msgstr "%1, used by %2"
+
+#: ui/Welcome.kt
+msgid "Ti diamo il benvenuto in ProDraw"
+msgstr "Welcome to ProDraw"
+
+#: ui/Welcome.kt
+msgid "Disegno, pittura, animazione e modelli 3D, con tutti gli strumenti raccolti in poche pillole."
+msgstr "Drawing, painting, animation and 3D models, with all the tools gathered in a few pills."
+
+#: ui/Welcome.kt
+msgid "Penna e dita"
+msgstr "Pen and fingers"
+
+#: ui/Welcome.kt
+msgid "La penna disegna con pressione e inclinazione. Dal suo primo tratto le dita servono solo per i gesti, così il palmo non lascia segni."
+msgstr "The pen draws with pressure and tilt. From its first stroke, fingers are only for gestures, so the palm leaves no marks."
+
+#: ui/Welcome.kt
+msgid "I gesti da sapere"
+msgstr "Gestures to know"
+
+#: ui/Welcome.kt
+msgid "Due dita spostano, ingrandiscono e girano la tela. Un tocco con due dita annulla, con tre ripete."
+msgstr "Two fingers move, zoom and rotate the canvas. A two-finger tap undoes, three fingers redo."
+
+#: ui/Welcome.kt
+msgid "Tocca di nuovo uno strumento per scegliere il pennello. Puoi importare i tuoi file .abr, .brush e .brushset."
+msgstr "Tap a tool again to choose its brush. You can import your .abr, .brush and .brushset files."
+
+#: ui/Welcome.kt
+msgid "Anche in 3D"
+msgstr "In 3D too"
+
+#: ui/Welcome.kt
+msgid "Da Nuova tela parti da un solido; con Importa apri i tuoi modelli OBJ, GLB, STL e USDZ e li dipingi girandoli."
+msgstr "From New canvas you can start with a solid; with Import, open your OBJ, GLB, STL and USDZ models and paint them as you turn them."
+
+#: ui/Welcome.kt
+msgid "Per cominciare"
+msgstr "To get started"
+
+#: ui/Welcome.kt
+msgid "Comoda se disegni con la sinistra"
+msgstr "Handy if you draw with your left hand"
+
+#: ui/Welcome.kt
+msgid "Questa è la versione %1, ancora in prova: esporta una copia dei disegni a cui tieni."
+msgstr "This is version %1, still being tested: export a copy of the drawings you care about."
+
+#: ui/Welcome.kt
+msgid "Vedi tutti i gesti"
+msgstr "See all gestures"
+
+#: ui/Welcome.kt
+msgid "Inizia a disegnare"
+msgstr "Start drawing"
+
+#: ui/Welcome.kt
+msgid "Novità della versione %1"
+msgstr "What's new in version %1"
+
+#: ui/Welcome.kt
+msgid "Problemi risolti"
+msgstr "Fixed"
+
+#: ui/Welcome.kt
+msgid "Ho capito"
+msgstr "Got it"
+
+#: ui/Welcome.kt
+msgid "Lascia qui per importare"
+msgstr "Drop here to import"
+
+#: ui/Welcome.kt
+msgid "Lascia qui per aggiungere al disegno"
+msgstr "Drop here to add to the drawing"
+
+#: ui/Welcome.kt
+msgid "Aggiungi qui"
+msgstr "Add here"
+
+#: ui/Welcome.kt
+msgid "Apri a parte"
+msgstr "Open separately"
+
+#: ui/Welcome.kt
+msgid "È arrivato un file"
+msgstr "A file has arrived"
+
+#: ui/Welcome.kt
+msgid "Sono arrivati %1 file"
+msgstr "%1 files have arrived"
+
+#: ui/Welcome.kt
+msgid "Vuoi aggiungerlo a “%1” o aprirlo come disegno nuovo? Il disegno aperto viene comunque salvato."
+msgstr "Do you want to add it to “%1” or open it as a new drawing? The open drawing gets saved either way."
+
+#: ui/Welcome.kt
+msgid "aggiungerlo"
+msgstr "add it"
+
+#: ui/Welcome.kt
+msgid "aggiungerli"
+msgstr "add them"
+
+#: ui/Welcome.kt
+msgid "aprirlo come disegno nuovo"
+msgstr "open it as a new drawing"
+
+#: ui/Welcome.kt
+msgid "aprirli come disegni nuovi"
+msgstr "open them as new drawings"
+
+#: ui/Welcome.kt
+msgid "Nessuna app può aprire il collegamento"
+msgstr "No app can open the link"
+
+#: ui/Welcome.kt
+msgid "Versione %1"
+msgstr "Version %1"
+
+#: ui/Welcome.kt
+msgid "App per disegnare, dipingere, animare e colorare modelli 3D. I disegni restano sul dispositivo, a meno che tu non scelga un tuo server dove copiarli: niente account, pubblicità o statistiche."
+msgstr "An app to draw, paint, animate and color 3D models. Drawings stay on the device, unless you choose a server of your own to copy them to: no accounts, ads or analytics."
+
+#: ui/Welcome.kt
+msgid "Software libero con licenza GNU GPL 3.0, senza alcuna garanzia.\n© 2026 EMs1-Dev"
+msgstr "Free software under the GNU GPL 3.0 license, with no warranty.\n© 2026 EMs1-Dev"
+
+#: ui/Welcome.kt
+msgid "Codice sorgente"
+msgstr "Source code"
+
+#: ui/Welcome.kt
+msgid "Licenza"
+msgstr "License"
+
+#: ui/Welcome.kt
+msgid "Segnala un problema"
+msgstr "Report a problem"
+
+#: ui/Welcome.kt
+msgid "Novità"
+msgstr "What's new"
+
+#: ui/Welcome.kt
+msgid "Rivedi il benvenuto"
+msgstr "See the welcome again"
+
+#: ui/Welcome.kt
+msgid "Componenti di altri"
+msgstr "Third-party components"
+
+#: ui/Welcome.kt
+msgid "AndroidX, Jetpack Compose e OkHttp, con licenza Apache 2.0. Profilo di stampa CGATS001, rilasciato senza vincoli."
+msgstr "AndroidX, Jetpack Compose and OkHttp, under the Apache 2.0 license. CGATS001 print profile, released without restrictions."
+
+#: ui/Welcome.kt
+msgid "La realtà aumentata funziona con Google Play Services per AR (ARCore), forniti da Google LLC e regolati dalle sue norme sulla privacy. Si attivano solo quando la apri."
+msgstr "Augmented reality works with Google Play Services for AR (ARCore), provided by Google LLC and governed by its privacy policy. They're activated only when you open it."
+
+#: ui/Welcome.kt
+msgid "Norme sulla privacy di Google"
+msgstr "Google privacy policy"
+
+#: io/Palette.kt
+msgid "Nero"
+msgstr "Black"
+
+#: io/Palette.kt
+msgid "Nerofumo"
+msgstr "Lampblack"
+
+#: io/Palette.kt
+msgid "Antracite"
+msgstr "Anthracite"
+
+#: io/Palette.kt
+msgid "Grigio scuro"
+msgstr "Dark gray"
+
+#: io/Palette.kt
+msgid "Grigio"
+msgstr "Gray"
+
+#: io/Palette.kt
+msgid "Grigio medio"
+msgstr "Medium gray"
+
+#: io/Palette.kt
+msgid "Grigio chiaro"
+msgstr "Light gray"
+
+#: io/Palette.kt
+msgid "Grigio perla"
+msgstr "Pearl gray"
+
+#: io/Palette.kt
+msgid "Bianco panna"
+msgstr "Cream white"
+
+#: io/Palette.kt
+msgid "Avorio"
+msgstr "Ivory"
+
+#: io/Palette.kt
+msgid "Sabbia chiara"
+msgstr "Light sand"
+
+#: io/Palette.kt
+msgid "Ardesia"
+msgstr "Slate"
+
+#: io/Palette.kt
+msgid "Ardesia scura"
+msgstr "Dark slate"
+
+#: io/Palette.kt
+msgid "Grigio azzurro"
+msgstr "Blue gray"
+
+#: io/Palette.kt
+msgid "Tortora"
+msgstr "Taupe"
+
+#: io/Palette.kt
+msgid "Pietra"
+msgstr "Stone"
+
+#: io/Palette.kt
+msgid "Fango"
+msgstr "Mud"
+
+#: io/Palette.kt
+msgid "Cremisi"
+msgstr "Crimson"
+
+#: io/Palette.kt
+msgid "Carminio"
+msgstr "Carmine"
+
+#: io/Palette.kt
+msgid "Rosso scuro"
+msgstr "Dark red"
+
+#: io/Palette.kt
+msgid "Bordeaux"
+msgstr "Burgundy"
+
+#: io/Palette.kt
+msgid "Vinaccia"
+msgstr "Wine"
+
+#: io/Palette.kt
+msgid "Vermiglio"
+msgstr "Vermilion"
+
+#: io/Palette.kt
+msgid "Corallo"
+msgstr "Coral"
+
+#: io/Palette.kt
+msgid "Salmone"
+msgstr "Salmon"
+
+#: io/Palette.kt
+msgid "Terracotta"
+msgstr "Terracotta"
+
+#: io/Palette.kt
+msgid "Mattone"
+msgstr "Brick"
+
+#: io/Palette.kt
+msgid "Terra rosa"
+msgstr "Pink earth"
+
+#: io/Palette.kt
+msgid "Arancio rosso"
+msgstr "Orange red"
+
+#: io/Palette.kt
+msgid "Arancione"
+msgstr "Orange"
+
+#: io/Palette.kt
+msgid "Mandarino"
+msgstr "Tangerine"
+
+#: io/Palette.kt
+msgid "Arancio bruciato"
+msgstr "Burnt orange"
+
+#: io/Palette.kt
+msgid "Albicocca"
+msgstr "Apricot"
+
+#: io/Palette.kt
+msgid "Pesca"
+msgstr "Peach"
+
+#: io/Palette.kt
+msgid "Pesca chiara"
+msgstr "Light peach"
+
+#: io/Palette.kt
+msgid "Cipria"
+msgstr "Powder"
+
+#: io/Palette.kt
+msgid "Ambra"
+msgstr "Amber"
+
+#: io/Palette.kt
+msgid "Oro"
+msgstr "Gold"
+
+#: io/Palette.kt
+msgid "Giallo"
+msgstr "Yellow"
+
+#: io/Palette.kt
+msgid "Limone"
+msgstr "Lemon"
+
+#: io/Palette.kt
+msgid "Giallo pallido"
+msgstr "Pale yellow"
+
+#: io/Palette.kt
+msgid "Grano"
+msgstr "Wheat"
+
+#: io/Palette.kt
+msgid "Senape"
+msgstr "Mustard"
+
+#: io/Palette.kt
+msgid "Ocra gialla"
+msgstr "Yellow ocher"
+
+#: io/Palette.kt
+msgid "Ocra"
+msgstr "Ocher"
+
+#: io/Palette.kt
+msgid "Paglia"
+msgstr "Straw"
+
+#: io/Palette.kt
+msgid "Cuoio"
+msgstr "Leather"
+
+#: io/Palette.kt
+msgid "Cioccolato"
+msgstr "Chocolate"
+
+#: io/Palette.kt
+msgid "Caffè"
+msgstr "Coffee"
+
+#: io/Palette.kt
+msgid "Castagna"
+msgstr "Chestnut"
+
+#: io/Palette.kt
+msgid "Terra di Siena"
+msgstr "Sienna"
+
+#: io/Palette.kt
+msgid "Rame"
+msgstr "Copper"
+
+#: io/Palette.kt
+msgid "Caramello"
+msgstr "Caramel"
+
+#: io/Palette.kt
+msgid "Beige"
+msgstr "Beige"
+
+#: io/Palette.kt
+msgid "Biscotto"
+msgstr "Biscuit"
+
+#: io/Palette.kt
+msgid "Bruno"
+msgstr "Brown"
+
+#: io/Palette.kt
+msgid "Bronzo"
+msgstr "Bronze"
+
+#: io/Palette.kt
+msgid "Oliva"
+msgstr "Olive"
+
+#: io/Palette.kt
+msgid "Oliva scuro"
+msgstr "Dark olive"
+
+#: io/Palette.kt
+msgid "Verde muschio"
+msgstr "Moss green"
+
+#: io/Palette.kt
+msgid "Verde acido"
+msgstr "Acid green"
+
+#: io/Palette.kt
+msgid "Lime"
+msgstr "Lime"
+
+#: io/Palette.kt
+msgid "Verde lichene"
+msgstr "Lichen green"
+
+#: io/Palette.kt
+msgid "Salvia"
+msgstr "Sage"
+
+#: io/Palette.kt
+msgid "Verde menta"
+msgstr "Mint green"
+
+#: io/Palette.kt
+msgid "Verde pallido"
+msgstr "Pale green"
+
+#: io/Palette.kt
+msgid "Verde pastello"
+msgstr "Pastel green"
+
+#: io/Palette.kt
+msgid "Verde fluo"
+msgstr "Neon green"
+
+#: io/Palette.kt
+msgid "Verde prato"
+msgstr "Lawn green"
+
+#: io/Palette.kt
+msgid "Verde foglia"
+msgstr "Leaf green"
+
+#: io/Palette.kt
+msgid "Verde scuro"
+msgstr "Dark green"
+
+#: io/Palette.kt
+msgid "Verde felce"
+msgstr "Fern green"
+
+#: io/Palette.kt
+msgid "Verde bosco"
+msgstr "Forest green"
+
+#: io/Palette.kt
+msgid "Verde notte"
+msgstr "Night green"
+
+#: io/Palette.kt
+msgid "Verde mare"
+msgstr "Sea green"
+
+#: io/Palette.kt
+msgid "Smeraldo"
+msgstr "Emerald"
+
+#: io/Palette.kt
+msgid "Giada"
+msgstr "Jade"
+
+#: io/Palette.kt
+msgid "Menta chiara"
+msgstr "Light mint"
+
+#: io/Palette.kt
+msgid "Viridiana"
+msgstr "Viridian"
+
+#: io/Palette.kt
+msgid "Ottanio"
+msgstr "Teal"
+
+#: io/Palette.kt
+msgid "Petrolio"
+msgstr "Petrol"
+
+#: io/Palette.kt
+msgid "Turchese"
+msgstr "Turquoise"
+
+#: io/Palette.kt
+msgid "Acquamarina"
+msgstr "Aquamarine"
+
+#: io/Palette.kt
+msgid "Verde acqua"
+msgstr "Aqua green"
+
+#: io/Palette.kt
+msgid "Acqua chiara"
+msgstr "Light aqua"
+
+#: io/Palette.kt
+msgid "Ciano"
+msgstr "Cyan"
+
+#: io/Palette.kt
+msgid "Ceruleo"
+msgstr "Cerulean"
+
+#: io/Palette.kt
+msgid "Ghiaccio"
+msgstr "Ice"
+
+#: io/Palette.kt
+msgid "Celeste"
+msgstr "Sky blue"
+
+#: io/Palette.kt
+msgid "Azzurro chiaro"
+msgstr "Light blue"
+
+#: io/Palette.kt
+msgid "Azzurro"
+msgstr "Azure"
+
+#: io/Palette.kt
+msgid "Azzurro intenso"
+msgstr "Vivid azure"
+
+#: io/Palette.kt
+msgid "Blu cielo"
+msgstr "Deep sky blue"
+
+#: io/Palette.kt
+msgid "Blu acciaio"
+msgstr "Steel blue"
+
+#: io/Palette.kt
+msgid "Blu mare"
+msgstr "Sea blue"
+
+#: io/Palette.kt
+msgid "Cobalto"
+msgstr "Cobalt"
+
+#: io/Palette.kt
+msgid "Oltremare"
+msgstr "Ultramarine"
+
+#: io/Palette.kt
+msgid "Blu scuro"
+msgstr "Dark blue"
+
+#: io/Palette.kt
+msgid "Blu notte"
+msgstr "Night blue"
+
+#: io/Palette.kt
+msgid "Blu abisso"
+msgstr "Abyss blue"
+
+#: io/Palette.kt
+msgid "Blu polvere"
+msgstr "Powder blue"
+
+#: io/Palette.kt
+msgid "Indaco"
+msgstr "Indigo"
+
+#: io/Palette.kt
+msgid "Melanzana"
+msgstr "Eggplant"
+
+#: io/Palette.kt
+msgid "Viola notte"
+msgstr "Night violet"
+
+#: io/Palette.kt
+msgid "Viola blu"
+msgstr "Blue violet"
+
+#: io/Palette.kt
+msgid "Viola"
+msgstr "Purple"
+
+#: io/Palette.kt
+msgid "Violetto"
+msgstr "Violet"
+
+#: io/Palette.kt
+msgid "Ametista"
+msgstr "Amethyst"
+
+#: io/Palette.kt
+msgid "Lavanda"
+msgstr "Lavender"
+
+#: io/Palette.kt
+msgid "Lilla"
+msgstr "Lilac"
+
+#: io/Palette.kt
+msgid "Lavanda chiara"
+msgstr "Light lavender"
+
+#: io/Palette.kt
+msgid "Pervinca"
+msgstr "Periwinkle"
+
+#: io/Palette.kt
+msgid "Prugna"
+msgstr "Plum"
+
+#: io/Palette.kt
+msgid "Glicine"
+msgstr "Wisteria"
+
+#: io/Palette.kt
+msgid "Magenta"
+msgstr "Magenta"
+
+#: io/Palette.kt
+msgid "Porpora"
+msgstr "Crimson purple"
+
+#: io/Palette.kt
+msgid "Lampone"
+msgstr "Raspberry"
+
+#: io/Palette.kt
+msgid "Rubino"
+msgstr "Ruby"
+
+#: io/Palette.kt
+msgid "Rosa shocking"
+msgstr "Shocking pink"
+
+#: io/Palette.kt
+msgid "Rosa acceso"
+msgstr "Hot pink"
+
+#: io/Palette.kt
+msgid "Rosa"
+msgstr "Pink"
+
+#: io/Palette.kt
+msgid "Rosa pallido"
+msgstr "Pale pink"
+
+#: io/Palette.kt
+msgid "Rosa antico"
+msgstr "Old rose"
+
+#: io/Palette.kt
+msgid "Oro rosa"
+msgstr "Rose gold"
+
+#: io/Palette.kt
+msgid "Ciclamino"
+msgstr "Cyclamen"
+
+#: io/Palette.kt
+msgid "Malva"
+msgstr "Mauve"

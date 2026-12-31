@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
@@ -61,7 +62,7 @@ object Gamut {
 
     /** Profilo ICC minimo da incorporare nei file. */
     fun icc(p3: Boolean): ByteArray {
-        val m = if (p3) P3_XYZ else TO_XYZ; val name = if (p3) "Display P3" else "sRGB"
+        val m = if (p3) P3_XYZ else TO_XYZ; val name = if (p3) tr("Display P3") else "sRGB"
         fun s15(v: Double) = Math.round(v * 65536).toInt()
         fun tag(f: DataOutputStream.() -> Unit) = ByteArrayOutputStream().also { DataOutputStream(it).f() }.toByteArray()
         fun xyz(a: Double, b: Double, c: Double) = tag { writeBytes("XYZ "); writeInt(0); writeInt(s15(a)); writeInt(s15(b)); writeInt(s15(c)) }
@@ -103,9 +104,9 @@ class Cmyk(val icc: ByteArray) {
 
     init {
         val b = ByteBuffer.wrap(icc); fun s4(o: Int) = String(icc, o, 4, Charsets.ISO_8859_1)
-        require(icc.size > 132 && s4(36) == "acsp") { "Non è un profilo ICC" }
-        require(s4(16) == "CMYK") { "Il profilo non è CMYK" }
-        require(s4(20) == "Lab ") { "Profilo CMYK di tipo non supportato" }
+        require(icc.size > 132 && s4(36) == "acsp") { tr("Non è un profilo ICC") }
+        require(s4(16) == "CMYK") { tr("Il profilo non è CMYK") }
+        require(s4(20) == "Lab ") { tr("Profilo CMYK di tipo non supportato") }
         val tags = (0 until b.getInt(128)).associate { val o = 132 + it * 12; s4(o) to b.getInt(o + 4) }
         fun lut(vararg n: String): Lut? {
             val o = n.firstNotNullOfOrNull { tags[it] } ?: return null; val wide = when (s4(o)) { "mft2" -> true; "mft1" -> false; else -> return null }
@@ -115,7 +116,7 @@ class Cmyk(val icc: ByteArray) {
             var size = q; repeat(i) { size *= g }
             return Lut(i, q, g, inN, outN, take(inN * i), take(size), take(outN * q), wide)
         }
-        a2b = requireNotNull(lut("A2B1", "A2B0")?.takeIf { it.nIn == 4 && it.nOut == 3 }) { "Profilo senza le tabelle necessarie (serve un ICC versione 2)" }
+        a2b = requireNotNull(lut("A2B1", "A2B0")?.takeIf { it.nIn == 4 && it.nOut == 3 }) { tr("Profilo senza le tabelle necessarie (serve un ICC versione 2)") }
         b2a = lut("B2A1", "B2A0")?.takeIf { it.nIn == 3 && it.nOut == 4 }
         name = tags["desc"]?.let { o -> if (s4(o) == "desc") String(icc, o + 12, (b.getInt(o + 8) - 1).coerceIn(0, 100), Charsets.ISO_8859_1) else null } ?: "CMYK"
         black = listOf(floatArrayOf(.8f, .7f, .7f, 1f), floatArrayOf(.6f, .5f, .5f, 1f), floatArrayOf(0f, 0f, 0f, 1f)).map { Gamut.fromLab(lab(it)) }.minBy { it[1] }

@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -45,7 +46,7 @@ data class TextSpec(
     fun loose(w: Int, h: Int) = if (view == null) this else copy(view = null, raster = true, m = listOf(1f, 0f, 0f, 1f, w / 2f, h / 2f - size))
     /** Applica sopra alla posizione attuale un'altra trasformazione della tela. */
     fun mapped(t: FloatArray) = copy(m = listOf(t[0] * m[0] + t[2] * m[1], t[1] * m[0] + t[3] * m[1], t[0] * m[2] + t[2] * m[3], t[1] * m[2] + t[3] * m[3], t[0] * m[4] + t[2] * m[5] + t[4], t[1] * m[4] + t[3] * m[5] + t[5]))
-    val title get() = text.lines().firstOrNull { it.isNotBlank() }?.trim()?.take(24) ?: "Testo"
+    val title get() = text.lines().firstOrNull { it.isNotBlank() }?.trim()?.take(24) ?: tr("Testo")
 }
 
 /** Caratteri di sistema e quelli aggiunti da file. */
@@ -62,15 +63,15 @@ class Fonts(ctx: Context) {
 
     /** Aggiunge un file .ttf o .otf e ne restituisce il nome interno. */
     @Synchronized fun add(b: ByteArray, name: String): String {
-        val tag = if (b.size > 12) String(b, 0, 4, Charsets.ISO_8859_1) else ""; check(tag == "OTTO" || tag == "true" || tag == "ttcf" || tag == "\u0000\u0001\u0000\u0000") { "Non è un carattere .ttf o .otf" }
+        val tag = if (b.size > 12) String(b, 0, 4, Charsets.ISO_8859_1) else ""; check(tag == "OTTO" || tag == "true" || tag == "ttcf" || tag == "\u0000\u0001\u0000\u0000") { tr("Non è un carattere .ttf o .otf") }
         dir.mkdirs(); val f = File(dir, name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim().ifEmpty { "carattere.ttf" }); val t = File(dir, f.name + ".tmp"); t.writeBytes(b)
-        if (runCatching { Typeface.Builder(t).build() }.getOrNull() == null) { t.delete(); error("Carattere non leggibile") }
+        if (runCatching { Typeface.Builder(t).build() }.getOrNull() == null) { t.delete(); error(tr("Carattere non leggibile")) }
         check(t.renameTo(f)); val id = "file:fonts/${f.name}"; faces.remove(id); return id
     }
     @Synchronized fun remove(id: String) { if (id.startsWith("file:fonts/")) { File(root, id.removePrefix("file:")).delete(); faces.remove(id) } }
 
     companion object {
-        val builtIn = listOf("sans" to "Lineare", "serif" to "Graziato", "condensed" to "Stretto", "mono" to "Fisso", "cursive" to "Corsivo")
+        val builtIn get() = listOf("sans" to tr("Lineare"), "serif" to tr("Graziato"), "condensed" to tr("Stretto"), "mono" to tr("Fisso"), "cursive" to tr("Corsivo"))
         /** Il nome completo scritto dentro il file (voce 4 della tabella "name"). */
         fun fullName(raw: ByteArray): String? {
             val b = ByteBuffer.wrap(raw); val base = if (String(raw, 0, 4, Charsets.ISO_8859_1) == "ttcf") b.getInt(12) else 0; val n = b.getShort(base + 4).toInt()

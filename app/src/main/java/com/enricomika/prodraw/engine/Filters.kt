@@ -1,9 +1,10 @@
 package com.enricomika.prodraw.engine
 
+import com.enricomika.prodraw.tr
 import kotlin.math.max
 
 /** Un cursore di una regolazione. [step]: va di uno in uno. [toggle]: è un interruttore, 0 o 1. */
-class Knob(val label: String, val min: Float, val max: Float, val def: Float, val step: Boolean = false, val toggle: Boolean = false)
+class Knob(val raw: String, val min: Float, val max: Float, val def: Float, val step: Boolean = false, val toggle: Boolean = false) { val label get() = raw.split(": ").joinToString(": ") { tr(it) } }
 
 /** Quanti punti di un livello hanno ogni valore di rosso, verde e blu. */
 class Histogram(val counts: List<IntArray>) {
@@ -13,7 +14,7 @@ class Histogram(val counts: List<IntArray>) {
         return s.map { a -> FloatArray(n) { (a[it] / top.toFloat()).coerceAtMost(1f) } } }
 }
 
-enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<String> = emptyList()) {
+enum class Filter(val raw: String, val knobs: List<Knob>, private val kinds: List<String> = emptyList()) {
     HSB("Tonalità, saturazione, luminosità", listOf(Knob("Tonalità", -.5f, .5f, 0f), Knob("Saturazione", 0f, 2f, 1f), Knob("Luminosità", -1f, 1f, 0f))),
     BALANCE("Bilanciamento colore", listOf("Ombre", "Mezzitoni", "Luci").flatMap { r -> listOf("Ciano · Rosso", "Magenta · Verde", "Giallo · Blu").map { Knob("$r: $it", -1f, 1f, 0f) } }),
     CURVES("Curve", emptyList()),
@@ -21,7 +22,7 @@ enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<Stri
     GAUSS("Sfocatura gaussiana", listOf(Knob("Raggio", 0f, 200f, 12f))),
     MOTION("Sfocatura movimento", listOf(Knob("Distanza", 0f, 400f, 60f), Knob("Angolo", 0f, 3.1416f, 0f))),
     PERSPECTIVE("Sfocatura prospettica", listOf(Knob("Intensità", 0f, 1f, .35f), Knob("Direzione", 0f, 6.2832f, 0f)), listOf("Posizionale", "Direzionale")),
-    NOISE("Rumore", listOf(Knob("Quantità", 0f, 1f, .25f), Knob("Scala", 1f, 40f, 1f), Knob("Ottave", 1f, 8f, 5f, step = true), Knob("Turbolenza", 0f, 1f, 0f), Knob("A colori", 0f, 1f, 0f, toggle = true), Knob("Additivo", 0f, 1f, 0f, toggle = true)), listOf("Fine", "Nuvole", "Cumuli", "Creste")),
+    NOISE("Rumore", listOf(Knob("Quantità", 0f, 1f, .25f), Knob("Scala", 1f, 40f, 1f), Knob("Ottave", 1f, 8f, 5f, step = true), Knob("Turbolenza", 0f, 1f, 0f), Knob("A colori", 0f, 1f, 0f, toggle = true), Knob("Additivo", 0f, 1f, 0f, toggle = true)), listOf("Grana fine", "Nuvole", "Cumuli", "Creste")),
     SHARPEN("Nitidezza", listOf(Knob("Quantità", 0f, 1f, .4f), Knob("Raggio", .5f, 6f, 1.2f))),
     BLOOM("Bagliore", listOf(Knob("Raggio", 2f, 200f, 50f), Knob("Soglia", 0f, 1f, .6f), Knob("Intensità", 0f, 1f, .5f))),
     HALFTONE("Mezzetinte", listOf(Knob("Punto", 3f, 60f, 12f), Knob("Angolo", 0f, 1.5708f, .4f)), listOf("Colore", "Bianco e nero")),
@@ -29,6 +30,7 @@ enum class Filter(val label: String, val knobs: List<Knob>, val modes: List<Stri
     GLITCH("Disturbo digitale", listOf(Knob("Spostamento", 0f, 300f, 60f), Knob("Altezza bande", 4f, 200f, 28f), Knob("Variante", 0f, 1f, .2f), Knob("Righe", 0f, 1f, .3f))),
     LIQUIFY("Fluidifica", listOf(Knob("Dimensione", 20f, 800f, 250f), Knob("Forza", .05f, 1f, .6f), Knob("Distorsione", 0f, 1f, 0f), Knob("Inerzia", 0f, 1f, 0f)), listOf("Spingi", "Ruota destra", "Ruota sinistra", "Pizzica", "Espandi", "Cristalli", "Bordo", "Ricostruisci")),
     CLONE("Clona", emptyList());
+    val label get() = tr(raw); val modes get() = kinds.map { tr(it) }
 
     fun defaults() = FloatArray(knobs.size) { knobs[it].def }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.engine.Pt
@@ -77,7 +78,7 @@ internal fun BrushPad(ed: Editor, b: Brush) {
     val ink = ed.padInk.let { i -> when (i) { AUTO -> null; NOW -> ed.toShared(ed.tint); OTHER -> ed.toShared(ed.second); else -> i } }; var inks by remember { mutableStateOf(false) }
     val pts = remember { ArrayList<Pt>() }; val held = remember { intArrayOf(-1) }; val h by animateDpAsState(if (tall) 240.dp else 92.dp, label = "foglio")
     fun put(pen: Boolean, done: Boolean) { ed.scrawls = ed.scrawls.dropLast(1) + Scrawl(pts.toList(), pen, done, ink, if (ink == null) null else ed.toShared(ed.second)) }
-    Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(20.dp)).background(paper).onSizeChanged { size = it }.semantics { contentDescription = "Foglio di prova" }.pointerInteropFilter { e ->
+    Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(20.dp)).background(paper).onSizeChanged { size = it }.semantics { contentDescription = tr("Foglio di prova") }.pointerInteropFilter { e ->
         val i = if (e.actionMasked == MotionEvent.ACTION_DOWN) 0 else e.findPointerIndex(held[0]); if (i < 0) return@pointerInteropFilter true; val pen = e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS
         fun add(k: Int) { fun ax(a: Int) = if (k < 0) e.getAxisValue(a, i) else e.getHistoricalAxisValue(a, i, k)
             pts += Pt(if (k < 0) e.getX(i) else e.getHistoricalX(i, k), if (k < 0) e.getY(i) else e.getHistoricalY(i, k), if (pen) ed.prefs.press(ax(MotionEvent.AXIS_PRESSURE)) else .6f,
@@ -90,12 +91,12 @@ internal fun BrushPad(ed: Editor, b: Brush) {
         true }) {
         val s = shot; if (lines.isEmpty() || s == null) StrokePreview(ed, b, Modifier.fillMaxSize().padding(8.dp), smudge)
         else Image(s.first.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, colorFilter = if (s.second) null else ColorFilter.tint(skin.text)) }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) { Text("Prova il pennello qui sopra, o sulla tela: i ritocchi valgono subito.", Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
-        PillButton(Icons.Drop, "Colori del foglio di prova", inks || ink != null, size = 34.dp) { inks = !inks }
-        if (lines.isNotEmpty()) PillButton(Icons.Clear, "Pulisci il foglio di prova", size = 34.dp) { ed.scrawls = emptyList() }
-        PillButton(Icons.Fit, if (tall) "Riduci il foglio di prova" else "Ingrandisci il foglio di prova", tall, size = 34.dp) { ed.padTall = !tall } }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) { Text(tr("Prova il pennello qui sopra, o sulla tela: i ritocchi valgono subito."), Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+        PillButton(Icons.Drop, tr("Colori del foglio di prova"), inks || ink != null, size = 34.dp) { inks = !inks }
+        if (lines.isNotEmpty()) PillButton(Icons.Clear, tr("Pulisci il foglio di prova"), size = 34.dp) { ed.scrawls = emptyList() }
+        PillButton(Icons.Fit, if (tall) tr("Riduci il foglio di prova") else tr("Ingrandisci il foglio di prova"), tall, size = 34.dp) { ed.padTall = !tall } }
     // Ogni tratto tiene il colore con cui è nato: così si vede anche come due tinte si sovrappongono.
-    if (inks) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Chip("Automatico", ed.padInk == AUTO) { ed.padInk = AUTO }; Chip("Attuale", ed.padInk == NOW) { ed.padInk = NOW }; Chip("Secondario", ed.padInk == OTHER) { ed.padInk = OTHER }
+    if (inks) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Chip(tr("Automatico"), ed.padInk == AUTO) { ed.padInk = AUTO }; Chip(tr("Attuale"), ed.padInk == NOW) { ed.padInk = NOW }; Chip(tr("Secondario"), ed.padInk == OTHER) { ed.padInk = OTHER }
         for (c in ed.palette?.colors?.take(24)?.ifEmpty { null } ?: PLAIN) { val on = ed.padInk == c; Box(Modifier.size(34.dp).clip(CircleShape).border(if (on) 2.5.dp else 0.dp, if (on) skin.accent else Color.Transparent, CircleShape).padding(if (on) 5.dp else 1.dp).clip(CircleShape).background(LocalPaint.current(ed.fromShared(c))).border(1.dp, skin.line, CircleShape).clickable(role = Role.Button) { ed.padInk = c }.semantics { contentDescription = Tints.name(c); chosen(on) }) } }
 }
 /** Da dove viene il colore dei prossimi tratti di prova; ogni altro valore è il colore stesso, che è sempre negativo. */

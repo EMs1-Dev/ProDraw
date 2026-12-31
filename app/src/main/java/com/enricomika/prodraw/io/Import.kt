@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.Drive
 import com.enricomika.prodraw.brush.P
@@ -36,7 +37,7 @@ object Import {
     fun unzip(b: ByteArray): Map<String, ByteArray> {
         val m = LinkedHashMap<String, ByteArray>(); var total = 0L
         ZipInputStream(ByteArrayInputStream(b)).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.isDirectory) continue; val o = ByteArrayOutputStream(); val buf = ByteArray(1 shl 16)
-            while (true) { val n = z.read(buf); if (n < 0) break; total += n; check(total < MAX) { "File troppo grande" }; o.write(buf, 0, n) }; m[e.name] = o.toByteArray() } }
+            while (true) { val n = z.read(buf); if (n < 0) break; total += n; check(total < MAX) { tr("File troppo grande") }; o.write(buf, 0, n) }; m[e.name] = o.toByteArray() } }
         return m
     }
     private fun isZip(b: ByteArray) = b.size > 4 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte()
@@ -66,7 +67,7 @@ object Import {
     private fun foreign(z: Map<String, ByteArray>, file: String): List<BrushFile> {
         // I pennelli doppi tengono la seconda punta in una sottocartella.
         val dirs = z.keys.filter { it.endsWith("Brush.archive") && "__MACOSX" !in it && !it.endsWith("Sub01/Brush.archive") }.map { it.removeSuffix("Brush.archive") }
-        check(dirs.isNotEmpty()) { "Nel file non ci sono pennelli" }
+        check(dirs.isNotEmpty()) { tr("Nel file non ci sono pennelli") }
         // Una raccolta dice il suo nome e l'ordine dei pennelli. Se sono più d'una, ogni pennello sta in quella della sua cartella.
         val infos = z.entries.filter { it.key.endsWith("brushset.plist") && "__MACOSX" !in it.key }.mapNotNull { e -> runCatching { e.key.removeSuffix("brushset.plist") to Plist.plain(e.value) }.getOrNull() }
         val groups = dirs.groupBy { d -> infos.filter { d.startsWith(it.first) }.maxByOrNull { it.first.length } ?: infos.singleOrNull() }; var n = 0
@@ -156,7 +157,7 @@ object Import {
         return BrushFile(Brush("", (v["name"] as? String)?.takeIf { it.isNotBlank() && it != "\$null" } ?: fallback, "Personali", grain = built, custom = true, size = at, opacity = (f("paintOpacity") ?: 1f).coerceIn(.05f, 1f), values = p.filter { (k, x) -> x != k.def }, author = author, made = made,
                 curves = bends.mapNotNull { (e, k) -> if ((p[e] ?: 0f) == 0f) null else drawn(v["dynamicsPressure${k}Curve"])?.let { e to it } }.toMap(), drives = leaned.filter { (k, l) -> l.any(::on) && (p[k] ?: 0f) > 0f }.mapValues { Drive.TILT }, starts = starts),
             shape?.let { Tip(png = it, inverted = on("shapeInverted")) }, grain?.let { Tip(png = it, inverted = on("textureInverted")) },
-            (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, "Seconda punta") }, sign = z[dir + "Signature/SignaturePicture.png"]?.let { Tip(png = it, inverted = true) }, photo = z[dir + "AuthorPicture/AuthorPicture.png"]?.let { Tip(png = it, inverted = true) })
+            (dir + "Sub01/").takeIf { z.containsKey(it + "Brush.archive") && !dir.endsWith("Sub01/") }?.let { archive(z, it, tr("Seconda punta")) }, sign = z[dir + "Signature/SignaturePicture.png"]?.let { Tip(png = it, inverted = true) }, photo = z[dir + "AuthorPicture/AuthorPicture.png"]?.let { Tip(png = it, inverted = true) })
     }
 
     /** I valori che là crescono inclinando la penna. */
@@ -177,7 +178,7 @@ object Import {
     /** [cmyk] converte gli inchiostri (0..1) in colore. Nullo se il formato non è riconosciuto (forse è un'immagine). */
     fun palettes(b: ByteArray, file: String, cmyk: (FloatArray) -> Int): List<Palette>? {
         val r = when {
-            isZip(b) -> unzip(b).entries.firstOrNull { it.key.endsWith("Swatches.json") }?.let { swatches(String(it.value), file) } ?: error("Nel file non ci sono tavolozze")
+            isZip(b) -> unzip(b).entries.firstOrNull { it.key.endsWith("Swatches.json") }?.let { swatches(String(it.value), file) } ?: error(tr("Nel file non ci sono tavolozze"))
             b.size > 12 && b.str(0, 4) == "ASEF" -> ase(b, file, cmyk)
             b.size > 12 && b.str(0, 12) == "GIMP Palette" -> gpl(String(b), file)
             file.endsWith(".act", true) && b.size >= 768 -> { val n = if (b.size >= 772) (ByteBuffer.wrap(b).getShort(768).toInt() and 0xFFFF).takeIf { it in 1..256 } ?: 256 else 256; listOf(Palette(file.substringBeforeLast('.'), (0 until n).map { rgb((b[it * 3].toInt() and 255) / 255f, (b[it * 3 + 1].toInt() and 255) / 255f, (b[it * 3 + 2].toInt() and 255) / 255f) })) }
@@ -186,7 +187,7 @@ object Import {
             else -> null
         } ?: return null
         val clean = r.map { it.copy(name = it.name.ifBlank { file.substringBeforeLast('.') }.take(60), names = it.names.map(::called)).tidy() }.filter { it.colors.isNotEmpty() }
-        check(clean.isNotEmpty()) { "La tavolozza è vuota" }; return clean
+        check(clean.isNotEmpty()) { tr("La tavolozza è vuota") }; return clean
     }
 
     /** Il nome di un colore, se è un nome: molti programmi ci scrivono il codice o i valori, che si vedono già. */
@@ -265,7 +266,7 @@ private object Plist {
         fun open(i: Int, list: List<*>?, depth: Int = 0): Any? { if (depth > 6) return null
             return when (val v = obj(i)) { is Uid -> (list?.getOrNull(v.i) as? Int)?.let { open(it, list, depth + 1) }; is Map<*, *> -> v.filterKeys { it != "\$class" }.mapValues { (_, x) -> open(x as Int, list, depth + 1) }; is List<*> -> v.map { open(it as Int, list, depth + 1) }; else -> v } }
     }
-    private fun reader(b: ByteArray): Reader { check(b.size > 40 && String(b, 0, 6, Charsets.ISO_8859_1) == "bplist") { "Formato sconosciuto" }; return Reader(b) }
+    private fun reader(b: ByteArray): Reader { check(b.size > 40 && String(b, 0, 6, Charsets.ISO_8859_1) == "bplist") { tr("Formato sconosciuto") }; return Reader(b) }
 
     @Suppress("UNCHECKED_CAST")
     fun plain(b: ByteArray): Map<String, Any?> = if (String(b, 0, 6, Charsets.ISO_8859_1) != "bplist") xml(String(b)) else reader(b).let { it.open(it.top, null) as Map<String, Any?> }

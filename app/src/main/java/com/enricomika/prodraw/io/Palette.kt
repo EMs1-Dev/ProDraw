@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import kotlin.math.cbrt
 import kotlin.math.pow
 
@@ -56,7 +57,8 @@ FF00FF Magenta|C71585 Porpora|C2255C Lampone|E0115F Rubino|FF1493 Rosa shocking|
         val r = ch(16); val g = ch(8); val b = ch(0); val l = cbrt(.41222147f * r + .53633254f * g + .05144599f * b); val m = cbrt(.2119035f * r + .6806995f * g + .10739696f * b); val s = cbrt(.08830246f * r + .28171884f * g + .6299787f * b)
         return floatArrayOf(.21045426f * l + .7936178f * m - .004072047f * s, 1.9779985f * l - 2.4285922f * m + .4505937f * s, .025904037f * l + .78277177f * m - .80867577f * s) }
 
-    fun name(c: Int): String { if (known.size > 4000) known.clear(); return known.getOrPut(c or (255 shl 24)) { val a = lab(c)
+    fun name(c: Int): String = tr(raw(c))
+    private fun raw(c: Int): String { if (known.size > 4000) known.clear(); return known.getOrPut(c or (255 shl 24)) { val a = lab(c)
         // La tinta conta più della luce: un verde scuro resta un verde.
         table[spots.indices.minBy { i -> val b = spots[i]; val l = a[0] - b[0]; val u = a[1] - b[1]; val v = a[2] - b[2]; l * l + 2.5f * (u * u + v * v) }].second } }
 }

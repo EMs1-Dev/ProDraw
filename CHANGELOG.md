@@ -1,301 +1,317 @@
 # Changelog
 
-Le novità di ogni versione di ProDraw. La sezione della versione pubblicata diventa il testo della release su GitHub.
+What's new in every version of ProDraw. The section of the published version becomes the text of the GitHub release.
+
+## 0.19 - 2026-12-31
+
+### Added
+- **English**: the whole app now speaks English as well as Italian. It follows the language of the device, with English for every other language, or you can choose one in Preferences and on the welcome screen.
+- **Cloud** with Nextcloud or any WebDAV server: keep a backup of your drawings, or the same drawings on all your devices. It works on its own when you close a drawing and when you open or leave the app, only on unmetered networks if you like. If a drawing changes in two places both versions are kept, and deleted ones can be recovered for 30 days. It starts from Settings › Cloud.
+- **Two fingers in Transform** move, scale and rotate the drawing instead of the canvas. It is on by default, and can be turned off from the bar or in Preferences.
+- **Quick preview in the gallery**: hold the pen over a drawing, or a stack, to see it larger. It also works with a mouse.
+
+### Changed
+- In Transform, the option that rotated only the box is now called **Tilted frame** and says what it is for: the frame tilts like the drawing inside it, so you can pull its sides without distorting it. One button tilts it on its own to hug the content.
+- Opening a drawing and closing it without touching it no longer changes its date.
+- The readme and this changelog are now in English.
+
+### Fixed
+- Undoing with two fingers works as soon as you lift the pen, without waiting. The palm still leaves no marks.
 
 ## 0.18 - 2026-12-30
 
-### Novità
-- **Punta girata a caso a ogni tratto**: ogni tratto comincia con un'angolazione diversa e la tiene fino in fondo. È un'alternativa alla rotazione casuale, che cambia a ogni timbro.
-- **Segui il tratto, quanto vuoi**: la punta può girare con la linea solo in parte, o al contrario. Prima era solo acceso o spento.
-- **Solo più chiaro, solo più scuro**: la variazione casuale di luminosità si può tenere in un verso solo, a ogni timbro o a ogni tratto.
-- **Attacco legato alla penna**: nel colore bagnato, quanto colore resta sulla tela può dipendere dall'inclinazione o dalla pressione.
-- **Grane separate per metallo e ruvidità** sui modelli 3D, ognuna con la sua scala.
+### Added
+- **Tip turned at random on each stroke**: every stroke starts at a different angle and keeps it to the end. It is an alternative to random rotation, which changes with every stamp.
+- **Follow the stroke, as much as you like**: the tip can turn only partly with the line, or the opposite way. Before it was just on or off.
+- **Lighter only, darker only**: random brightness variation can be kept in one direction, per stamp or per stroke.
+- **Attack driven by the pen**: in wet paint, how much color stays on the canvas can depend on tilt or pressure.
+- **Separate grains for metal and roughness** on 3D models, each with its own scale.
 
-### Cambiato
-- Importando un `.brush` si leggono la rotazione a ogni tratto, quanto la punta segue la linea, il chiaro e lo scuro separati e l'attacco legato all'inclinazione. I pennelli già importati restano come sono: per averli così vanno importati di nuovo.
+### Changed
+- Importing a `.brush` now reads the rotation per stroke, how much the tip follows the line, separate lighter and darker, and attack driven by tilt. Brushes you already imported stay as they are: import them again to get these.
 
-### Corretto
-- Sui modelli 3D, il primo tratto con una grana del materiale non ancora usata poteva stendere la trama su tutto il livello.
+### Fixed
+- On 3D models, the first stroke with a material grain that had not been used yet could spread its pattern over the whole layer.
 
 ## 0.17 - 2026-12-30
 
-### Novità
-- **Il caso segue la penna**: dispersione, numero di timbri, profondità della grana, colore casuale e gli altri valori a caso possono dipendere da quanto si preme, da quanto è leggera la mano o da quanto si inclina la penna. Si sceglie con il pulsante accanto al cursore, nell'editor del pennello.
-- **Gradualità per ogni effetto della pressione**: la dimensione può arrivare piano e l'opacità subito, o il contrario. Sta sotto la curva dell'effetto; chi non ne ha una propria segue quella comune.
-- **Inizio e fine insieme**: le due estremità del tratto restano lunghe uguali, e muovendone una si muove anche l'altra. Vale anche per quelle del dito.
-- **Misure di partenza per strumento**: nella scheda Proprietà si sceglie dove vanno i cursori di dimensione e opacità quando si prende il pennello, lo sfumino o la gomma.
+### Added
+- **Randomness follows the pen**: scatter, number of stamps, grain depth, random color and the other random values can depend on how hard you press, how light your hand is or how much you tilt the pen. Choose it with the button next to the slider, in the brush editor.
+- **Gradual response for each pressure effect**: size can arrive slowly and opacity at once, or the other way round. It is below the curve of the effect; those without their own follow the shared one.
+- **Start and end together**: the two ends of the stroke stay the same length, and moving one moves the other. This also applies to finger tapers.
+- **Starting sizes per tool**: in the Properties tab you choose where the size and opacity sliders go when you pick up the brush, the smudge tool or the eraser.
 
-### Cambiato
-- Importando un `.brush` si leggono anche le misure per sfumino e gomma, le estremità collegate e i valori legati all'inclinazione. Dagli `.abr` si leggono dispersione, numero di timbri e grana legati a pressione e inclinazione, il numero di timbri casuale e la profondità minima e casuale della grana. I pennelli già importati restano come sono: per averli così vanno importati di nuovo.
+### Changed
+- Importing a `.brush` now also reads the sizes for smudge and eraser, linked tapers and values driven by tilt. From `.abr` files it reads scatter, number of stamps and grain driven by pressure and tilt, the random number of stamps, and the minimum and random grain depth. Brushes you already imported stay as they are: import them again to get these.
 
 ## 0.16 - 2026-12-29
 
-### Novità
-- **Anteprima sotto la penna sospesa**: dentro il contorno si vede la punta con la sua forma, il colore e l'opacità, inclinata e girata come la penna. Si accende da Azioni › Preferenze, insieme al contorno.
-- **Pressione stimata**: il contorno è largo come il tratto alla pressione scelta, invece che sempre al massimo. Conta per i pennelli che cambiano premendo.
-- **Rotondità e angolo della punta** si regolano anche trascinando la sua figura, nella scheda Forma dell'editor del pennello. Ogni 15 gradi la rotazione si ferma un attimo.
-- **Rese pronte**: velo leggero, medio o pieno, a strati, coprente, impasto morbido o deciso. Regolano insieme flusso, velatura e colore bagnato; il resto del pennello non cambia.
-- **Un angolo d'inclinazione per ogni effetto**, colore compreso, con il pulsante accanto al cursore. Chi non ne ha uno proprio segue quello comune.
-- **Punte slegate** nei pennelli doppi: la seconda può avere una misura sua in pixel, che il cursore della dimensione non cambia.
+### Added
+- **Preview under the hovering pen**: inside the outline you see the tip with its shape, color and opacity, tilted and turned like the pen. Turn it on in Actions › Preferences, together with the outline.
+- **Assumed pressure**: the outline is as wide as the stroke at the pressure you choose, instead of always at the maximum. It matters for brushes that change as you press.
+- **Roundness and angle of the tip** can also be set by dragging its figure, in the Shape tab of the brush editor. The rotation pauses every 15 degrees.
+- **Ready-made renderings**: light, medium or full glaze, layered, opaque, soft or strong blend. They set flow, glazing and wet paint together; the rest of the brush does not change.
+- **A tilt angle for each effect**, color included, with the button next to the slider. Those without their own follow the shared one.
+- **Unlinked tips** in dual brushes: the second one can have its own size in pixels, which the size slider does not change.
 
-### Corretto
-- Il contorno del pennello segue la sagoma della punta: per quelle piatte non è più un cerchio.
+### Fixed
+- The brush outline follows the shape of the tip: for flat ones it is no longer a circle.
 
 ## 0.15 - 2026-12-28
 
-### Novità
-- **Penna inclinata**: l'angolo da cui comincia a contare; la gradazione, che sfuma il timbro verso il bordo come una mina usata di piatto; e quanto la grana cresce insieme al tratto che si allarga.
-- **Ricerca tra punte e grane**, nell'editor del pennello: per nome o per pennello che le usa, con la figura di ognuna. Trova anche quelle dei pennelli importati, da riusare in un altro.
-- **Fusioni dei livelli tra le due punte** di un pennello doppio, oltre alle cinque combinazioni che c'erano.
-- **Anteprima del pennello**: pressione minima e massima, inclinazione, orientamento della penna, e se mostrare il colore bagnato. Cambiano solo il campione nell'elenco, non il tratto.
-- **Grana sui modelli 3D**: segue la vista, com'era finora, oppure è stesa sulla superficie e continua uguale da ogni lato.
-- **Specchi separati**: la punta si specchia a caso in orizzontale, in verticale o in entrambi i modi.
+### Added
+- **Tilted pen**: the angle from which it starts to count; gradation, which fades the stamp towards the edge like a pencil lead used on its side; and how much the grain grows as the stroke widens.
+- **Search among tips and grains** in the brush editor: by name or by the brush that uses them, with a picture of each. It also finds those of imported brushes, to reuse in another one.
+- **Layer blend modes between the two tips** of a dual brush, on top of the five combinations that were already there.
+- **Brush preview**: minimum and maximum pressure, tilt, pen orientation, and whether to show wet paint. They only change the sample in the list, not the stroke.
+- **Grain on 3D models**: it follows the view, as it did until now, or it lies on the surface and stays continuous from every side.
+- **Separate mirrors**: the tip is mirrored at random horizontally, vertically or both ways.
 
-### Cambiato
-- Importando un pennello `.brush` o `.abr` si distinguono i due specchi. Dai `.brush` si leggono anche gradazione, crescita della grana, grana sui modelli e fusione tra le due punte; dagli `.abr` le fusioni Scurisci, Sovrapponi e Colore schiva tra le due punte.
-- Nell'editor del pennello ogni scheda si apre dall'inizio, e mentre si scrive il foglio di prova lascia il posto a ciò che si cerca.
+### Changed
+- Importing a `.brush` or `.abr` now tells the two mirrors apart. From `.brush` files it also reads gradation, grain growth, grain on models and the blend between the two tips; from `.abr` files the Darken, Overlay and Color Dodge blends between the two tips.
+- In the brush editor every tab opens from the top, and while you type the test sheet makes room for what you are looking for.
 
 ## 0.14 - 2026-12-28
 
-### Novità
-- **Una curva di pressione per ogni effetto**: dimensione, opacità, flusso, riempimento della grana, schiacciamento, e i quattro effetti sul colore. Si apre con il pulsante accanto al cursore, nell'editor del pennello; chi non ne ha una propria segue quella comune.
-- **Filtro della punta e della grana**: morbido, com'era finora; nitido, che conserva più dettaglio quando il timbro è piccolo; netto, senza sfumature, per i pennelli a quadretti.
-- **Colori del foglio di prova**: automatico, il colore attuale, il secondario o uno della tavolozza in primo piano. Ogni tratto tiene il suo, sullo sfondo della tela, così si vede come due tinte si sovrappongono o si mescolano.
-- **Più tavolozze insieme**: con Scegli si riordinano, si eliminano, si condividono o si trascinano in un'altra app, in un solo file `.ase`.
+### Added
+- **A pressure curve for each effect**: size, opacity, flow, grain filling, flattening, and the four color effects. Open it with the button next to the slider, in the brush editor; those without their own follow the shared one.
+- **Filter for tip and grain**: smooth, as it was until now; sharp, which keeps more detail when the stamp is small; nearest, with no shading, for pixel brushes.
+- **Colors of the test sheet**: automatic, the current color, the secondary one or one from the palette in front. Each stroke keeps its own, on the canvas background, so you can see how two tints overlap or mix.
+- **Several palettes at once**: with Select you can reorder, delete, share or drag them into another app, in a single `.ase` file.
 
-### Cambiato
-- Importando un pennello `.brush` le curve di pressione restano com'erano disegnate, effetto per effetto, e si conserva il filtro scelto per punta e grana.
+### Changed
+- Importing a `.brush` keeps the pressure curves as they were drawn, effect by effect, and the filter chosen for tip and grain.
 
 ## 0.13 - 2026-12-27
 
-### Novità
-- **Scheda Accessibilità**, nelle impostazioni e nel pannello Azioni: riunisce gli aiuti per vedere, toccare e sentire. Ci si arriva anche dal benvenuto.
-- **Comandi a un dito**: una pillola da trascinare dove si vuole, con annulla, ripeti, ingrandisci, sposta e adatta. Con Ingrandisci attivo un dito che si allontana dal centro avvicina la tela, e girandogli attorno la ruota. Intanto il dito non dipinge; la penna sì.
-- **Lettura dello schermo**: pulsanti, cursori, colori, livelli, pennelli, fotogrammi e disegni della galleria si presentano per nome e dicono il loro stato. Ciò che si fa trascinando o tenendo premuto ha un'azione corrispondente: riordinare livelli, pennelli e colori, regolare curve, sfumature e luci, spostare e ruotare una trasformazione.
-- **Contrasto alto** per il tema chiaro e per quello scuro. Si accende anche da sé, da Android 14, quando lo chiede il sistema.
-- **Testi ingranditi**: righe, schede e cursori crescono con la dimensione scelta nel dispositivo. Se è molto grande, tenendo premuta un'icona se ne vede il nome in grande.
-- **Nome del colore** in un avviso, prendendolo con il contagocce o da una tavolozza.
-- **Suoni di conferma**: un'azione riuscita, una che non si può fare, un gesto riconosciuto.
-- **Filtro del movimento per tutti i pennelli**, con quanta espressione conservare, e **partenza del tratto** dalla media dei primi punti, per la punta che trema mentre si appoggia.
-- **Tocco tollerante** nei menu: conta il primo punto toccato, e un dito che scivola o un tocco ripetuto non fanno scattare altro.
-- **Tastiera**: F6 passa dalla tela ai pulsanti e ritorno; lì Tab e le frecce scorrono i comandi e regolano i cursori.
-- **Sposta su e giù** nelle opzioni dei livelli, con i comandi a un dito accesi, e nel menu delle tavolozze.
+### Added
+- **Accessibility tab**, in the settings and in the Actions panel: it gathers the aids for seeing, touching and hearing. You can also reach it from the welcome screen.
+- **One-finger controls**: a pill you can drag anywhere, with undo, redo, zoom, move and fit. With Zoom on, a finger moving away from the center brings the canvas closer, and circling around it rotates it. Meanwhile the finger does not paint; the pen does.
+- **Screen reader**: buttons, sliders, colors, layers, brushes, frames and gallery drawings introduce themselves by name and tell their state. What you do by dragging or holding has a matching action: reordering layers, brushes and colors, adjusting curves, gradients and lights, moving and rotating a transformation.
+- **High contrast** for both the light and the dark theme. From Android 14 it also turns on by itself, when the system asks for it.
+- **Larger text**: rows, tabs and sliders grow with the size chosen on the device. If it is very large, holding an icon shows its name in big letters.
+- **Name of the color** in a message, when you pick it with the eyedropper or from a palette.
+- **Confirmation sounds**: an action that worked, one that cannot be done, a recognized gesture.
+- **Motion filter for all brushes**, with how much expression to keep, and **stroke start** from the average of the first points, for a tip that shakes as it lands.
+- **Tolerant touch** in menus: the first point touched is what counts, and a finger that slips or a repeated tap does not trigger anything else.
+- **Keyboard**: F6 goes from the canvas to the buttons and back; there Tab and the arrows move through the controls and adjust the sliders.
+- **Move up and down** in the layer options, with one-finger controls on, and in the palette menu.
 
-### Cambiato
-- I cursori delle componenti di colore, a voce, si chiamano per intero: Tinta, Saturazione, Luminosità, Rosso, Verde, Blu.
+### Changed
+- Screen readers now say the color components in full: Hue, Saturation, Brightness, Red, Green, Blue.
 
-### Problemi risolti
-- Aprendo il pannello dei colori l'interfaccia poteva fermarsi per un momento: il disco ora si calcola molto più in fretta.
+### Fixed
+- Opening the color panel could freeze the interface for a moment: the disc is now computed much faster.
 
 ## 0.12 - 2026-12-27
 
-### Novità
-- **Grana che scorre sotto la punta**: si sceglie quanto il pennello se la trascina dietro, dalla carta ferma alla trama che si striscia, e se parte da un punto diverso a ogni timbro, a ogni tratto o mai. Può anche **crescere con la dimensione** del pennello.
-- **Fine del tratto visibile mentre si disegna**, non solo alzando la penna. Si accende per ogni pennello, nella scheda Estremità.
-- **Pressione graduale**: il tratto si ingrossa a poco a poco invece di seguire subito la mano.
-- **Soglia di trasparenza**: dove il tratto copre abbastanza è pieno, il resto sparisce. Vale anche per la gomma.
-- **Mescola per luminosità**: i colori si uniscono come luci, e tra due tinte lontane non passa il grigio.
-- **Limiti di opacità** e **forza dello sfumino** per ogni pennello.
-- **Punta dritta rispetto allo schermo** anche girando la tela, e **larghezza casuale** dei timbri.
-- **Anteprima con un timbro solo**, e della dimensione voluta, per riconoscere i pennelli che hanno una figura.
-- **Due pennelli nuovi**: Pixel e Carbone strisciato.
-- **Pennelli e tavolozze verso altre app**: portati fuori dal pannello, di lato o oltre il bordo della finestra, diventano un file `.probrush` o `.ase`.
-- **Trasforma, riempire la tela**: con l'aggancio acceso il pulsante Adatta copre tutta la tela invece di starci dentro.
-- **Trasforma in un passo solo**, dalle impostazioni: dopo la conferma Annulla toglie l'intera trasformazione.
+### Added
+- **Grain that slides under the tip**: choose how much the brush drags it along, from still paper to a smeared texture, and whether it starts from a different point at every stamp, at every stroke or never. It can also **grow with the size** of the brush.
+- **Stroke end visible while drawing**, not only when lifting the pen. Turn it on for each brush, in the Taper tab.
+- **Gradual pressure**: the stroke thickens little by little instead of following the hand at once.
+- **Transparency threshold**: where the stroke covers enough it is solid, the rest disappears. It also applies to the eraser.
+- **Mix by luminance**: colors join like lights, with no gray between two distant tints.
+- **Opacity limits** and **smudge strength** for each brush.
+- **Tip upright relative to the screen** even when the canvas is rotated, and **random width** of the stamps.
+- **Preview with a single stamp**, and at the size you want, to recognize brushes that have a figure.
+- **Two new brushes**: Pixel and Dragged charcoal.
+- **Brushes and palettes to other apps**: dragged out of the panel, side by side or past the edge of the window, they become a `.probrush` or `.ase` file.
+- **Transform, fill the canvas**: with snapping on, the Fit button covers the whole canvas instead of fitting inside it.
+- **Transform in a single step**, from the settings: after confirming, Undo removes the whole transformation.
 
-### Cambiato
-- I file `.brush` portano anche i limiti di opacità, la fine visibile mentre si disegna e la pressione graduale.
+### Changed
+- `.brush` files also bring opacity limits, the end visible while drawing and gradual pressure.
 
-### Problemi risolti
-- Nei `.brush` la grana che scorre solo in parte diventava ferma o del tutto trascinata: ora mantiene la misura scelta dall'autore.
+### Fixed
+- In `.brush` files, grain that slides only partly became still or fully dragged: now it keeps the amount chosen by its author.
 
 ## 0.11 - 2026-12-27
 
-### Novità
-- **Pennelli da provare prima di salvarli**: con l'editor aperto si disegna sulla tela con il pennello che si sta ritoccando, con la sua dimensione e la sua opacità.
-- **Foglio di prova** nell'editor dei pennelli: i tratti fatti lì si ridisegnano a ogni ritocco e non toccano il disegno. Si può ingrandire.
-- **Anteprime del colore bagnato e dello sfumino**: il tratto attraversa del colore già steso, e si vede come lo trascina.
-- **Pressione in punta**: alle estremità del tratto è come premere sempre meno, e cambia tutto ciò che il pennello lega alla pressione. C'è anche per il dito, e si legge dai file `.brush`.
-- **Tavolozze da riordinare** trascinandole, e da duplicare.
-- **Colori da spostare** dentro la tavolozza o in un'altra, tenendoli premuti; dallo stesso menu si sostituiscono con il colore attuale, si rinominano e si tolgono.
-- **Tavolozze con i nomi**: ogni colore è una scheda con il suo nome, dato da ProDraw o scelto da te. I nomi si leggono dai file `.ase`, `.aco` e `.gpl` e finiscono nelle tavolozze condivise.
+### Added
+- **Try brushes before saving them**: with the editor open you draw on the canvas with the brush you are adjusting, with its own size and opacity.
+- **Test sheet** in the brush editor: strokes made there are redrawn at every adjustment and do not touch the drawing. It can be enlarged.
+- **Previews for wet paint and smudge**: the stroke crosses some color already laid down, so you can see how it drags it.
+- **Tip pressure**: at the ends of the stroke it is like pressing less and less, and everything the brush ties to pressure changes. It is there for fingers too, and is read from `.brush` files.
+- **Reorder palettes** by dragging them, and duplicate them.
+- **Move colors** within a palette or to another one, by holding them; from the same menu you can replace them with the current color, rename and remove them.
+- **Palettes with names**: every color is a card with its name, given by ProDraw or chosen by you. Names are read from `.ase`, `.aco` and `.gpl` files and are kept in shared palettes.
 
-### Cambiato
-- Tenere premuto un colore di una tavolozza apre un menu, invece di toglierlo subito.
+### Changed
+- Holding a color in a palette opens a menu, instead of removing it at once.
 
-### Problemi risolti
-- Aprendo i colori o un altro pannello mentre si modificava un pennello, i ritocchi andavano persi: ora si ritrova l'editor com'era.
+### Fixed
+- Opening the colors or another panel while editing a brush lost the adjustments: now the editor is as you left it.
 
 ## 0.10 - 2026-12-27
 
-### Novità
-- **Colore bagnato** con attacco (quanto colore resta sulla tela), grado (quanto risalta la trama della punta), sfocatura e bagnato casuale. La sfocatura scioglie il colore già steso; sfocatura e grado valgono anche per lo sfumino.
-- **Due pennelli nuovi**: Olio grezzo e Bagnato su bagnato.
-- **Spaziatura e numero di timbri casuali**, e spaziatura che cambia con la velocità.
-- **Profondità della grana** casuale, con un minimo, e grana che si riempie premendo o inclinando la penna.
-- **Pressione e inclinazione sul flusso**, tenendo conto di quanti timbri si sovrappongono: a metà pressione il tratto copre a metà.
-- **Filtro del movimento**: toglie i tremolii allo stesso modo a ogni velocità, e un cursore ne lascia tornare una parte.
-- **Estremità diverse per il dito**, e punta da sottile a tozza.
-- **Texture ripetibili** da una foto: i bordi si fondono o si specchiano, la luce si uniforma e l'anteprima mostra la ripetizione.
-- **Foto dell'autore** su pennelli e disegni. Si legge anche dai `.brushset`.
-- **Contorno sotto la penna** scelto per ogni pennello.
-- I file `.brush` e `.brushset` portano anche le estremità per il dito, il filtro del movimento, la sfocatura e le altre regolazioni nuove.
+### Added
+- **Wet paint** with attack (how much color stays on the canvas), grade (how much the texture of the tip stands out), blur and random wetness. Blur melts the color already laid down; blur and grade also apply to the smudge tool.
+- **Two new brushes**: Raw oil and Wet on wet.
+- **Random spacing and number of stamps**, and spacing that changes with speed.
+- **Grain depth** that can be random, with a minimum, and grain that fills in as you press or tilt the pen.
+- **Pressure and tilt on flow**, taking into account how many stamps overlap: at half pressure the stroke covers half.
+- **Motion filter**: removes jitters in the same way at every speed, and a slider lets part of them back.
+- **Different tapers for the finger**, and a tip from thin to blunt.
+- **Repeating textures** from a photo: the edges are blended or mirrored, the light is evened out and the preview shows the repetition.
+- **Photo of the author** on brushes and drawings. It is also read from `.brushset` files.
+- **Outline under the pen** chosen for each brush.
+- `.brush` and `.brushset` files also bring finger tapers, the motion filter, blur and the other new settings.
 
-### Problemi risolti
-- La punta del tratto tremolava mentre si disegnava con i pennelli a flusso casuale, specchiati a caso o con la grana che segue la punta.
+### Fixed
+- The tip of the stroke flickered while drawing with brushes that have random flow, random mirroring or grain that follows the tip.
 
 ## 0.9 - 2026-12-27
 
-### Novità
-- **Pennelli da riordinare** trascinandoli, dentro la raccolta o verso un'altra. Si riordinano anche le raccolte e le librerie.
-- **Più pennelli insieme**: si scorre verso destra per sceglierli, poi si spostano, copiano, duplicano, condividono o eliminano in una volta.
-- **Librerie intere da condividere**: un solo file `.probrush` tiene raccolte, ordine e icone, e chi lo apre ritrova la libreria com'era. I file con più raccolte dentro si dividono da soli.
-- **Icone delle raccolte**, da scegliere tra una trentina.
-- **Un livello da solo**: tenendo premuto l'occhio di un livello o di un gruppo si vede solo quello, e tenendolo premuto di nuovo torna tutto com'era.
-- **Soglia del riempimento con il dito giù**: ci si ferma sulla tela con un colore in mano, si riempie, e spostandosi di lato si regola la soglia.
-- **Un pixel alla volta** in Trasforma, toccando fuori dal riquadro dalla parte in cui spostarlo. La barra dice anche la posizione.
-- **Passi di Trasforma** nella cronologia anche dopo l'uscita, uno per uno.
-- **Annulla in Fluidifica**, spinta per spinta, con i pulsanti o con i soliti gesti. Comprende il cursore e l'azzeramento.
-- **Tavolozza in vista** in tutte le schede del colore, scelta con la puntina.
+### Added
+- **Reorder brushes** by dragging them, within their set or to another one. Sets and libraries can be reordered too.
+- **Several brushes at once**: swipe right to select them, then move, copy, duplicate, share or delete them in one go.
+- **Share whole libraries**: a single `.probrush` file holds sets, order and icons, and whoever opens it finds the library as it was. Files with several sets inside are split by themselves.
+- **Icons for sets**, to choose from about thirty.
+- **One layer alone**: hold the eye of a layer or group to see only that one, and hold it again to put everything back.
+- **Fill threshold with the finger down**: pause on the canvas with a color in hand, it fills, and moving sideways adjusts the threshold.
+- **One pixel at a time** in Transform, by tapping outside the box on the side you want to move it to. The bar also tells the position.
+- **Transform steps** in the history even after you leave, one by one.
+- **Undo in Liquify**, push by push, with the buttons or the usual gestures. It includes the slider and the reset.
+- **Palette in sight** in all the color tabs, chosen with the pin.
 
-### Problemi risolti
-- Un gesto interrotto in Fluidifica lasciava la spinta fatta fino a quel momento.
-- Sul telefono il pannello dei colori copriva la tela mentre si trascinava un colore, e tagliava il bordo del disco.
+### Fixed
+- An interrupted gesture in Liquify left the push made up to that moment.
+- On phones the color panel covered the canvas while dragging a color, and cut the edge of the disc.
 
 ## 0.8 - 2026-12-27
 
-### Novità
-- **Trasforma a numeri**: larghezza, altezza e angolo si scrivono, con le proporzioni legate o libere. Si apre dal righello o toccando una maniglia.
-- **Annulla in Trasforma** un passo alla volta, con i pulsanti o con i soliti gesti, senza uscire.
-- **Riquadro da girare da solo** in Trasforma, per allinearlo a un contenuto inclinato, e da raddrizzare.
-- **Altera**: quando la griglia si ripiega si sceglie, punto per punto, se quella parte sta davanti, in mezzo o dietro.
-- **Livello dal tocco**: un tocco sulla tela sceglie il livello che c'è in quel punto, con un elenco se sono più di uno. È anche un'azione per i gesti e il menu rapido.
-- **Contagocce** su tutta l'immagine o solo sul livello attivo. Un secondo dito passa dall'uno all'altro.
-- **Ultima selezione** da riprendere, tenendo premuto Selezione o dalla sua barra.
-- **Librerie di pennelli**: se ne creano altre oltre a quella di ProDraw, e pennelli e raccolte si spostano o si copiano dall'una all'altra.
-- **Cestino dei pennelli**: quelli eliminati si recuperano entro 30 giorni.
-- **Recenti**: i pennelli si fissano in cima, si tolgono uno a uno o si svuotano tutti.
-- **Stesso pennello** su pennello, sfumino e gomma, tenendo premuta l'icona dello strumento.
-- **Colori da trascinare** dal pannello alla tela per riempire, da cronologia, tavolozze e armonie. La cronologia si può svuotare.
-- **Fluidifica**: un cursore riduce tutta la deformazione fatta, e un pulsante la azzera.
+### Added
+- **Transform by numbers**: width, height and angle can be typed, with linked or free proportions. Open it from the ruler or by tapping a handle.
+- **Undo in Transform** one step at a time, with the buttons or the usual gestures, without leaving.
+- **Box that rotates on its own** in Transform, to line it up with tilted content, and that can be straightened.
+- **Warp**: when the mesh folds over you choose, point by point, whether that part is in front, in the middle or behind.
+- **Pick a layer by touch**: a tap on the canvas chooses the layer at that point, with a list if there are several. It is also an action for gestures and the quick menu.
+- **Eyedropper** on the whole image or on the active layer only. A second finger switches between the two.
+- **Last selection** can be brought back, by holding Selection or from its bar.
+- **Brush libraries**: create others besides ProDraw's own, and move or copy brushes and sets between them.
+- **Brush trash**: deleted ones can be recovered for 30 days.
+- **Recent**: pin brushes on top, remove them one by one or clear them all.
+- **Same brush** on brush, smudge and eraser, by holding the tool's icon.
+- **Drag colors** from the panel to the canvas to fill, from history, palettes and harmonies. The history can be cleared.
+- **Liquify**: a slider reduces the whole deformation, and a button resets it.
 
-### Problemi risolti
-- In Trasforma, un secondo dito appoggiato durante il trascinamento lasciava il riquadro spostato a metà.
-- Aprire e chiudere Trasforma senza muovere nulla lasciava un passo vuoto da annullare e toglieva la selezione.
+### Fixed
+- In Transform, a second finger landing during a drag left the box moved halfway.
+- Opening and closing Transform without moving anything left an empty step to undo and removed the selection.
 
 ## 0.7 - 2026-12-27
 
-### Novità
-- **Ritaglio** con rotazione da -45° a 45° e griglia dei terzi, proporzioni bloccate (come la tela, 1:1, 5:4, 4:3, 3:2, 16:9, foglio A, o quelle attuali), scambio tra larghezza e altezza, e aggancio ai bordi e al centro della tela e dei contenuti. Dopo una rotazione “Togli gli angoli vuoti” stringe il riquadro quanto basta.
-- **Dimensione del pennello legata allo schermo**, nelle Preferenze: ingrandendo la vista il tratto resta largo uguale sotto la penna. A tela intera è la stessa di sempre.
-- **Interfaccia che sparisce mentre disegni**, dopo un tempo da scegliere. Torna poco dopo l'ultimo tratto, o subito toccando con un dito. La finestra di riferimento resta.
-- **Dita sotto la penna sospesa**: due dita dell'altra mano cambiano la dimensione, allargandosi, o l'opacità, scorrendo. Dipende dal dispositivo: alcuni non sentono le dita quando la penna è vicina.
-- **Attese** del tocco prolungato e delle forme automatiche regolabili.
-- **Contorno del pennello** nel colore scelto e, volendo, visibile anche mentre si disegna.
+### Added
+- **Crop** with rotation from -45° to 45° and a rule-of-thirds grid, locked proportions (like the canvas, 1:1, 5:4, 4:3, 3:2, 16:9, A paper, or the current ones), swapping of width and height, and snapping to the edges and center of the canvas and its content. After a rotation “Remove empty corners” tightens the box just enough.
+- **Brush size tied to the screen**, in Preferences: when you zoom in the stroke stays equally wide under the pen. With the whole canvas in view it is the same as ever.
+- **Interface that disappears while you draw**, after a time you choose. It comes back shortly after the last stroke, or at once with a finger tap. The reference window stays.
+- **Fingers under the hovering pen**: two fingers of the other hand change the size, by spreading, or the opacity, by sliding. It depends on the device: some do not sense fingers when the pen is near.
+- **Adjustable delays** for holding and for automatic shapes.
+- **Brush outline** in the chosen color and, if you like, visible while drawing too.
 
-### Problemi risolti
-- In Ritaglia, il tasto Invio tagliava anche quando si era scelto di ridimensionare il disegno.
-- Una misura non valida chiudeva il ritaglio e faceva perdere il riquadro.
+### Fixed
+- In Crop, the Enter key cut even when you had chosen to resize the drawing.
+- An invalid measure closed the crop and lost the box.
 
 ## 0.6 - 2026-12-27
 
-### Novità
-- **Bordi bruciati** nei pennelli: lungo il bordo del tratto il colore si scurisce, o si accende, con la fusione che si sceglie. Pennello nuovo: “Lavis bruciato”.
-- **Grana** dei pennelli con la sua fusione, un angolo e, se segue la punta, la rotazione con il tratto.
-- **Rotondità** della punta legata alla pressione e all'inclinazione, in un verso o nell'altro, e casuale. Come i bordi bruciati e la grana, si legge anche dai pennelli `.brush` e `.brushset`; dai `.abr` si leggono la rotondità e la fusione Sovrapponi della grana.
-- **Materiale del pennello**: sui modelli 3D un pennello può lasciare metallo e ruvidità suoi, con una grana a parte. Pennello nuovo: “Foglia d'oro”.
-- **Autore e firma del pennello**: nome, data di creazione e firma, letti anche dai pennelli importati e scritti nei `.probrush`. Un **punto di ripristino** conserva il pennello com'è, per tornarci dopo averlo ritoccato.
-- **Qualità del PDF**: Buona, Migliore o Massima (senza perdite). In CMYK resta sempre senza perdite.
-- **Retinatura nelle GIF** da accendere o spegnere.
-- **Pannello Colore staccabile**: una finestra da spostare, che resta aperta mentre si disegna.
-- **Annulla continuo**: si regolano l'attesa prima che cominci e la velocità.
-- **Aggancio** in Trasforma solo sotto una certa velocità di trascinamento.
-- **Rumore** additivo, che schiarisce soltanto, e la forma “Cumuli”.
+### Added
+- **Burnt edges** in brushes: along the edge of the stroke the color darkens, or lights up, with the blend mode you choose. New brush: “Burnt wash”.
+- **Grain** of brushes with its own blend mode, an angle and, if it follows the tip, rotation with the stroke.
+- **Roundness** of the tip driven by pressure and tilt, one way or the other, and random. Like burnt edges and grain, it is also read from `.brush` and `.brushset` files; from `.abr` files roundness and the Overlay blend of the grain are read.
+- **Brush material**: on 3D models a brush can leave its own metal and roughness, with a separate grain. New brush: “Gold leaf”.
+- **Brush author and signature**: name, creation date and signature, also read from imported brushes and written in `.probrush` files. A **restore point** keeps the brush as it is, to go back to after adjusting it.
+- **PDF quality**: Good, Better or Maximum (lossless). In CMYK it is always lossless.
+- **Dithering in GIFs** that can be turned on or off.
+- **Detachable Color panel**: a window you can move, which stays open while you draw.
+- **Continuous undo**: adjust the delay before it starts and its speed.
+- **Snapping** in Transform only below a certain dragging speed.
+- **Noise** that is additive, which only lightens, and the “Billows” shape.
 
-### Problemi risolti
-- Annullando il primo tratto con un materiale restava un livello “Materiale” vuoto.
-- Nel Rumore, “Creste” disegnava solchi: ora fa creste, e i solchi si chiamano “Cumuli”.
+### Fixed
+- Undoing the first stroke with a material left an empty “Material” layer.
+- In Noise, “Ridges” drew grooves: now it makes ridges, and the grooves are called “Billows”.
 
 ## 0.5 - 2026-12-26
 
-### Novità
-- **Colore secondario**: si sceglie nel pannello Colore, accanto al principale, e i due si scambiano con un tocco.
-- **Colore che segue la penna**: premendo o inclinando, un pennello può cambiare tonalità, saturazione e luminosità, o passare al colore secondario. Il secondario può entrare anche a caso, a ogni timbro o a ogni tratto. Due pennelli nuovi per provarlo: “Due tinte” e “Matita bicolore”. Queste impostazioni si leggono anche dai pennelli `.brush`, `.brushset` e `.abr`.
-- **Trasforma** si aggancia ai bordi e ai centri della tela e degli altri livelli, spostando e ridimensionando, con righe che mostrano l'allineamento. La distanza si regola, e gli scatti di 15° nella rotazione si accendono a parte.
-- **Istogramma** nelle Curve, dei tre canali insieme o di uno solo.
-- **Rumore** a colori, con ottave e turbolenza regolabili.
-- **Velo della selezione**: si sceglie quanto si vede fuori dalla parte selezionata, dalla barra della selezione o dalle preferenze.
+### Added
+- **Secondary color**: choose it in the Color panel, next to the main one, and swap the two with a tap.
+- **Color that follows the pen**: by pressing or tilting, a brush can change hue, saturation and brightness, or move to the secondary color. The secondary can also come in at random, at every stamp or every stroke. Two new brushes to try it: “Two tones” and “Two-color pencil”. These settings are also read from `.brush`, `.brushset` and `.abr` files.
+- **Transform** snaps to the edges and centers of the canvas and of the other layers, when moving and resizing, with lines showing the alignment. The distance is adjustable, and 15° steps for rotation are turned on separately.
+- **Histogram** in Curves, of the three channels together or of one only.
+- **Noise** in color, with adjustable octaves and turbulence.
+- **Selection veil**: choose how much you see outside the selected part, from the selection bar or in Preferences.
 
-### Problemi risolti
-- Con i pennelli che cambiano colore a ogni tratto, la punta del tratto poteva mostrare per un attimo un altro colore.
-- Il contorno della selezione mancava su alcuni lati.
+### Fixed
+- With brushes that change color at every stroke, the tip of the stroke could show another color for a moment.
+- The selection outline was missing on some sides.
 
 ## 0.4 - 2026-12-26
 
-### Novità
-- **Curva di pressione** della penna da modellare per punti, con un foglietto per provarla; il cursore di sensibilità resta per le regolazioni veloci.
-- **Più disegni insieme**: dalla selezione della galleria si condividono o si salvano in PNG, JPEG, PSD, OpenRaster, TIFF e PDF, oppure in un solo PDF. I modelli 3D escono in GLB.
-- **Mappa sfumatura personale**: fino a dieci colori da spostare sulla striscia, con sfumature da salvare.
-- **Più menu rapidi**, fino a dodici, con un nome; si cambia dal menu stesso o con l'azione “Menu rapido successivo”.
-- **Tratto assistito per livello**: guide e simmetria si accendono e si spengono su ogni livello.
-- **Tavolozza dalla fotocamera**: uno scatto diventa una tavolozza.
-- **Fluidifica**: Distorsione rende la spinta irregolare, Inerzia la fa continuare dopo aver alzato la penna.
-- **Altera** con griglia 3 × 3, 5 × 5 o 7 × 7.
-- **Texture separate** dei modelli 3D: per ogni parte colore, metallo, ruvidità e, se ci sono, rilievo e ombre.
-- **HEVC** per video e time-lapse, dove il dispositivo lo permette.
+### Added
+- **Pressure curve** of the pen that can be shaped by points, with a small sheet to try it; the sensitivity slider remains for quick adjustments.
+- **Several drawings at once**: from the gallery selection you can share or save them as PNG, JPEG, PSD, OpenRaster, TIFF and PDF, or in a single PDF. 3D models are exported as GLB.
+- **Custom gradient map**: up to ten colors to move along the strip, with gradients you can save.
+- **More quick menus**, up to twelve, each with a name; switch from the menu itself or with the “Next quick menu” action.
+- **Assisted drawing per layer**: guides and symmetry turn on and off on each layer.
+- **Palette from the camera**: a shot becomes a palette.
+- **Liquify**: Distortion makes the push irregular, Momentum keeps it going after you lift the pen.
+- **Warp** with a 3 × 3, 5 × 5 or 7 × 7 mesh.
+- **Separate textures** of 3D models: for each part color, metal, roughness and, if present, relief and shadows.
+- **HEVC** for videos and time-lapses, where the device allows it.
 
-### Problemi risolti
-- Le impostazioni della schermata iniziale e il riquadro delle novità comparivano di colpo: ora hanno la stessa animazione dei pannelli.
-- In Altera i punti della griglia stanno sul disegno, e spostarne uno muove solo le caselle vicine.
-- Nelle curve le maniglie agli angoli si vedevano a metà.
-- Il tasto Indietro durante un'esportazione lunga chiudeva l'app: ora la interrompe.
+### Fixed
+- The home screen settings and the what's new card popped up abruptly: now they have the same animation as the panels.
+- In Warp the points of the mesh lie on the drawing, and moving one only moves the cells around it.
+- In curves the handles at the corners were half hidden.
+- The Back button during a long export closed the app: now it cancels the export.
 
 ## 0.3 - 2026-12-26
 
-### Novità
-- **Galleria**: tenere premuto un disegno lo seleziona, il menu resta nei tre puntini; anteprima a tutto schermo con zoom; logo e versione in alto a sinistra.
-- **Apri con e Condividi**: immagini, PSD, PDF, video, modelli 3D, pennelli e tavolozze arrivano dalle altre app, nel disegno aperto o in uno nuovo.
-- **Foto** scattate direttamente su un livello.
-- **Misure memorizzate** sulla barra laterale, per ogni pennello, e **formati di tela** da salvare con un nome.
-- **Testo** sottolineato, solo contorno, verticale e giustificato.
-- **Ricolora**: un tocco cambia colore a una zona o a tutte quelle dello stesso colore.
-- **Fluidifica**: nuovi modi Cristalli e Bordo.
-- **Esportazione**: livelli come PNG separati, video WebM con sfondo trasparente, qualità regolabile per i video e per la registrazione del time-lapse (fino a 4K).
-- **Firma** da inserire in un livello e **autore** scritto nelle informazioni di PNG, JPEG, TIFF e PDF.
-- **Schermo esterno**: la tela intera, senza menu, su un monitor o una TV.
-- **Widget** con l'ultimo disegno, per riaprirlo con un tocco.
+### Added
+- **Gallery**: holding a drawing selects it, the menu stays in the three dots; full-screen preview with zoom; logo and version at the top left.
+- **Open with and Share**: images, PSD, PDF, videos, 3D models, brushes and palettes arrive from other apps, in the open drawing or in a new one.
+- **Photos** taken straight onto a layer.
+- **Stored sizes** on the sidebar, for each brush, and **canvas formats** you can save with a name.
+- **Text** underlined, outline only, vertical and justified.
+- **Recolor**: a tap changes the color of one area or of all those with the same color.
+- **Liquify**: new Crystals and Edge modes.
+- **Export**: layers as separate PNGs, WebM video with a transparent background, adjustable quality for videos and for the time-lapse recording (up to 4K).
+- **Signature** to insert on a layer and **author** written in the metadata of PNG, JPEG, TIFF and PDF.
+- **External display**: the whole canvas, without menus, on a monitor or TV.
+- **Widget** with the last drawing, to reopen it with a tap.
 
-### Problemi risolti
-- Le impostazioni della schermata iniziale si chiudono anche toccando fuori dal riquadro.
-- Scrivendo in fretta un testo su una tela grande il disegno restava indietro, e il campo poteva tornare a un testo vecchio.
+### Fixed
+- The home screen settings also close when tapping outside the box.
+- Typing text quickly on a large canvas left the drawing behind, and the field could go back to an old text.
 
 ## 0.2 - 2026-12-26
 
-### Novità
-- **Assistente pagine** per fumetti e quaderni: ogni livello o gruppo è una pagina, con una pagina fissa sotto o sopra a tutte. Si esporta in un PDF di più pagine (anche CMYK) o in un archivio di PNG, e si importano i PDF.
-- **Video nell'animazione**: scegli il pezzo, i fotogrammi al secondo e se metterli nel disegno aperto o in uno nuovo.
-- **Modelli 3D animati**: le animazioni di glTF, GLB e USDZ (nodi, scheletri, forme) si riproducono e si possono fermare per dipingere in posa; anche i modelli fermi si muovono con giri e oscillazioni. Si esporta in MP4, GIF o PNG animato.
-- **Luci e ambienti 3D**: fino a sei luci regolabili per posizione, colore e intensità, disposizioni pronte e otto ambienti.
-- **Una texture per ogni parte** di un modello, ognuna con i suoi livelli; le parti si possono nascondere.
-- **Trascinamento tra app**: file da lasciare nella galleria o in un disegno; disegni, livelli e formati da portare fuori.
-- I modelli USDZ con più versioni chiedono quale aprire; rilievo e ombre dei materiali si vedono e si riesportano.
-- Riquadro con le novità al primo avvio dopo un aggiornamento, sempre disponibile dalle informazioni.
+### Added
+- **Page assistant** for comics and notebooks: each layer or group is a page, with one fixed page below or above all of them. It exports to a multi-page PDF (CMYK too) or an archive of PNGs, and imports PDFs.
+- **Video in animation**: choose the clip, the frames per second and whether to put them in the open drawing or in a new one.
+- **Animated 3D models**: glTF, GLB and USDZ animations (nodes, skeletons, shapes) play and can be paused to paint in a pose; still models move too, with turns and swings. Export to MP4, GIF or animated PNG.
+- **3D lights and environments**: up to six lights with adjustable position, color and intensity, ready-made setups and eight environments.
+- **A texture for each part** of a model, each with its own layers; parts can be hidden.
+- **Drag between apps**: files to drop in the gallery or in a drawing; drawings, layers and formats to take out.
+- USDZ models with several versions ask which one to open; relief and shadows of the materials are shown and exported again.
+- A card with the news at the first start after an update, always available from the information page.
 
-### Problemi risolti
-- I modelli USDZ con materiali MaterialX si aprivano senza colori.
-- L'icona delle impostazioni sembrava un sole: ora è un ingranaggio.
-- Le immagini importate si dividono in riquadri molto più in fretta.
+### Fixed
+- USDZ models with MaterialX materials opened without colors.
+- The settings icon looked like a sun: now it is a gear.
+- Imported images are split into tiles much faster.
 
 ## 0.1 - 2026-12-26
 
-Prima versione di prova.
+First trial version.
 
-### Novità
-- **Disegno**: 41 pennelli modificabili, pennelli doppi, sfumino, gomma, stabilizzazione, forme automatiche ritoccabili, pressione e inclinazione della penna, il palmo non lascia segni.
-- **Livelli**: gruppi, maschere, ritaglio, metodi di fusione, livelli privati e bloccati, trascinamento tra disegni.
-- **Selezioni, trasformazioni, testo** modificabile e **regolazioni**, anche a pennellate: curve, sfocature, fluidifica, clona e altre.
-- **Colore**: disco, valori, armonie, tavolozze, sRGB, Display P3 e CMYK con profili ICC, 8 o 16 bit per canale.
-- **Animazione e time-lapse**, esportati come video, GIF o PNG animato.
-- **Modelli 3D** (OBJ, glTF, GLB, USDZ): si dipingono colore, metallo e ruvidità direttamente sulla superficie, si usano selezioni, testo e trasformazioni e si guardano nella stanza in realtà aumentata.
-- **Importa** pennelli `.brush`, `.brushset` e `.abr`, tavolozze, caratteri, PSD e OpenRaster.
-- Gesti, menu rapido e scorciatoie da tastiera personalizzabili.
+### Added
+- **Drawing**: 41 editable brushes, dual brushes, smudge, eraser, stabilization, automatic shapes you can adjust, pen pressure and tilt, and the palm leaves no marks.
+- **Layers**: groups, masks, clipping, blend modes, private and locked layers, dragging between drawings.
+- **Selections, transformations, editable text** and **adjustments**, also by brush: curves, blurs, liquify, clone and more.
+- **Color**: disc, values, harmonies, palettes, sRGB, Display P3 and CMYK with ICC profiles, 8 or 16 bits per channel.
+- **Animation and time-lapse**, exported as video, GIF or animated PNG.
+- **3D models** (OBJ, glTF, GLB, USDZ): paint color, metal and roughness straight onto the surface, use selections, text and transformations, and look at them in your room in augmented reality.
+- **Import** of `.brush`, `.brushset` and `.abr` brushes, palettes, fonts, PSD and OpenRaster.
+- Customizable gestures, quick menu and keyboard shortcuts.

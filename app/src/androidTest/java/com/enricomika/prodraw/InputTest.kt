@@ -1,5 +1,6 @@
 package com.enricomika.prodraw
 
+import com.enricomika.prodraw.engine.V
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -279,4 +280,41 @@ class InputTest {
         val k = Math.cos(Math.toRadians(30.0)); val s = Math.sin(Math.toRadians(30.0)); for (d in listOf(-150, 0, 150)) assertTrue("$d", dark(b.getPixel((500 + d * k).toInt(), (500 + d * s).toInt()))); assertFalse(dark(b.getPixel(350, 500))); assertFalse(dark(b.getPixel(650, 500)))
         ui { ed.undo() }; idle(); assertTrue(dark(picture().getPixel(350, 500)))
         ui { ed.startCrop(); ed.turnCrop(-20f); ed.cropInside(); ed.endCrop(true) }; idle(); assertTrue(app.engine.state.value.doc!!.w in 700..850) }
+
+    private val mm = ins.targetContext.resources.displayMetrics.xdpi / 25.4f
+    /** Due polpastrelli dell'altra mano, lontani dalla penna e distinti fra loro. */
+    private fun twoTips() = F(0, 200f + 30 * mm, 300f + 45 * mm) to F(1, 200f + 48 * mm, 300f + 40 * mm)
+    private fun tapTwo(t: Long, a: F, b: F) { send(D, 0, t, a); send(PD, 1, t + 15, a, b); send(PU, 1, t + 80, a, b); send(U, 0, t + 90, a); idle() }
+
+    @Test fun undoRightAfterThePen() { val (a, b) = twoTips()
+        // La penna sta a x 200, così anche su uno schermo piccolo c'è posto per le dita.
+        fun dot(t: Long) { val p = pen(200f, 260f); send(D, 0, t, p); for (i in 1..8) { p.y += 5f; send(M, 0, t + i * 8, p) }; send(U, 0, t + 80, p); idle() }
+        dot(0); assertTrue(undoable); tapTwo(130, a, b); assertFalse("50 ms dopo la penna", undoable)
+        // Anche se la penna resta sospesa lì vicino e continua a farsi sentire.
+        dot(1000); assertTrue(undoable); ui { ed.prefs = ed.prefs.copy(hoverTune = false) }; send(D, 0, 1200, a); hover(200f, 300f); send(PD, 1, 1215, a, b); hover(201f, 300f); send(PU, 1, 1280, a, b); send(U, 0, 1290, a); idle(); assertFalse("con la penna sospesa", undoable)
+        // Tre dita, sempre subito: ripete.
+        val c = F(2, 200f + 66 * mm, 300f + 42 * mm); dot(2000); tapTwo(2130, a, b); assertFalse(undoable); send(D, 0, 2300, a); send(PD, 1, 2310, a, b); send(PD, 2, 2320, a, b, c); send(PU, 2, 2380, a, b, c); send(PU, 1, 2385, a, b); send(U, 0, 2390, a); idle(); assertTrue("ripete", undoable) }
+    private fun hover(x: Float, y: Float) { val e = MotionEvent.obtain(t0, SystemClock.uptimeMillis(), MotionEvent.ACTION_HOVER_MOVE, 1, arrayOf(MotionEvent.PointerProperties().apply { id = 9; toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y }), 0, 0, 1f, 1f, 0, 0, 0x4002, 0); ui { tc.onHover(e) }; e.recycle() }
+
+    @Test fun palmRightAfterThePenStillDoesNothing() { val (a, b) = twoTips()
+        fun dot(t: Long) { val p = pen(200f, 260f); send(D, 0, t, p); for (i in 1..8) { p.y += 5f; send(M, 0, t + i * 8, p) }; send(U, 0, t + 80, p); idle() }
+        dot(0); tapTwo(130, F(0, 200f + 10 * mm, 300f + 5 * mm), F(1, 200f + 30 * mm, 300f + 5 * mm)); assertTrue("troppo vicino alla penna", undoable)
+        dot(1000); tapTwo(1130, a, F(1, a.x + 6 * mm, a.y)); assertTrue("contatti fitti", undoable); dot(2000); tapTwo(2130, F(0, a.x, a.y, major = 18 * mm), b); assertTrue("contatto largo", undoable)
+        // Appoggiate a lungo, o mosse: non è un tocco, e tenerle ferme non annulla a raffica.
+        val n = painted; dot(3000); send(D, 0, 3130, a); send(PD, 1, 3140, a, b); Thread.sleep(900); send(PU, 1, 4100, a, b); send(U, 0, 4110, a); idle(); assertTrue(undoable); assertEquals(n, painted)
+        dot(5000); val v = ed.view; val (c, d) = twoTips(); send(D, 0, 5130, c); send(PD, 1, 5140, c, d); for (i in 1..6) { c.y += 8f; d.y += 8f; send(M, 0, 5140 + i * 8L, c, d) }; send(PU, 1, 5200, c, d); send(U, 0, 5205, c); idle(); assertEquals("la mano che si sposta non muove la tela", v, ed.view); assertTrue(undoable) }
+
+    /** Con la penna sospesa due dita ferme annullano, invece di aspettare che la penna si allontani. */
+    @Test fun twoFingersTapUnderTheHoveringPen() { val (a, b) = twoTips(); val p = pen(200f, 260f); send(D, 0, 0, p); for (i in 1..8) { p.y += 5f; send(M, 0, i * 8L, p) }; send(U, 0, 80, p); idle(); assertTrue(undoable); ui { ed.prefs = ed.prefs.copy(hoverTune = true) }; val w = ed.brushWidth
+        t0 = SystemClock.uptimeMillis(); hover(200f, 300f); tapTwo(20, a, b); assertFalse(undoable); assertEquals(w, ed.brushWidth, 0f) }
+
+    @Test fun twoFingersMoveTheTransformedDrawing() { penStroke(0, 500f); ui { ed.prefs = ed.prefs.copy(pinchBox = true, snap = false, snapTurn = false); ed.startTransform(emptyList()) }; val end = SystemClock.uptimeMillis() + 20_000; while (ed.box == null && SystemClock.uptimeMillis() < end) Thread.sleep(30); val b0 = ed.box!!; val v = ed.view
+        // Le dita si allontanano del doppio attorno al centro, girano di un quarto e scendono di 100.
+        fun pinch(t: Long) { val a = F(0, 400f, 500f); val b = F(1, 600f, 500f); send(D, 0, t, a); send(PD, 1, t + 10, a, b); for (i in 0..40) { val k = i / 40f; val r = 100 + 100 * k; val g = (Math.PI / 2 * k).toFloat(); val y = 500 + 100 * k; a.x = 500 - r * kotlin.math.cos(g); a.y = y - r * kotlin.math.sin(g); b.x = 500 + r * kotlin.math.cos(g); b.y = y + r * kotlin.math.sin(g); send(M, 0, t + 10 + i * 12L, a, b) }; send(PU, 1, t + 520, a, b); send(U, 0, t + 530, a); idle() }
+        pinch(1000); val b1 = ed.box!!; assertEquals("la tela resta ferma", v, ed.view); assertEquals(2f, b1.width / b0.width, .3f); assertEquals(Math.PI / 2, b1.angle - b0.angle.toDouble(), .2); // Il punto sotto le dita resta sotto le dita.
+        val c0 = v.toCanvas(500f, 500f); val z = b1.width / b0.width; val g1 = b1.angle - b0.angle; val o = (b0.center - c0) * z; val want = v.toCanvas(500f, 600f) + V(o.x * kotlin.math.cos(g1) - o.y * kotlin.math.sin(g1), o.x * kotlin.math.sin(g1) + o.y * kotlin.math.cos(g1)); assertTrue("$want ${b1.center}", (want - b1.center).len < 40f)
+        assertTrue(ed.boxUndo); val a = F(0, 300f, 300f); val b = F(1, 500f, 300f); tapTwo(3000, a, b); assertEquals("due dita ferme annullano il gesto intero", b0, ed.box); ui { ed.redo() }; assertEquals(b1, ed.box)
+        // Se le dita erano il palmo, all'arrivo della penna torna com'era.
+        val c = F(0, 400f, 500f); val d = F(1, 600f, 500f); send(D, 0, 5000, c); send(PD, 1, 5010, c, d); for (i in 1..10) { c.x -= 12f; send(M, 0, 5010 + i * 12L, c, d) }; assertNotEquals(b1, ed.box); val p = pen(900f, 900f); send(PD, 2, 5200, c, d, p); send(PU, 2, 5210, c, d, p); send(PU, 1, 5220, c, d); send(U, 0, 5230, c); idle(); assertTrue(ed.box!!.quad.indices.all { (ed.box!!.quad[it] - b1.quad[it]).len < 1.5f })
+        ui { ed.prefs = ed.prefs.copy(pinchBox = false) }; val b2 = ed.box; pinch(8000); assertEquals("spento, si muove la tela", b2, ed.box); assertNotEquals(v, ed.view); ui { ed.prefs = ed.prefs.copy(pinchBox = true); ed.endTransform(false) }; idle() }
 }

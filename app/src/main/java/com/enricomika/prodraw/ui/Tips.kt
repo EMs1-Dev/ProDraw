@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.TipHit
@@ -42,20 +43,20 @@ import java.io.File
 @Composable
 internal fun TipPicker(ed: Editor, title: String, items: Map<String, String>, cur: String, on: (String) -> Unit, import: () -> Unit) {
     val grain = items === Textures.grains; var query by rememberSaveable(title) { mutableStateOf<String?>(null) }; val q = query
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Label(title) }; PillButton(Icons.Search, if (grain) "Cerca una grana" else "Cerca una punta", q != null, size = 38.dp) { query = if (q == null) "" else null } }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Label(title) }; PillButton(Icons.Search, if (grain) tr("Cerca una grana") else tr("Cerca una punta"), q != null, size = 38.dp) { query = if (q == null) "" else null } }
     if (q == null) return FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((k, v) in items) Chip(v, cur == k) { on(k) }
-        Chip(if (cur.startsWith("file:")) "Tua immagine" else "Da immagine", cur.startsWith("file:"), Icons.Image, onClick = import) }
+        for ((k, v) in items) Chip(tr(v), cur == k) { on(k) }
+        Chip(if (cur.startsWith("file:")) tr("Tua immagine") else tr("Da immagine"), cur.startsWith("file:"), Icons.Image, onClick = import) }
     val keys = androidx.compose.ui.platform.LocalFocusManager.current
     val find = remember { FocusRequester() }
-    OutlinedTextField(q, { query = it }, Modifier.fillMaxWidth().focusRequester(find), placeholder = { Text("Nome, o pennello che la usa") }, singleLine = true, shape = CircleShape, leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp)) })
+    OutlinedTextField(q, { query = it }, Modifier.fillMaxWidth().focusRequester(find), placeholder = { Text(tr("Nome, o pennello che la usa")) }, singleLine = true, shape = CircleShape, leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp)) })
     LaunchedEffect(Unit) { runCatching { find.requestFocus() } }
     // Chiusa la ricerca la tastiera non serve più: da sola a volte resta aperta.
     val board = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current; DisposableEffect(Unit) { onDispose { board?.hide() } }
     val hits = remember(q, ed.library) { tipHits(items, ed.library, q) { b -> if (grain) listOf(b.grain, b.sheen, b.burr) else listOf(b.shape) } }
-    if (hits.isEmpty()) Text("Nessun risultato", Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim)
+    if (hits.isEmpty()) Text(tr("Nessun risultato"), Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, color = skin.dim)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (h in hits.take(MOST)) key(h.key) { Tile(ed, h, grain, h.key == cur) { keys.clearFocus(); on(h.key) } } }
-    if (hits.size > MOST) Text("E altre ${hits.size - MOST}: scrivi qualcosa di più preciso.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
+    if (hits.size > MOST) Text(tr("E altre %1: scrivi qualcosa di più preciso.", hits.size - MOST), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
 }
 private const val MOST = 40
 
@@ -68,7 +69,7 @@ private suspend fun ready(ed: Editor, k: String, grain: Boolean) { val id = (if 
 private fun Tile(ed: Editor, h: TipHit, grain: Boolean, sel: Boolean, pick: () -> Unit) { val id = (if (grain) "g" else "s") + h.key; val s = skin; val r = RoundedCornerShape(18.dp)
     LaunchedEffect(id) { ready(ed, h.key, grain) }
     Column(Modifier.width(84.dp).clip(r).background(if (sel) s.accent.copy(alpha = .24f) else s.raised).border(if (sel) 2.dp else if (s.strong) 1.dp else 0.dp, if (sel) s.accent else if (s.strong) s.line else Color.Transparent, r).clickable(role = Role.Button, onClick = pick)
-        .semantics(true) { chosen(sel); if (h.brushes.isNotEmpty()) contentDescription = "${h.name}, usata da ${h.brushes.take(3).joinToString()}" }.padding(6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+        .semantics(true) { chosen(sel); if (h.brushes.isNotEmpty()) contentDescription = tr("%1, usata da %2", h.name, h.brushes.take(3).joinToString()) }.padding(6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         Box(Modifier.size(56.dp), Alignment.Center) { thumbs[id]?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), colorFilter = ColorFilter.tint(s.text)) } }
         Text(h.name, fontSize = 12.sp, maxLines = 2, minLines = 2, lineHeight = 14.sp, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) } }
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.engine.Curve
 import com.enricomika.prodraw.engine.hsvToRgb
@@ -54,11 +55,11 @@ fun GradientEditor(ed: Editor) { val stops = ed.gradient; val cur by rememberUpd
     fun brush(s: List<Pair<Float, Int>>) = Brush.horizontalGradient((0..32).map { show(Curve.colorAt(s, it / 32f)) })
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { val mine = ed.myGradients
         for (g in mine + Editor.gradients) Column(horizontalAlignment = Alignment.CenterHorizontally) { val on = g.stops == stops; val own = g in mine
-            Canvas(Modifier.size(72.dp, 36.dp).clip(RoundedCornerShape(18.dp)).border(if (on) 2.5.dp else 1.dp, if (on) accent else skin.line, RoundedCornerShape(18.dp)).combinedClickable(onLongClickLabel = if (own) "Elimina la sfumatura" else null, onLongClick = if (own) ({ ed.dropGradient(g) }) else null) { sel = -1; ed.chooseGradient(g.stops) }.semantics { contentDescription = "Sfumatura ${g.name}"; chosen(on) }) { drawRect(brush(g.stops)) }
-            Text(g.name, Modifier.clearAndSetSemantics { }, fontSize = 11.sp, color = skin.dim) } }
+            Canvas(Modifier.size(72.dp, 36.dp).clip(RoundedCornerShape(18.dp)).border(if (on) 2.5.dp else 1.dp, if (on) accent else skin.line, RoundedCornerShape(18.dp)).combinedClickable(onLongClickLabel = if (own) tr("Elimina la sfumatura") else null, onLongClick = if (own) ({ ed.dropGradient(g) }) else null) { sel = -1; ed.chooseGradient(g.stops) }.semantics { contentDescription = tr("Sfumatura %1", com.enricomika.prodraw.brush.shown(g.name)); chosen(on) }) { drawRect(brush(g.stops)) }
+            Text(com.enricomika.prodraw.brush.shown(g.name), Modifier.clearAndSetSemantics { }, fontSize = 11.sp, color = skin.dim) } }
     var hit by remember { mutableStateOf(-1) }
-    Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "Colori della sfumatura"; stateDescription = stops.joinToString(", ") { com.enricomika.prodraw.io.Tints.name(it.second) }
-        customActions = stops.mapIndexed { i, (x, c) -> act("Modifica ${com.enricomika.prodraw.io.Tints.name(c)}, al ${Math.round(x * 100)}%") { sel = i } } + listOfNotNull(act("Aggiungi un colore a metà") { ed.chooseGradient(cur + (.5f to Curve.colorAt(cur, .5f))); sel = cur.size }.takeIf { stops.size < 10 }) }.track(onStart = { p, s -> val pad = s.height / 2f; val x = ((p.x - pad) / (s.width - s.height)).coerceIn(0f, 1f); val c = cur; val i = c.indices.minBy { abs(c[it].first - x) }
+    Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = tr("Colori della sfumatura"); stateDescription = stops.joinToString(", ") { com.enricomika.prodraw.io.Tints.name(it.second) }
+        customActions = stops.mapIndexed { i, (x, c) -> act(tr("Modifica %1, al %2%", com.enricomika.prodraw.io.Tints.name(c), Math.round(x * 100))) { sel = i } } + listOfNotNull(act(tr("Aggiungi un colore a metà")) { ed.chooseGradient(cur + (.5f to Curve.colorAt(cur, .5f))); sel = cur.size }.takeIf { stops.size < 10 }) }.track(onStart = { p, s -> val pad = s.height / 2f; val x = ((p.x - pad) / (s.width - s.height)).coerceIn(0f, 1f); val c = cur; val i = c.indices.minBy { abs(c[it].first - x) }
         hit = if (abs(c[i].first - x) * (s.width - s.height) < pad) i else if (c.size < 10) { ed.chooseGradient(c + (x to Curve.colorAt(c, x))); c.size } else -1; sel = hit }) { p, s ->
         val c = cur; if (hit !in c.indices) return@track
         if ((p.y < -s.height || p.y > s.height * 2) && c.size > 2) { val h = hit; hit = -1; sel = -1; ed.chooseGradient(c.filterIndexed { k, _ -> k != h }) }
@@ -66,12 +67,12 @@ fun GradientEditor(ed: Editor) { val stops = ed.gradient; val cur by rememberUpd
         val h = 24.dp.toPx(); val pad = size.height / 2; drawRoundRect(brush(stops), Offset(0f, pad - h / 2), Size(size.width, h), CornerRadius(h)); val w = size.width - size.height
         stops.forEachIndexed { i, (x, c) -> val o = Offset(pad + x * w, pad); if (i == sel) drawCircle(accent, 19.dp.toPx(), o); knob(o, show(c)) } }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { fun set(c: Int) = ed.chooseGradient(cur.mapIndexed { k, v -> if (k == sel) v.first to c else v })
-        if (sel in stops.indices) { Chip("Usa il colore attuale", icon = Icons.Drop) { set(ed.toShared(ed.color)) }; if (stops.size > 2) Chip("Togli", icon = Icons.Minus) { val h = sel; sel = -1; ed.chooseGradient(cur.filterIndexed { k, _ -> k != h }) } }
-        Chip("Inverti", icon = Icons.FlipH) { ed.chooseGradient(cur.map { 1 - it.first to it.second }) }
-        if (ed.myGradients.none { it.stops == stops } && Editor.gradients.none { it.stops == stops }) Chip("Salva", icon = Icons.Save) { ed.keepGradient() } }
+        if (sel in stops.indices) { Chip(tr("Usa il colore attuale"), icon = Icons.Drop) { set(ed.toShared(ed.color)) }; if (stops.size > 2) Chip(tr("Togli"), icon = Icons.Minus) { val h = sel; sel = -1; ed.chooseGradient(cur.filterIndexed { k, _ -> k != h }) } }
+        Chip(tr("Inverti"), icon = Icons.FlipH) { ed.chooseGradient(cur.map { 1 - it.first to it.second }) }
+        if (ed.myGradients.none { it.stops == stops } && Editor.gradients.none { it.stops == stops }) Chip(tr("Salva"), icon = Icons.Save) { ed.keepGradient() } }
     if (sel in stops.indices) { val c = stops[sel].second; var hsv by remember(sel) { mutableStateOf(rgbToHsv(c).toList()) }
         // Un grigio non ha una tinta: si tiene quella che c'era, così i cursori non saltano.
         if (hsvToRgb(hsv[0], hsv[1], hsv[2]) != c) hsv = rgbToHsv(c).let { n -> listOf(if (n[1] == 0f) hsv[0] else n[0], if (n[2] == 0f) hsv[1] else n[1], n[2]) }
         Bars(hsv) { h, s, v -> hsv = listOf(h, s, v); ed.chooseGradient(cur.mapIndexed { k, x -> if (k == sel) x.first to hsvToRgb(h, s, v) else x }) } }
-    else Text("Tocca la striscia per aggiungere un colore, trascinalo per spostarlo. Quelle salvate si tolgono tenendole premute.", Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
+    else Text(tr("Tocca la striscia per aggiungere un colore, trascinalo per spostarlo. Quelle salvate si tolgono tenendole premute."), Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
 }

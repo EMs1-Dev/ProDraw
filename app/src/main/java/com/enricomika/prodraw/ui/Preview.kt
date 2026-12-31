@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Editor
 import com.enricomika.prodraw.io.Artwork
 import kotlinx.coroutines.Dispatchers
@@ -57,10 +58,10 @@ fun PreviewScreen(ed: Editor, list: List<Artwork>, start: Int, close: () -> Unit
     Box(Modifier.fillMaxSize().background(Color(0xFF101013)).eatTouches()) {
         HorizontalPager(pages, Modifier.fillMaxSize(), pageSpacing = 24.dp, userScrollEnabled = !big, key = { list[it].id }) { i -> Plate(ed, list[i], i == pages.currentPage, { big = it }) { bars = !bars } }
         if (bars) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
-            PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, "Chiudi l'anteprima", onClick = close); Text(a.name, Modifier.widthIn(max = 180.dp).padding(start = 4.dp, end = 16.dp), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            PillRow(Modifier.align(Alignment.TopEnd)) { PillButton(Icons.Pencil, "Apri il disegno", true) { close(); ed.open(a.id) } }
+            PillRow(Modifier.align(Alignment.TopStart)) { PillButton(Icons.Close, tr("Chiudi l'anteprima"), onClick = close); Text(a.name, Modifier.widthIn(max = 180.dp).padding(start = 4.dp, end = 16.dp), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            PillRow(Modifier.align(Alignment.TopEnd)) { PillButton(Icons.Pencil, tr("Apri il disegno"), true) { close(); ed.open(a.id) } }
             if (list.size > 1) PillRow(Modifier.align(Alignment.BottomCenter)) { val go = rememberCoroutineScope(); fun to(k: Int) { go.launch { pages.animateScrollToPage(k) } }
-                PillButton(Icons.Back, "Disegno precedente", enabled = pages.currentPage > 0, size = 38.dp) { to(pages.currentPage - 1) }; Text("${pages.currentPage + 1} di ${list.size}", Modifier.padding(horizontal = 8.dp), fontSize = 14.sp); PillButton(Icons.Next, "Disegno successivo", enabled = pages.currentPage < list.size - 1, size = 38.dp) { to(pages.currentPage + 1) } } } }
+                PillButton(Icons.Back, tr("Disegno precedente"), enabled = pages.currentPage > 0, size = 38.dp) { to(pages.currentPage - 1) }; Text(tr("%1 di %2", pages.currentPage + 1, list.size), Modifier.padding(horizontal = 8.dp), fontSize = 14.sp); PillButton(Icons.Next, tr("Disegno successivo"), enabled = pages.currentPage < list.size - 1, size = 38.dp) { to(pages.currentPage + 1) } } } }
 }
 @Composable
 private fun Plate(ed: Editor, a: Artwork, now: Boolean, onBig: (Boolean) -> Unit, tap: () -> Unit) {

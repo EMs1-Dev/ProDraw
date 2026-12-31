@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.ui
 
+import com.enricomika.prodraw.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -157,6 +158,10 @@ object Icons {
     val Find = i("M12,3L3,8l9,5l6,-3.300", "M3,13l7,3.900", "M13,13l3,8l1.700,-3.300L21,16z")
     val Link = i("M10,14a4,4 0 0 0 5.700,0l3,-3a4,4 0 0 0 -5.700,-5.700l-1,1", "M14,10a4,4 0 0 0 -5.700,0l-3,3a4,4 0 0 0 5.700,5.700l1,-1")
     val Ruler = i("M3,16L16,3l5,5L8,21z", "M7,12l2,2", "M10,9l3,3", "M13,6l2,2")
+    val Cloud = i("M7,18.5a4.2,4.2 0 0,1 -.4,-8.4a5.6,5.6 0 0,1 10.8,-1.3a4.9,4.9 0 0,1 -.4,9.7z")
+    val CloudOff = i("M7,18.5a4.2,4.2 0 0,1 -.4,-8.4a5.6,5.6 0 0,1 10.8,-1.3a4.9,4.9 0 0,1 -.4,9.7z", "M12,10.5v3.4", "M12,16.2v.1")
+    val Sync = i("M4,12a8,8 0 0,1 13.8,-5.5L20,9", "M20,4.5V9h-4.5", "M20,12a8,8 0 0,1 -13.8,5.5L4,15", "M4,19.5V15h4.5")
+    val Pinch = i("M8,16a2.6,2.6 0 1,0 .01,0", "M17,3a2.6,2.6 0 1,0 .01,0", "M13,13l4,-3", "M3,9V3h6", "M21,15v6h-6")
     val Frame = i("M4,10L14,4l6,10L10,20z", "M3,3h3", "M3,3v3", "M21,21h-3", "M21,21v-3")
     val Magnet = i("M5,5v7a7,7 0 0 0 14,0V5h-4v7a3,3 0 0 1 -6,0V5z", "M5,9h4", "M15,9h4")
     val Swap = i("M4,8H19", "M15.500,4.500L19,8L15.500,11.500", "M20,16H5", "M8.500,12.500L5,16L8.500,19.500")
@@ -200,7 +205,7 @@ fun Modifier.tapOut(close: () -> Unit): Modifier { val f by rememberUpdatedState
 @Composable
 fun <T : Any> Popup(item: T?, align: Alignment = Alignment.Center, close: () -> Unit, content: @Composable (T, Modifier) -> Unit) { val last = remember { arrayOfNulls<Any>(1) }; if (item != null) last[0] = item; BackHandler(item != null, close)
     AnimatedVisibility(item != null, enter = fadeIn(), exit = fadeOut()) {
-        @Suppress("UNCHECKED_CAST") Box(Modifier.fillMaxSize().background(Color(0x66000000)).tapOut(close).semantics { contentDescription = "Chiudi"; onClick { close(); true }; isTraversalGroup = true }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), align) { content(last[0] as T, Modifier.animateEnterExit(scaleIn(initialScale = .95f), scaleOut(targetScale = .97f))) } }
+        @Suppress("UNCHECKED_CAST") Box(Modifier.fillMaxSize().background(Color(0x66000000)).tapOut(close).semantics { contentDescription = tr("Chiudi"); onClick { close(); true }; isTraversalGroup = true }.windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), align) { content(last[0] as T, Modifier.animateEnterExit(scaleIn(initialScale = .95f), scaleOut(targetScale = .97f))) } }
 }
 
 fun Modifier.eatTouches() = pointerInput(Unit) { detectTapGestures { } }

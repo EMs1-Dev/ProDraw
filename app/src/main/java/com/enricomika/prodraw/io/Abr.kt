@@ -1,5 +1,6 @@
 package com.enricomika.prodraw.io
 
+import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.MINE
 import com.enricomika.prodraw.brush.Drive
@@ -19,8 +20,8 @@ internal object Abr {
     private const val SIDE = 1024
 
     fun read(raw: ByteBuffer, file: String): List<BrushFile> { val b = raw.duplicate(); b.position(0); val v = b.short.toInt()
-        val out = when (v) { 1, 2 -> old(b, v, file); in 6..10 -> recent(b, file); else -> error("Versione di pennelli Photoshop non supportata ($v)") }
-        check(out.isNotEmpty()) { "Nel file non ci sono punte leggibili" }; return out }
+        val out = when (v) { 1, 2 -> old(b, v, file); in 6..10 -> recent(b, file); else -> error(tr("Versione di pennelli Photoshop non supportata (%1)", v)) }
+        check(out.isNotEmpty()) { tr("Nel file non ci sono punte leggibili") }; return out }
 
     private fun ByteBuffer.text(n: Int): String { check(n in 0..65536); val a = ByteArray(n); get(a); return String(a, Charsets.ISO_8859_1) }
     private fun ByteBuffer.wide(): String { val n = int; check(n in 0..65536); val a = ByteArray(n * 2); get(a); return String(a, Charsets.UTF_16BE).trimEnd('\u0000') }
@@ -52,12 +53,12 @@ internal object Abr {
     private fun tip(b: ByteBuffer, at: Int, end: Int): Gray { val (w, h) = box(b, at); val d = b.getShort(at + 16).toInt(); val rle = b.get(at + 18).toInt() == 1; return Shrink(w, h).also { s -> rows(b.at(at + 19), w, h, d, rle, end) { y, line, step -> s.add(y, line, step, 1) } }.done() }
 
     /** Rimpicciolisce mentre legge, riga per riga: una trama di 4000 pixel non entra mai intera in memoria. */
-    private class Shrink(val w: Int, val h: Int) { init { check(w in 1..30000 && h in 1..30000) { "Immagine di dimensioni non valide" } }
+    private class Shrink(val w: Int, val h: Int) { init { check(w in 1..30000 && h in 1..30000) { tr("Immagine di dimensioni non valide") } }
         val k = (max(w, h) + SIDE - 1) / SIDE; val ow = (w + k - 1) / k; val oh = (h + k - 1) / k; val sum = LongArray(ow * oh)
         fun add(y: Int, line: ByteArray, step: Int, weight: Int) { val o = y / k * ow; for (x in 0 until w) sum[o + x / k] += ((line[x * step].toInt() and 255) * weight).toLong() }
         fun done(scale: Int = 1) = Gray(ow, oh, ByteArray(ow * oh) { i -> val x = i % ow; val y = i / ow; val n = min(k, w - x * k) * min(k, h - y * k); (sum[i] / (n.toLong() * scale)).coerceIn(0, 255).toByte() }) }
 
-    private fun rows(b: ByteBuffer, w: Int, h: Int, depth: Int, rle: Boolean, end: Int, on: (Int, ByteArray, Int) -> Unit) { check(w in 1..30000 && h in 1..30000) { "Immagine di dimensioni non valide" }
+    private fun rows(b: ByteBuffer, w: Int, h: Int, depth: Int, rle: Boolean, end: Int, on: (Int, ByteArray, Int) -> Unit) { check(w in 1..30000 && h in 1..30000) { tr("Immagine di dimensioni non valide") }
         val step = if (depth == 16) 2 else 1; val row = w * step; val line = ByteArray(row)
         if (rle) b.position(b.position() + h * 2) // lunghezze delle righe: i dati si descrivono da soli
         for (y in 0 until h) {
@@ -110,7 +111,7 @@ internal object Abr {
         "Objc", "GlbO" -> objects(b, depth + 1); "TEXT" -> b.wide(); "UntF" -> { b.int; b.double }; "doub" -> b.double; "long" -> b.int; "comp" -> b.long; "bool" -> b.get().toInt() != 0
         "enum" -> { key(b); key(b) }; "VlLs" -> { val n = b.int; check(n in 0..1_000_000); List(n) { value(b, b.text(4), depth + 1) } }; "type", "GlbC" -> { b.wide(); key(b) }
         "tdta", "alis", "Pth " -> { val n = b.int; check(n in 0..b.remaining()); b.position(b.position() + n); null }; "UnFl" -> { b.int; val n = b.int; check(n in 0..b.remaining() / 8); List(n) { b.double } }
-        else -> error("Voce sconosciuta: $t") }
+        else -> error(tr("Voce sconosciuta: %1", t)) }
 
     // ---- da quel motore al nostro ----
 
@@ -131,7 +132,7 @@ internal object Abr {
         return Triple((o.num("Dmtr") ?: s?.first?.toDouble() ?: 50.0).toFloat().coerceIn(1f, P.MAX_SIZE.max), name, s?.second) }
 
     private fun preset(o: Obj, tips: Map<String, Pair<Int, Tip>>, papers: Map<String, Pattern>, set: String, fallback: String): BrushFile {
-        val t = o.obj("Brsh") ?: error("Pennello senza punta"); val p = HashMap<P, Float>(); val by = HashMap<P, Drive>(); val (dia, built, tip) = shape(t, o, tips, p, by); val tool = o.obj("toolOptions")
+        val t = o.obj("Brsh") ?: error(tr("Pennello senza punta")); val p = HashMap<P, Float>(); val by = HashMap<P, Drive>(); val (dia, built, tip) = shape(t, o, tips, p, by); val tool = o.obj("toolOptions")
         fun Obj?.by() = this?.num("bVTy")?.toInt() ?: 0
         fun Obj?.jitter() = (this?.num("jitter") ?: 0.0) / 100
         if (o.on("useTipDynamics")) {
@@ -159,7 +160,7 @@ internal object Abr {
             if (tool.type == "MixB") { p[P.WET] = 1f; p.put(P.PULL, tool.num("mix")?.div(100)); p.put(P.DILUTION, tool.num("wetness")?.div(100)); p.put(P.CHARGE, tool.num("dryness")?.div(100)?.coerceAtLeast(.05)) } }
         // Il pennello doppio: la seconda punta misura quanto dice il file rispetto alla prima.
         val two = o.obj("dualBrush")?.takeIf { it.on("useDualBrush") }?.let { d -> val s = d.obj("Brsh") ?: return@let null; val q = HashMap<P, Float>(); val own = HashMap<P, Drive>(); val (d2, b2, t2) = shape(s, d, tips, q, own); if (d.on("Flip")) q[P.FLIP] = 1f; q.size(d2)
-            p[P.DUAL_MODE] = duals[d.str("BlnM")] ?: 1f; p.put(P.DUAL_SIZE, d2 / dia.toDouble()); BrushFile(Brush("", clean(s.str("Nm  ") ?: "").ifBlank { "Seconda punta" }, MINE, b2, custom = true, values = q.filter { (k, v) -> v != k.def }, drives = own.filter { (k, _) -> (q[k] ?: 0f) > 0f }), t2) }
+            p[P.DUAL_MODE] = duals[d.str("BlnM")] ?: 1f; p.put(P.DUAL_SIZE, d2 / dia.toDouble()); BrushFile(Brush("", clean(s.str("Nm  ") ?: "").ifBlank { tr("Seconda punta") }, MINE, b2, custom = true, values = q.filter { (k, v) -> v != k.def }, drives = own.filter { (k, _) -> (q[k] ?: 0f) > 0f }), t2) }
         val at = p.size(dia); val strength = (tool?.num("Opct") ?: tool?.num("Prs ") ?: 100.0) / 100
         return BrushFile(Brush("", clean(o.str("Nm  ") ?: "").ifBlank { fallback }, set, built, custom = true, size = at, opacity = strength.toFloat().coerceIn(.05f, 1f), values = p.filter { (k, v) -> v != k.def }, drives = by.filter { (k, _) -> (p[k] ?: 0f) > 0f }), tip, paper?.let { if (o.on("InvT")) it.tip.negative else it.tip }, two)
     }

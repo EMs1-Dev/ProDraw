@@ -31,10 +31,13 @@ class LastWidget : AppWidgetProvider() {
 
         internal fun views(c: Context, a: Artwork?): RemoteViews { val v = RemoteViews(c.packageName, R.layout.widget_last); val pic = a?.let { picture(it.thumb) }
             if (pic != null) v.setImageViewBitmap(R.id.widget_picture, pic) else v.setImageViewResource(R.id.widget_picture, R.drawable.app_icon)
-            v.setTextViewText(R.id.widget_name, a?.name ?: "Nessun disegno"); v.setTextViewText(R.id.widget_hint, if (a == null) "Tocca per cominciare" else "Tocca per continuare")
+            v.setTextViewText(R.id.widget_name, a?.name ?: tr("Nessun disegno")); v.setTextViewText(R.id.widget_hint, if (a == null) tr("Tocca per cominciare") else tr("Tocca per continuare"))
             v.setContentDescription(R.id.widget_picture, a?.name ?: "ProDraw"); v.setViewVisibility(R.id.widget_hint, View.VISIBLE)
             val i = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); if (a != null) i.setAction(OPEN).putExtra(ID, a.id) else i.setAction(Intent.ACTION_MAIN)
             v.setOnClickPendingIntent(R.id.widget, PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)); return v }
+
+        /** Riscrive i widget, per esempio in un'altra lingua. */
+        fun refresh(c: Context) { thread { show(c.applicationContext) { (c.applicationContext as App).store.list().firstOrNull() } } }
 
         /** La miniatura, con gli angoli tondi. */
         private fun picture(f: File): Bitmap? { val b = BitmapFactory.decodeFile(f.path) ?: return null; val r = 26f; return Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { o -> Canvas(o).drawRoundRect(RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }) } }

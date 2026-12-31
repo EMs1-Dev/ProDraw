@@ -1,77 +1,117 @@
+<div align="center">
+
+<img src="docs/icon.png" alt="ProDraw icon" width="128">
+
 # ProDraw
 
-App di disegno per Android con penna e dita (Kotlin + Jetpack Compose, motore grafico proprio in OpenGL ES 3.0, minSdk 29 / Android 10).
+**A full drawing studio for Android, made for pen and fingers.**
 
-La versione 0.18 è una versione di prova: tieni una copia dei disegni importanti esportandoli.
+[<img src="https://raw.githubusercontent.com/machiav3lli/oandbackupx/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80">](https://github.com/EMs1-Dev/ProDraw/releases/latest)
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/EMs1-Dev/ProDraw)
 
-## Installare
-Scarica l'APK dall'ultima [release](https://github.com/EMs1-Dev/ProDraw/releases) e aprilo sul dispositivo. Android chiede di consentire l'installazione da questa origine.
+[![Version](https://img.shields.io/github/v/release/EMs1-Dev/ProDraw?label=version&color=7a5cd6)](https://github.com/EMs1-Dev/ProDraw/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/EMs1-Dev/ProDraw/total?label=downloads&color=7a5cd6)](https://github.com/EMs1-Dev/ProDraw/releases)
+[![Android 10+](https://img.shields.io/badge/Android-10%2B-7a5cd6)](#install)
+[![GPL 3.0 license](https://img.shields.io/github/license/EMs1-Dev/ProDraw?label=license&color=7a5cd6)](LICENSE)
 
-Gli aggiornamenti si installano sopra la versione precedente senza perdere i disegni.
+</div>
 
-## Cosa fa
-- Pennelli modificabili, in più librerie e raccolte da riordinare e condividere intere, con punte e grane da cercare per nome, con un cestino da cui recuperarli, autore con foto, firma e punto di ripristino; pressione (con una curva da modellare) e inclinazione della penna, regolabili per ogni effetto, anteprima della punta sotto la penna sospesa, esclusione del palmo, forme automatiche
-- Colore bagnato che si mescola, si trascina e si scioglie sulla tela; texture dei pennelli da una foto, ripetute senza giunte, che stanno ferme sulla carta o si trascinano con la punta
-- Un pennello si prova sulla tela, o a colori sul foglio di prova, mentre lo si modifica; tavolozze con i nomi dei colori, da riordinare trascinando
-- Due colori, principale e secondario, che il pennello può mescolare con la pressione e l'inclinazione
-- Ritaglio con rotazione e proporzioni bloccate; dimensione del pennello legata alla tela o allo schermo; interfaccia che sparisce mentre si disegna
-- Livelli con gruppi, maschere, ritaglio e fusioni; selezioni; trasformazioni con misure e angolo scritti a numeri, passi da annullare anche dopo e allineamento agli altri livelli; testo, regolazioni
-- sRGB, Display P3 e CMYK, 8 o 16 bit per canale
-- Animazione (anche da un video), pagine per fumetti e quaderni, time-lapse, guide e simmetria
-- Pittura su modelli 3D parte per parte (colore, metallo, ruvidità), con luci, ambienti, animazioni e realtà aumentata
-- Trascinamento di file da e verso altre app, “Apri con” e “Condividi”, foto dalla fotocamera
-- Esportazione di più disegni insieme dalla galleria, anche in un solo PDF
-- Accessibilità: comandi a un dito, lettura dello schermo, contrasto alto, testi ingranditi, nomi dei colori, suoni, filtro per la mano che trema e tocco tollerante
-- Firma e autore, tela su uno schermo esterno, widget con l'ultimo disegno
+ProDraw is a drawing app for tablets and phones: editable brushes that respond to pen pressure and tilt, layers, animation, 3D painting and color management. It is free, has no ads and no tracking, and is open source. It speaks English and Italian.
 
-| | Importa | Esporta |
+Version 0.19 is a trial version: keep a copy of important drawings, by exporting them or with the cloud backup.
+
+## Features
+- **Brushes** that can be edited in every detail and tried while you edit them, with pressure curves and tilt for each effect, dual tips, wet paint that mixes and drags on the canvas, and textures from your photos. They are kept in libraries and sets you can reorder and share, with a trash to recover them from
+- **Pen**: preview of the tip under the hovering pen, palm rejection, stabilization, automatic shapes
+- **Color**: main and secondary, disc, harmonies, palettes with color names, sRGB, Display P3 and CMYK, 8 or 16 bits per channel
+- **Layers** with groups, masks, clipping and blend modes; selections, text, crop, adjustments, liquify
+- **Transform** with two fingers, by typing measures, or by snapping to the other layers, with steps you can undo even later
+- **Animation** (from a video too), pages for comics and notebooks, time-lapse, guides and symmetry
+- **3D models** to paint part by part (color, metal, roughness), with lights, environments, animations and augmented reality
+- **Cloud** on your own server, with Nextcloud or WebDAV: a backup, or the same drawings on all your devices
+- **Other apps**: drag files in and out, “Open with” and “Share”, photos from the camera, export of several drawings at once
+- **Accessibility**: one-finger controls, screen reader, high contrast, larger text, color names, sounds, a filter for shaky hands and tolerant touch
+- Signature and author, canvas on an external display, widget with the last drawing, light and dark theme
+
+| | Import | Export |
 |---|---|---|
-| Immagini | PNG, JPEG, WebP e gli altri formati di Android, PSD, OpenRaster | PNG, JPEG, TIFF, PDF, PSD, OpenRaster, un PNG per livello |
-| Pagine | PDF | PDF di più pagine, archivio di PNG |
-| Movimento | MP4 e gli altri video di Android | MP4 (H.264 o HEVC), WebM trasparente, GIF, PNG animato, sequenza di PNG |
-| Modelli 3D | OBJ, STL, glTF, GLB, USDZ, USD | GLB, USDZ, OBJ, texture in PNG |
-| Pennelli | `.brush`, `.brushset`, `.abr`, `.probrush`, immagini | `.probrush` |
-| Tavolozze | `.swatches`, `.ase`, `.aco`, `.gpl`, immagini, fotocamera | `.ase` |
+| Images | PNG, JPEG, WebP and Android's other formats, PSD, OpenRaster | PNG, JPEG, TIFF, PDF, PSD, OpenRaster, one PNG per layer |
+| Pages | PDF | multi-page PDF, archive of PNGs |
+| Motion | MP4 and Android's other videos | MP4 (H.264 or HEVC), transparent WebM, GIF, animated PNG, PNG sequence |
+| 3D models | OBJ, STL, glTF, GLB, USDZ, USD | GLB, USDZ, OBJ, textures as PNG |
+| Brushes | `.brush`, `.brushset`, `.abr`, `.probrush`, images | `.probrush` |
+| Palettes | `.swatches`, `.ase`, `.aco`, `.gpl`, images, camera | `.ase` |
 
-## Ricompilare
-Servono un JDK 17 o successivo e l'SDK di Android.
+## Install
+Download the APK from the [latest release](https://github.com/EMs1-Dev/ProDraw/releases/latest) and open it on the device: Android asks you to allow installing from this source. With [Obtainium](https://obtainium.imranr.dev) you also get the updates.
+
+Updates install over the previous version without losing your drawings.
+
+Found a problem? [Report it here](https://github.com/EMs1-Dev/ProDraw/issues).
+
+## Cloud
+In Settings › Cloud, type the address of your Nextcloud and approve the access in the browser: ProDraw gets a password of its own, which you can revoke at any time. For other services choose “Another WebDAV server” and enter address, name and password.
+
+- **Sync** keeps the same drawings on all connected devices, deletions included. **Backup only** just sends them to the server.
+- If the same drawing changes in two places, both versions are kept.
+- Drawings deleted from a device can be recovered from the server for 30 days.
+- Brushes, palettes and settings stay on the device.
+
+On the server everything is in the `ProDraw` folder: `index` has one small file per drawing, `drawings` has their contents. Leave them as they are; to get images out, export them from the app.
+
+## Privacy
+ProDraw has no accounts, ads, statistics or servers of its own. It uses the network only if you connect a cloud, and then only to talk to the server you chose. The password is stored encrypted with a key that never leaves the device. Drawings on the server are not encrypted: whoever runs it can read them.
+
+The camera is used only for photos, palettes and augmented reality, when you ask for them. Augmented reality is provided by Google (see [License](#license)).
+
+## Translate
+The texts in the code are in Italian and act as keys; each language is a [gettext](https://www.gnu.org/software/gettext/) file, which translation programs such as Poedit can open. To add one:
+1. Copy `app/src/main/assets/lang/en.po` to `<code>.po` and translate it.
+2. Copy `app/src/main/res/values` (only `strings.xml`) to `values-<code>`, translate it and set `lang` to the code.
+3. Add the language to `Lang.all` in `Lang.kt` and to `app/src/main/res/xml/locales.xml`.
+
+`LangLogicTest` tells what is missing. A text without a translation is shown in Italian.
+
+## Build
+Kotlin and Jetpack Compose, with its own graphics engine in OpenGL ES 3.0. You need JDK 17 or later and the Android SDK.
 
     ./gradlew assembleDebug
 
-L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`. I test sul computer si lanciano con `./gradlew testDebugUnitTest`, quelli su un dispositivo collegato con `./gradlew connectedDebugAndroidTest`.
+The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`. Run the tests on the computer with `./gradlew testDebugUnitTest`, and those on a connected device with `./gradlew connectedDebugAndroidTest`.
 
-`build.sh` è una scorciatoia che usa gli strumenti di un'altra cartella del mio computer, se ci sono.
+`build.sh` is a shortcut that uses the tools in another folder of my computer, if they are there.
 
-## Struttura
+## Structure
 In `app/src/main/java/com/enricomika/prodraw`:
-- `engine/` – motore: livelli, tratti, regolazioni, cronologia (`Engine.kt`), shader (`Shaders.kt`), documento immutabile (`Doc.kt`), modelli 3D (`Mesh.kt`, `Solid.kt`, `Rig.kt` per le animazioni, `Scene.kt` per luci e ambienti), colore e profili (`Color.kt`)
-- `brush/` – parametri dei pennelli e pennelli di serie
-- `input/` – penna, dita, gesti, forme, trasformazioni e allineamenti
-- `io/` – archivio dei disegni, importazione ed esportazione (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` per video e PDF, `Export.kt`, `WebM.kt`, `Lapse.kt`), texture ripetibili (`Seamless.kt`), firma e autore (`Signature.kt`), profili ICC (`Profiles.kt`)
-- `ui/` – interfaccia
-- `WhatsNew.kt` – le novità mostrate dopo un aggiornamento
-- `Editor.kt` – stato dell'editor e azioni
-- `ArActivity.kt` – realtà aumentata
-- `Projector.kt` – tela su uno schermo esterno
-- `LastWidget.kt` – widget con l'ultimo disegno
+- `engine/` – engine: layers, strokes, adjustments, history (`Engine.kt`), shaders (`Shaders.kt`), immutable document (`Doc.kt`), 3D models (`Mesh.kt`, `Solid.kt`, `Rig.kt` for animations, `Scene.kt` for lights and environments), color and profiles (`Color.kt`)
+- `brush/` – brush parameters and built-in brushes
+- `input/` – pen, fingers, gestures, shapes, transformations and alignment
+- `io/` – drawing storage (`ArtworkStore.kt`), import and export (`Psd.kt`, `Abr.kt`, `Models.kt`, `Usd.kt`, `Film.kt` for videos and PDF, `Export.kt`, `WebM.kt`, `Lapse.kt`), repeating textures (`Seamless.kt`), signature and author (`Signature.kt`), ICC profiles (`Profiles.kt`), cloud (`Dav.kt` for WebDAV, `CloudSync.kt` for the comparison, `Cloud.kt` for account and timing)
+- `ui/` – interface
+- `Lang.kt` – languages
+- `Editor.kt` – editor state and actions
+- `WhatsNew.kt` – the news shown after an update
+- `ArActivity.kt` – augmented reality
+- `Projector.kt` – canvas on an external display
+- `LastWidget.kt` – widget with the last drawing
 
-## Pubblicare una versione
-1. Aggiorna `versionCode` e `versionName` in `app/build.gradle.kts`.
-2. Aggiungi la sezione `## <versione> - <data>` in `CHANGELOG.md`: diventa il testo della release su GitHub. Aggiorna anche `WhatsNew.kt`: un test controlla che corrispondano.
-3. Fai il push del tag `v<versione>`: GitHub Actions esegue i test, compila l'APK firmato e pubblica la release.
+## Publish a version
+1. Update `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Add the `## <version> - <date>` section to `CHANGELOG.md`: it becomes the text of the GitHub release. Update `WhatsNew.kt` too: a test checks that they match.
+3. Push the `v<version>` tag: GitHub Actions runs the tests, builds the signed APK and publishes the release.
 
-Servono i secret `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD`.
+The secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` are required.
 
-## Licenza
+## License
 Copyright © 2026 EMs1-Dev
 
-ProDraw è software libero: puoi usarlo, modificarlo e ridistribuirlo secondo i termini della [GNU General Public License, versione 3](LICENSE). Chi ne distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Il programma è fornito senza alcuna garanzia.
+ProDraw is free software: you can use, modify and redistribute it under the terms of the [GNU General Public License, version 3](LICENSE). If you distribute a modified version you must publish its code under the same license. The program comes with no warranty.
 
-Permesso aggiuntivo ai sensi della sezione 7 della GPL 3: puoi combinare ProDraw con l'SDK di ARCore di Google e distribuire il risultato, anche se quell'SDK non è coperto dalla GPL.
+Additional permission under section 7 of the GPL 3: you may combine ProDraw with Google's ARCore SDK and distribute the result, even though that SDK is not covered by the GPL.
 
-Componenti di terzi:
-- AndroidX, Jetpack Compose e le librerie di Kotlin: licenza Apache 2.0;
-- profilo di stampa CMYK incluso (`app/src/main/assets/icc`): [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), pubblico dominio (CC0);
-- SDK di ARCore, © Google LLC, con i [suoi termini](https://developers.google.com/ar/develop/terms). La realtà aumentata usa [Google Play Services per AR](https://play.google.com/store/apps/details?id=com.google.ar.core), forniti da Google e regolati dalle [norme sulla privacy di Google](https://policies.google.com/privacy).
+Third-party components:
+- AndroidX, Jetpack Compose, the Kotlin libraries, [OkHttp](https://square.github.io/okhttp/) and Okio: Apache 2.0 license;
+- bundled CMYK print profile (`app/src/main/assets/icc`): [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), public domain (CC0);
+- ARCore SDK, © Google LLC, under [its own terms](https://developers.google.com/ar/develop/terms). Augmented reality uses [Google Play Services for AR](https://play.google.com/store/apps/details?id=com.google.ar.core), provided by Google and governed by the [Google Privacy Policy](https://policies.google.com/privacy).
 
-ProDraw è un progetto indipendente, non collegato ai produttori dei programmi di cui legge i file.
+ProDraw is an independent project, not affiliated with the makers of the programs whose files it reads.

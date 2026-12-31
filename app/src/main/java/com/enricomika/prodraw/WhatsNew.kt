@@ -2,16 +2,16 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.18"
-    val news = listOf(
-        "La punta può girarsi a caso a ogni tratto, e seguire la linea solo in parte o al contrario. Si regola nella scheda Forma.",
-        "Il colore a caso può andare solo verso il chiaro o solo verso lo scuro.",
-        "Colore bagnato: quanto ne resta sulla tela può dipendere dall'inclinazione o dalla pressione della penna.",
-        "Modelli 3D: metallo e ruvidità possono avere due grane diverse, ognuna con la sua scala.",
-        "I pennelli importati somigliano di più agli originali. Quelli che hai già vanno importati di nuovo.",
+    const val VERSION = "0.19"
+    val news get() = listOf(
+        tr("L'app parla anche inglese. Segue la lingua del dispositivo, oppure la scegli tu nelle Preferenze."),
+        tr("I disegni si possono copiare sul tuo Nextcloud o su un server WebDAV, anche per ritrovarli uguali su più dispositivi. Si comincia da Impostazioni, Cloud."),
+        tr("Trasforma: due dita spostano, ingrandiscono e girano il disegno invece della tela. Si spegne dalla barra o dalle Preferenze."),
+        tr("Trasforma: la cornice si può inclinare come il disegno, per tirarne i lati senza deformarlo."),
+        tr("Nella galleria, la penna tenuta sospesa su un disegno lo mostra in grande."),
     )
-    val fixes = listOf(
-        "Sui modelli 3D, il primo tratto con una grana nuova del materiale poteva riempire tutto il livello.",
+    val fixes get() = listOf(
+        tr("Annullare con due dita funziona appena alzi la penna, senza aspettare."),
     )
 
     enum class Intro { None, Welcome, News }

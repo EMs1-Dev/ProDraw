@@ -13,9 +13,9 @@ android {
         applicationId = "com.enricomika.prodraw"
         minSdk = 29
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.18"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 19
+        versionName = "0.19"
+        testInstrumentationRunner = "com.enricomika.prodraw.ItalianRunner"
     }
     signingConfigs {
         if (releaseKeystore != null) {
@@ -40,6 +40,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Il server WebDAV finto serve sia ai test sul computer sia a quelli sul dispositivo.
+    sourceSets { getByName("test").kotlin.srcDir("src/sharedTest/java"); getByName("androidTest").kotlin.srcDir("src/sharedTest/java") }
 }
 
 kotlin {
@@ -67,7 +69,12 @@ dependencies {
     // Realtà aumentata: facoltativa, usa Google Play Services for AR se il dispositivo lo supporta.
     implementation("com.google.ar:core:1.58.0")
 
+    // Copia su un server WebDAV: servono PROPFIND e MKCOL, che la libreria di sistema non sa fare.
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+
     testImplementation("junit:junit:4.13.2")
+    // Sul computer la versione di Android di org.json è solo un guscio vuoto.
+    testImplementation("org.json:json:20251224")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }

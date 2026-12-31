@@ -1,6 +1,9 @@
 package com.enricomika.prodraw.engine
 
-enum class Loop(val label: String) { LOOP("A ciclo"), PINGPONG("Avanti e indietro"), ONCE("Una volta") }
+import com.enricomika.prodraw.tr
+
+enum class Loop(val raw: String) { LOOP("A ciclo"), PINGPONG("Avanti e indietro"), ONCE("Una volta");
+    val label get() = tr(raw) }
 
 /**
  * Animazione a fotogrammi: ogni elemento del primo piano dei livelli (livello o gruppo) è un fotogramma, dal basso verso l'alto.
@@ -54,7 +57,7 @@ fun Doc.pageList(): List<Int> { val b = backFrame; val f = frontFrame; return fr
 
 /** Un fotogramma vuoto subito dopo quello attivo. */
 fun Doc.addingFrame(): Doc { val id = nextId(); val at = layers.indexOfFirst { it.id == frames[frameIndex].leaves().last().id } + 1
-    return copy(layers = layers.toMutableList().apply { add(at, Layer(id, "${if (paged) "Pagina" else "Fotogramma"} ${frames.size + 1}", arrayOfNulls(tileCount))) }, activeId = id, editMask = false) }
+    return copy(layers = layers.toMutableList().apply { add(at, Layer(id, "${if (paged) tr("Pagina") else tr("Fotogramma")} ${frames.size + 1}", arrayOfNulls(tileCount))) }, activeId = id, editMask = false) }
 
 /** Un fotogramma per ogni immagine di [list], subito dopo quello attivo. */
 fun Doc.addingFrames(list: List<Array<Tile?>>, name: String): Doc { if (list.isEmpty()) return this; val id = nextId(); val at = layers.indexOfFirst { it.id == frames[frameIndex].leaves().last().id } + 1
