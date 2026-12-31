@@ -25,15 +25,24 @@ interface MotionWriter : AutoCloseable { fun add(b: Bitmap, ticks: Int = 1); fun
 
 internal fun Bitmap.argb() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
-/** GIF animata: 255 colori scelti per ogni fotogramma, con diffusione dell'errore quando non bastano. */
-class Gif(private val o: OutputStream, private val fps: Int, private val repeat: Boolean, private val dither: Boolean = true) : MotionWriter {
+/**
+ * GIF animata: 255 colori scelti per ogni fotogramma, con diffusione dell'errore quando non bastano. Con [spool] la tavolozza è una sola per tutti:
+ * i fotogrammi aspettano lì, compressi, finché non si sono visti tutti i colori. Sotto [solid] di opacità un punto è trasparente.
+ */
+class Gif(private val o: OutputStream, private val fps: Int, private val repeat: Boolean, private val dither: Boolean = true, private val spool: File? = null, private val solid: Int = 128) : MotionWriter {
+    private val tally = if (spool != null) Palettes.Tally() else null; private var pal: Palettes.Pick? = null
+    private val wait by lazy { DataOutputStream(DeflaterOutputStream(spool!!.outputStream().buffered(), Deflater(Deflater.BEST_SPEED))) }; private var kept = 0
     private var w = 0; private var h = 0; private var time = 0
     private var last: IntArray? = null
     private fun short(v: Int) { o.write(v and 255); o.write(v shr 8 and 255) }
 
-    override fun add(b: Bitmap, ticks: Int) {
-        val px = b.argb()
-        if (w == 0) { w = b.width; h = b.height; o.write("GIF89a".toByteArray()); short(w); short(h); o.write(0x70); o.write(0); o.write(0)
+    override fun add(b: Bitmap, ticks: Int) { val px = b.argb(); for (i in px.indices) px[i] = if (px[i] ushr 24 < solid) 0 else px[i] or (255 shl 24)
+        if (tally == null) return put(px, b.width, b.height, ticks)
+        tally.add(px); val raw = java.nio.ByteBuffer.allocate(px.size * 4); raw.asIntBuffer().put(px); wait.writeInt(b.width); wait.writeInt(b.height); wait.writeInt(ticks); wait.write(raw.array()); kept++ }
+    private fun colors(p: IntArray) { for (i in 0..255) { val c = p.getOrElse(i) { 0 }; o.write(c shr 16 and 255); o.write(c shr 8 and 255); o.write(c and 255) } }
+
+    private fun put(px: IntArray, bw: Int, bh: Int, ticks: Int) {
+        if (w == 0) { w = bw; h = bh; o.write("GIF89a".toByteArray()); short(w); short(h); o.write(if (pal != null) 0xF7 else 0x70); o.write(0); o.write(0); pal?.let { colors(it.pal) }
             if (repeat) { o.write(byteArrayOf(0x21, -1, 11)); o.write("NETSCAPE2.0".toByteArray()); o.write(byteArrayOf(3, 1, 0, 0, 0)) } }
         // I centesimi di secondo non dividono bene tutti i ritmi: si arrotonda il totale, non ogni fotogramma.
         val t0 = Math.round(time * 100f / fps); time += ticks; val delay = max(2, Math.round(time * 100f / fps) - t0)
@@ -42,10 +51,9 @@ class Gif(private val o: OutputStream, private val fps: Int, private val repeat:
         var l = 0; var t = 0; var r = w; var m = h
         if (!clear && prev != null) { l = w; t = h; r = 0; m = 0; for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] != prev[y * w + x]) { if (x < l) l = x; if (x >= r) r = x + 1; if (y < t) t = y; if (y >= m) m = y + 1 }; if (r <= l) { l = 0; t = 0; r = 1; m = 1 } }
         val iw = r - l; val ih = m - t; val sub = if (iw == w && ih == h) px else IntArray(iw * ih) { px[(t + it / iw) * w + l + it % iw] }
-        val (pal, idx) = Palettes.quantize(sub, iw, ih, dither)
+        val (own, idx) = pal?.let { null to it.index(sub, iw, dither) } ?: Palettes.quantize(sub, iw, ih, dither)
         o.write(byteArrayOf(0x21, -7, 4)); o.write(if (clear) 2 shl 2 or 1 else 1 shl 2); short(delay); o.write(255); o.write(0)
-        o.write(0x2C); short(l); short(t); short(iw); short(ih); o.write(0x87)
-        for (i in 0..255) { val c = pal.getOrElse(i) { 0 }; o.write(c shr 16 and 255); o.write(c shr 8 and 255); o.write(c and 255) }
+        o.write(0x2C); short(l); short(t); short(iw); short(ih); if (own != null) { o.write(0x87); colors(own) } else o.write(0)
         lzw(idx); last = if (clear) null else px
     }
 
@@ -65,8 +73,10 @@ class Gif(private val o: OutputStream, private val fps: Int, private val repeat:
         out(257, size); if (bits > 0) out(0, 8 - bits); flush(); o.write(0)
     }
 
-    override fun finish() { o.write(0x3B); o.flush() }
-    override fun close() = o.close()
+    override fun finish() { if (tally != null && kept > 0) { wait.close(); pal = tally.pick()
+            java.io.DataInputStream(java.util.zip.InflaterInputStream(spool!!.inputStream().buffered())).use { i -> repeat(kept) { val bw = i.readInt(); val bh = i.readInt(); val t = i.readInt(); val raw = ByteArray(bw * bh * 4); i.readFully(raw); val px = IntArray(bw * bh); java.nio.ByteBuffer.wrap(raw).asIntBuffer().get(px); put(px, bw, bh, t) } } }
+        o.write(0x3B); o.flush() }
+    override fun close() { o.close(); if (kept > 0) runCatching { wait.close() }; spool?.delete() }
 }
 
 /** Riduzione a 255 colori (il 256° è il trasparente) con il taglio mediano. */
@@ -78,30 +88,40 @@ object Palettes {
         val score get() = if (span == 0) 0.0 else span * Math.sqrt(n.toDouble())
     }
 
-    /** Con [dither] i colori che mancano si imitano mescolando puntini di quelli vicini; senza, le zone restano piatte. */
-    fun quantize(px: IntArray, w: Int, h: Int, dither: Boolean = true): Pair<IntArray, ByteArray> {
-        // Pochi colori: si tengono esatti.
-        val exact = LinkedHashMap<Int, Int>(); for (c in px) if (c ushr 24 >= 128) { if ((c and 0xFFFFFF) !in exact) { exact[c and 0xFFFFFF] = exact.size; if (exact.size > 255) break } }
-        if (exact.size <= 255) return exact.keys.toIntArray() to ByteArray(px.size) { val c = px[it]; if (c ushr 24 < 128) -1 else exact.getValue(c and 0xFFFFFF).toByte() }
-        fun cell(r: Int, g: Int, b: Int) = (r shr 3 shl 10) or (g shr 3 shl 5) or (b shr 3)
-        val count = IntArray(32768); val sr = LongArray(32768); val sg = LongArray(32768); val sb = LongArray(32768)
-        for (c in px) if (c ushr 24 >= 128) { val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; val k = cell(r, g, b); count[k]++; sr[k] += r.toLong(); sg[k] += g.toLong(); sb[k] += b.toLong() }
-        val cells = (0 until 32768).filter { count[it] > 0 }.toIntArray(); val boxes = java.util.PriorityQueue<Box>(256) { a, b -> b.score.compareTo(a.score) }; boxes += Box(cells, 0, cells.size, count)
-        while (boxes.size < 255) { val b = boxes.poll()!!; if (b.span == 0) { boxes += b; break }
-            val s = cells.slice(b.from until b.to).sortedBy { it shr (10 - 5 * b.axis) and 31 }; s.forEachIndexed { i, v -> cells[b.from + i] = v }
-            var acc = 0L; var cut = b.from; while (cut < b.to - 1) { acc += count[cells[cut]]; cut++; if (acc * 2 >= b.n) break }
-            boxes += Box(cells, b.from, cut, count); boxes += Box(cells, cut, b.to, count) }
-        val list = boxes.toList(); val pal = IntArray(list.size) { i -> val b = list[i]; var r = 0L; var g = 0L; var u = 0L; for (k in b.from until b.to) { r += sr[cells[k]]; g += sg[cells[k]]; u += sb[cells[k]] }; ((r / b.n).toInt() shl 16) or ((g / b.n).toInt() shl 8) or (u / b.n).toInt() }
-        val near = ShortArray(32768) { -1 }
-        fun find(k: Int): Int { if (near[k] >= 0) return near[k].toInt(); val r = (k shr 10 and 31) * 8 + 4; val g = (k shr 5 and 31) * 8 + 4; val b = (k and 31) * 8 + 4; var best = 0; var bd = Int.MAX_VALUE
-            for (i in pal.indices) { val p = pal[i]; val dr = (p shr 16 and 255) - r; val dg = (p shr 8 and 255) - g; val db = (p and 255) - b; val d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = i } }; near[k] = best.toShort(); return best }
-        val idx = ByteArray(px.size); var e0 = IntArray((w + 2) * 3); var e1 = IntArray((w + 2) * 3)
-        for (y in 0 until h) { for (x in 0 until w) { val i = y * w + x; val c = px[i]; if (c ushr 24 < 128) { idx[i] = -1; continue }; val q = (x + 1) * 3
-                val r = ((c shr 16 and 255) + e0[q] / 16).coerceIn(0, 255); val g = ((c shr 8 and 255) + e0[q + 1] / 16).coerceIn(0, 255); val b = ((c and 255) + e0[q + 2] / 16).coerceIn(0, 255); val n = find(cell(r, g, b)); idx[i] = n.toByte(); if (!dither) continue; val p = pal[n]
-                for (k in 0..2) { val d = when (k) { 0 -> r - (p shr 16 and 255); 1 -> g - (p shr 8 and 255); else -> b - (p and 255) }; e0[q + 3 + k] += d * 7; e1[q - 3 + k] += d * 3; e1[q + k] += d * 5; e1[q + 3 + k] += d } }
-            val t = e0; e0 = e1; e1 = t; e1.fill(0) }
-        return pal to idx
+    private fun cell(r: Int, g: Int, b: Int) = (r shr 3 shl 10) or (g shr 3 shl 5) or (b shr 3)
+
+    /** I colori visti finora, anche in più immagini. */
+    class Tally { private val exact = LinkedHashMap<Int, Int>(); private val count = IntArray(32768); private val sr = LongArray(32768); private val sg = LongArray(32768); private val sb = LongArray(32768)
+        fun add(px: IntArray) {
+            if (exact.size <= 255) for (c in px) if (c ushr 24 >= 128 && (c and 0xFFFFFF) !in exact) { exact[c and 0xFFFFFF] = exact.size; if (exact.size > 255) break }
+            for (c in px) if (c ushr 24 >= 128) { val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; val k = cell(r, g, b); count[k]++; sr[k] += r.toLong(); sg[k] += g.toLong(); sb[k] += b.toLong() } }
+
+        /** Pochi colori si tengono esatti; se sono troppi si scelgono i 255 che li raccontano meglio. */
+        fun pick(): Pick { if (exact.size <= 255) return Pick(exact.keys.toIntArray(), exact)
+            val cells = (0 until 32768).filter { count[it] > 0 }.toIntArray(); val boxes = java.util.PriorityQueue<Box>(256) { a, b -> b.score.compareTo(a.score) }; boxes += Box(cells, 0, cells.size, count)
+            while (boxes.size < 255) { val b = boxes.poll()!!; if (b.span == 0) { boxes += b; break }
+                val s = cells.slice(b.from until b.to).sortedBy { it shr (10 - 5 * b.axis) and 31 }; s.forEachIndexed { i, v -> cells[b.from + i] = v }
+                var acc = 0L; var cut = b.from; while (cut < b.to - 1) { acc += count[cells[cut]]; cut++; if (acc * 2 >= b.n) break }
+                boxes += Box(cells, b.from, cut, count); boxes += Box(cells, cut, b.to, count) }
+            val list = boxes.toList(); return Pick(IntArray(list.size) { i -> val b = list[i]; var r = 0L; var g = 0L; var u = 0L; for (k in b.from until b.to) { r += sr[cells[k]]; g += sg[cells[k]]; u += sb[cells[k]] }; ((r / b.n).toInt() shl 16) or ((g / b.n).toInt() shl 8) or (u / b.n).toInt() }, null) }
     }
+
+    /** Una tavolozza e il modo di tradurci dentro un'immagine; il 255 è il trasparente. */
+    class Pick(val pal: IntArray, private val exact: Map<Int, Int>?) { private val near = ShortArray(32768) { -1 }
+        private fun find(k: Int): Int { if (near[k] >= 0) return near[k].toInt(); val r = (k shr 10 and 31) * 8 + 4; val g = (k shr 5 and 31) * 8 + 4; val b = (k and 31) * 8 + 4; var best = 0; var bd = Int.MAX_VALUE
+            for (i in pal.indices) { val p = pal[i]; val dr = (p shr 16 and 255) - r; val dg = (p shr 8 and 255) - g; val db = (p and 255) - b; val d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = i } }; near[k] = best.toShort(); return best }
+
+        fun index(px: IntArray, w: Int, dither: Boolean): ByteArray { if (exact != null) return ByteArray(px.size) { val c = px[it]; if (c ushr 24 < 128) -1 else exact.getValue(c and 0xFFFFFF).toByte() }
+            val idx = ByteArray(px.size); var e0 = IntArray((w + 2) * 3); var e1 = IntArray((w + 2) * 3)
+            for (y in 0 until px.size / w) { for (x in 0 until w) { val i = y * w + x; val c = px[i]; if (c ushr 24 < 128) { idx[i] = -1; continue }; val q = (x + 1) * 3
+                    val r = ((c shr 16 and 255) + e0[q] / 16).coerceIn(0, 255); val g = ((c shr 8 and 255) + e0[q + 1] / 16).coerceIn(0, 255); val b = ((c and 255) + e0[q + 2] / 16).coerceIn(0, 255); val n = find(cell(r, g, b)); idx[i] = n.toByte(); if (!dither) continue; val p = pal[n]
+                    for (k in 0..2) { val d = when (k) { 0 -> r - (p shr 16 and 255); 1 -> g - (p shr 8 and 255); else -> b - (p and 255) }; e0[q + 3 + k] += d * 7; e1[q - 3 + k] += d * 3; e1[q + k] += d * 5; e1[q + 3 + k] += d } }
+                val t = e0; e0 = e1; e1 = t; e1.fill(0) }
+            return idx }
+    }
+
+    /** Con [dither] i colori che mancano si imitano mescolando puntini di quelli vicini; senza, le zone restano piatte. */
+    fun quantize(px: IntArray, w: Int, h: Int, dither: Boolean = true): Pair<IntArray, ByteArray> { val p = Tally().apply { add(px) }.pick(); return p.pal to p.index(px, w, dither) }
 }
 
 /** PNG animato: colori pieni e trasparenza sfumata. Il numero di fotogrammi va detto subito. */

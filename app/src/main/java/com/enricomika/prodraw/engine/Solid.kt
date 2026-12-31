@@ -37,6 +37,10 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     fun pad(k: Int) = dress.getOrNull(k)?.pad
     fun finish(k: Int, metal: Float, rough: Float) { dress[k].finish = metal to rough }
     private fun range(k: Int) = mesh.pieces[k]
+    /** Vero mentre qualcosa va appoggiato su ciò che si vede, anche dipingendo attraverso. */
+    var solid = false
+    /** Dipingendo attraverso, le altre parti non coprono quella attiva. */
+    private val through get() = e.through && !solid && part !in hidden && mesh.pieces.size > 1
     private val shown get() = mesh.pieces.indices.filter { it !in hidden }
     private var chosen: Tex? = null
     private class Fill(val part: Int, val t: Tex)
@@ -112,6 +116,9 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     private fun all(s: Stage, c: Cam, bg: FloatArray?, own: Map<Int, Tex>, sel: Boolean) { if (bg != null) s.begin(bg[0], bg[1], bg[2], 1f) else s.begin(0f, 0f, 0f, 0f)
         if (bg != null && scene.backdrop && c.light != 0) { glDisable(GL_DEPTH_TEST); e.rect(scene.apply(e.prog(Shaders.BACKDROP_FS), c.rot()).f("uScreen", s.w.toFloat(), s.h.toFloat()), IRect(0, 0, s.w, s.h), s.w, s.h); glEnable(GL_DEPTH_TEST) }
         for (k in shown) { val t = own[k] ?: dress[k].pad ?: continue; val p = shade(e.prog(Shaders.MODEL_FS, Shaders.MODEL_VS), t, k, c, s.w, s.h); if (sel && k == part) p.tex("uSel", 2, chosen).i("uHasSel", chosen != null).f("uVeil", veil); piece(k) }
+        // La parte attiva traspare sotto quelle che la coprono: prima si trova la sua faccia più vicina, poi la si stende velata.
+        if (sel && through) (own[part] ?: dress[part].pad)?.let { t -> glClear(GL_DEPTH_BUFFER_BIT); val p = shade(e.prog(Shaders.MODEL_FS, Shaders.MODEL_VS), t, part, c, s.w, s.h).tex("uSel", 2, chosen).i("uHasSel", chosen != null).f("uVeil", veil)
+            glColorMask(false, false, false, false); piece(part); glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendColor(0f, 0f, 0f, .4f); glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA); p.i("uHasSel", chosen != null); piece(part); glDisable(GL_BLEND); glDepthFunc(GL_LESS) }
         s.end() }
     /** Il modello con le texture attuali, in una tela grande come la finestra. */
     fun render(bg: FloatArray, sel: Boolean): Tex { val s = stage ?: Stage(sw, sh).also { stage = it }; all(s, cam, bg, emptyMap(), sel); return s.out }
@@ -136,12 +143,12 @@ internal class Solid(mesh: Mesh, private val e: Engine) {
     /** Chi si vede da qui: serve prima di portare qualunque cosa dallo schermo alla texture. */
     fun aim() {
         val d = depth ?: Depth(sw, sh).also { depth = it }; glBindFramebuffer(GL_FRAMEBUFFER, d.fbo); glViewport(0, 0, sw, sh); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDepthMask(true); glClearDepthf(1f); glClear(GL_DEPTH_BUFFER_BIT)
-        glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(2f, 8f); e.prog(Shaders.NONE_FS, Shaders.MODEL_VS).cam(cam, sw, sh); for (k in shown) piece(k); glDisable(GL_POLYGON_OFFSET_FILL); glDisable(GL_DEPTH_TEST)
+        glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(2f, 8f); e.prog(Shaders.NONE_FS, Shaders.MODEL_VS).cam(cam, sw, sh); for (k in if (through) listOf(part) else shown) piece(k); glDisable(GL_POLYGON_OFFSET_FILL); glDisable(GL_DEPTH_TEST)
     }
 
     /** [layer] visto da qui, senza luci, [k] volte più grande dello schermo. Chi lo chiede poi lo libera. */
     fun shot(layer: Tex, k: Float, mips: Boolean): Tex { val w = (sw * k).toInt(); val h = (sh * k).toInt(); val t = padded(layer, IRect(0, 0, layer.w, layer.h), null); val s = Stage(w, h, layer.fmt, if (k < 1.5f && layer.fmt == Fmt.RGBA8) 4 else 0); s.begin(0f, 0f, 0f, 0f)
-        glColorMask(false, false, false, false); e.prog(Shaders.NONE_FS, Shaders.MODEL_VS).cam(cam, w, h); for (o in shown) if (o != part) piece(o); glColorMask(true, true, true, true) // le altre parti coprono, ma non si vedono
+        glColorMask(false, false, false, false); e.prog(Shaders.NONE_FS, Shaders.MODEL_VS).cam(cam, w, h); if (!through) for (o in shown) if (o != part) piece(o); glColorMask(true, true, true, true) // le altre parti coprono, ma non si vedono
         shade(e.prog(Shaders.MODEL_FS, Shaders.MODEL_VS), t, part, cam, w, h, true); piece(part); s.end(); t.release()
         return Tex(w, h, layer.fmt, mips = mips).also { it.copyFrom(s.out); if (mips) it.genMips(); s.release() } }
 

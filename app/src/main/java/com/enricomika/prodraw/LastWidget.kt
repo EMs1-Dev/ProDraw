@@ -29,7 +29,7 @@ class LastWidget : AppWidgetProvider() {
         fun show(c: Context, pick: () -> Artwork?) = runCatching { val m = AppWidgetManager.getInstance(c) ?: return@runCatching; val me = ComponentName(c, LastWidget::class.java); if (m.getAppWidgetIds(me).isEmpty()) return@runCatching
             m.updateAppWidget(me, views(c, pick())) }
 
-        internal fun views(c: Context, a: Artwork?): RemoteViews { val v = RemoteViews(c.packageName, R.layout.widget_last); val pic = a?.let { picture(it.thumb) }
+        internal fun views(c: Context, a: Artwork?): RemoteViews { val v = RemoteViews(c.packageName, R.layout.widget_last); val pic = a?.let { picture(it) }
             if (pic != null) v.setImageViewBitmap(R.id.widget_picture, pic) else v.setImageViewResource(R.id.widget_picture, R.drawable.app_icon)
             v.setTextViewText(R.id.widget_name, a?.name ?: tr("Nessun disegno")); v.setTextViewText(R.id.widget_hint, if (a == null) tr("Tocca per cominciare") else tr("Tocca per continuare"))
             v.setContentDescription(R.id.widget_picture, a?.name ?: "ProDraw"); v.setViewVisibility(R.id.widget_hint, View.VISIBLE)
@@ -40,6 +40,6 @@ class LastWidget : AppWidgetProvider() {
         fun refresh(c: Context) { thread { show(c.applicationContext) { (c.applicationContext as App).store.list().firstOrNull() } } }
 
         /** La miniatura, con gli angoli tondi. */
-        private fun picture(f: File): Bitmap? { val b = BitmapFactory.decodeFile(f.path) ?: return null; val r = 26f; return Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { o -> Canvas(o).drawRoundRect(RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }) } }
+        private fun picture(a: Artwork): Bitmap? { val b = a.face() ?: return null; val r = 26f; return Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { o -> Canvas(o).drawRoundRect(RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }) } }
     }
 }

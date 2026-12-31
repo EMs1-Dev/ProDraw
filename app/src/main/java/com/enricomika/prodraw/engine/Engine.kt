@@ -290,7 +290,9 @@ class Engine(private val app: Context) {
     /** Punto di vista; nullo per vedere la texture in piano. */
     fun setCam(c: Cam?) = post { if (live == null && !((floatTex != null || filter != null) && (c == null) != (cam == null))) { val n = c.takeIf { solid != null }; if (n != cam) turned = true; cam = n }; schedule() }
     /** Dove cade sulla tela un punto dello schermo, se si sta guardando il modello. */
-    private fun onCanvas(x: Float, y: Float): V? { val s = solid; val c = cam; val d = doc!!; if (s == null || c == null) return V(x, y); return c.strike(s.mesh, x, y, sw, sh, hidden = d.veils)?.takeIf { it.first == d.part }?.second?.let { V((it.x * d.w).coerceIn(0f, d.w - 1f), (it.y * d.h).coerceIn(0f, d.h - 1f)) } }
+    /** Le parti davanti a quella attiva non la coprono. */
+    @Volatile var through = false; set(v) { if (field == v) return; field = v; post { invalidateAll() } }
+    private fun onCanvas(x: Float, y: Float): V? { val s = solid; val c = cam; val d = doc!!; if (s == null || c == null) return V(x, y); return c.strike(s.mesh, x, y, sw, sh, hidden = d.unseen(through))?.takeIf { it.first == d.part }?.second?.let { V((it.x * d.w).coerceIn(0f, d.w - 1f), (it.y * d.h).coerceIn(0f, d.h - 1f)) } }
     /** Il modello dipinto, su sfondo trasparente e senza i livelli privati. */
     fun picture(w: Int, h: Int, view: Cam, cb: (Bitmap?) -> Unit) = post { val s = solid; val d = doc; if (s == null || d == null) return@post cb(null); if (!dirty.isEmpty) { refresh(); schedule() }; val own = bare(d); val b = runCatching { s.picture(own, w, h, view) { bitmap(it) } }.getOrNull(); own.values.forEach { it.release() }; cb(b) }
     /** Le texture delle parti che hanno livelli privati, senza. */
@@ -692,7 +694,8 @@ class Engine(private val app: Context) {
     private fun textTiles(d: Doc, s: TextSpec): Array<Tile?> { val v = s.view; val so = solid; val face = fonts.face(s.font); if (v == null || so == null) return TextArt.tiles(d, s, face)
         val w = v[5].toInt(); val h = v[6].toInt(); val k = sharp(w, h); val page = Doc((w * k).toInt(), (h * k).toInt(), emptyList(), 0).copy(space = d.space, depth = d.depth); val ink = Tex(page.w, page.h, cf).apply { clear() }
         TextArt.tiles(page, s.mapped(floatArrayOf(k, 0f, 0f, k, 0f, 0f)), face).forEachIndexed { i, t -> if (t != null) uploadTile(ink, page.tileRect(i), t) }
-        aim(so, Cam(v[0], v[1], v[2], v[3], v[4]), w, h); return baked(d) { t, _ -> so.cast(Shaders.CAST_FS, t, false) { it.tex("uShot", 0, ink) } }.also { ink.release() } }
+        // Un testo resta appoggiato su ciò che si vede: riscrivendolo non deve cambiare posto.
+        so.solid = true; aim(so, Cam(v[0], v[1], v[2], v[3], v[4]), w, h); return baked(d) { t, _ -> so.cast(Shaders.CAST_FS, t, false) { it.tex("uShot", 0, ink) } }.also { ink.release(); so.solid = false } }
     private fun viewOf() = cam?.let { listOf(it.yaw, it.pitch, it.zoom, it.px, it.py, sw.toFloat(), sh.toFloat()) }
 
     /** Le modifiche successive dello stesso tipo cominciano un passo nuovo della cronologia. */
@@ -1427,7 +1430,9 @@ class Engine(private val app: Context) {
             Filter.BLOOM -> { pass(Shaders.BRIGHT, src, src, t, v, false); pass(Shaders.GAUSS, t, src, t2(), v, false, 1f, 0f); pass(Shaders.GAUSS, t2(), src, t, v, false, 0f, 1f); pass(Shaders.BLOOM, t, src, out, v, true) }
             Filter.HALFTONE -> pass(Shaders.HALFTONE, src, src, out, floatArrayOf(v[0], v[1], mode.toFloat()), true)
             Filter.CHROMA -> pass(Shaders.CHROMA, src, src, out, floatArrayOf(v[0], mode.toFloat(), v[1]), true)
-            Filter.GLITCH -> pass(Shaders.GLITCH, src, src, out, v, true)
+            Filter.GLITCH -> { fun k(i: Int) = v.getOrElse(i) { 0f }
+                if (mode == 0) pass(Shaders.GLITCH, src, src, out, floatArrayOf(k(1), k(2), k(12), k(3)), true)
+                else pass(Shaders.BREAK, src, src, out, floatArrayOf(mode.toFloat(), k(0), k(12), if (mode == 2) k(6) else k(4), if (mode == 2) k(7) else k(5), k(8), k(9), k(10), k(11)), true) }
             Filter.LIQUIFY -> pass(Shaders.WARP, src, src, out, floatArrayOf(liqAmount), true, aux = disp!![0])
         }
     }

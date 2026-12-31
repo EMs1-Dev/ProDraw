@@ -34,7 +34,10 @@ enum class Blend(val raw: String, val psd: String, val ora: String) {
     HUE("Tonalità", "hue ", "svg:hue"),
     SATURATION("Saturazione", "sat ", "svg:saturation"),
     COLOR("Colore", "colr", "svg:color"),
-    LUMINOSITY("Luminosità", "lum ", "svg:luminosity");
+    LUMINOSITY("Luminosità", "lum ", "svg:luminosity"),
+    /** Abbassa la luce fino a quella del livello, senza cambiare tinta: chi non la conosce legge "Scurisci". */
+    SHADE("Ombra", "dark", "svg:darken");
+    companion object { /** Nell'ordine in cui si mostrano: il numero di ognuna non può cambiare. */ val menu = entries.filter { it != SHADE }.flatMap { if (it == DARKEN) listOf(it, SHADE) else listOf(it) } }
     val label get() = tr(raw)
 
     val id get() = ordinal
@@ -187,6 +190,8 @@ data class Doc(
     /** Solo questa parte. */
     fun alone() = copy(part = 0, rest = emptyList(), scene = Scene())
     fun updatePart(k: Int, f: (Doc) -> Doc) = if (k == part) f(this) else copy(rest = rest.mapIndexed { i, o -> if (i == k && o != null) f(o) else o })
+    /** Le parti che non contano per chi dipinge: con [through] resta solo quella attiva. */
+    fun unseen(through: Boolean) = if (through && !veiled) sheets.indices.toSet() - part else veils
     val veils: Set<Int> get() = sheets.withIndex().filter { it.value.veiled }.map { it.index }.toSet()
     /** Vero se le due parti si vedono allo stesso modo. */
     fun looks(o: Doc) = layers === o.layers && groups === o.groups && background == o.background && backgroundVisible == o.backgroundVisible && metal == o.metal && rough == o.rough && w == o.w && h == o.h && depth == o.depth

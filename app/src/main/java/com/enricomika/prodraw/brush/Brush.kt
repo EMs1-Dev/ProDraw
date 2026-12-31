@@ -99,7 +99,7 @@ enum class P(val group: Group, val raw: String, val min: Float, val max: Float, 
     /** Con quale fusione il colore si scurisce, o si accende, su se stesso lungo il bordo. */
     BURN_MODE(Group.RENDER, "Fusione dei bordi bruciati", 1f, 21f, 1f),
     /** Numero di una fusione dei livelli: come il tratto si unisce a ciò che c'è già sul livello. */
-    BLEND(Group.RENDER, "Fusione del tratto", 0f, 25f, 0f),
+    BLEND(Group.RENDER, "Fusione del tratto", 0f, 26f, 0f),
     /** Sopra la soglia il tratto è pieno, sotto non c'è: bordi netti, senza mezze tinte. */
     CUT(Group.RENDER, "Soglia di trasparenza", 0f, 1f, 0f),
     /** I colori si mescolano come luci, non come numeri: le sfumature tra tinte lontane non si spengono. */

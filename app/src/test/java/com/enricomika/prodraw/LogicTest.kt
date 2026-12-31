@@ -307,4 +307,10 @@ class LogicTest {
         fun on(id: Int) = d.seeing(d.lone(id)).eyes.filterValues { it }.keys
         assertEquals(setOf(1), on(1)); assertEquals("il gruppo che lo contiene resta acceso", setOf(2, 10), on(2)); assertEquals("anche chi lo ritaglia", setOf(3, 2, 10), on(3)); assertEquals("dentro il gruppo non cambia niente", setOf(2, 3, 10), on(10)); assertEquals("ritagliato su un gruppo", setOf(5, 10, 2, 3), on(5)); assertEquals("uno spento si accende", setOf(4, 10), on(4))
         val back = d.seeing(d.lone(3)).seeing(d.eyes); assertEquals(d.eyes, back.eyes); assertTrue(d.lone(99).isEmpty()); assertSame("chi non cambia resta lo stesso", d.layers[0], d.seeing(d.lone(1)).layers[0]) }
+
+    @Test fun letterTuningFollowsItsLetters() { val s = TextSpec("AVE", kern = mapOf(0 to .2f), rise = mapOf(2 to .5f)); assertSame(s, s.typed("AVE"))
+        assertEquals("scrivendo prima si spostano", mapOf(2 to .2f) to mapOf(4 to .5f), s.typed("O AVE").let { it.kern to it.rise }); assertEquals("in mezzo solo chi viene dopo", mapOf(0 to .2f) to mapOf(3 to .5f), s.typed("AVVE").let { it.kern to it.rise })
+        assertEquals("tolta la lettera sparisce il ritocco", emptyMap<Int, Float>() to mapOf(1 to .5f), s.typed("VE").let { it.kern to it.rise }); assertTrue(s.typed("").let { it.kern.isEmpty() && it.rise.isEmpty() })
+        assertEquals(mapOf(0 to .3f, 1 to .3f), TextSpec("AB").raised(0..1, .3f).rise); assertTrue("a zero non resta niente", TextSpec("AB").raised(0..1, .3f).raised(0..1, 0f).rise.isEmpty()); assertEquals(setOf(1), TextSpec("AB").kerned(1..9, .3f).kern.keys)
+        assertEquals(listOf(400, 700, 300), listOf(TextSpec("a"), TextSpec("a", bold = true), TextSpec("a", bold = true, weight = 300)).map { it.heft }) }
 }

@@ -2,6 +2,19 @@
 
 What's new in every version of ProDraw. The section of the published version becomes the text of the GitHub release.
 
+## 0.20 - 2026-12-31
+
+### Added
+- **Text**: letter weight (the ones each font really has, including variable font files), all caps, space between two letters and height of single letters on the line. Put the cursor between two letters, or select some, to adjust them.
+- **Glitch** has four new modes besides the bands: artifacts, wave, signal and divergence, each with its own controls.
+- **Halftone** over the colors of the artwork, and a **burn** control in Bloom that makes the lights blaze.
+- **Shade** blend mode: it lowers the light to that of the layer without changing the hue underneath. Other apps read it as Darken.
+- **New canvas in centimeters, millimeters or inches**: changing the DPI then keeps the size of the paper.
+- **Time-lapse quality for each drawing**, chosen when creating the canvas or from Actions › Video.
+- **Paint through** on 3D models with several parts: the brush reaches the chosen part even where another one covers it, and the covered part shows through.
+- **Rotated thumbnails** in the gallery, with two fingers or from the menu of the drawing. The drawing itself doesn't change.
+- **GIF**: a single palette for all frames, and the opacity below which a pixel becomes transparent.
+
 ## 0.19 - 2026-12-31
 
 ### Added

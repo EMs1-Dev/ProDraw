@@ -33,10 +33,17 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Artwork(val id: String, val name: String, val w: Int, val h: Int, val modified: Long, val thumb: File, val stack: String = "")
+data class Artwork(val id: String, val name: String, val w: Int, val h: Int, val modified: Long, val thumb: File, val stack: String = "", /** Di quanti quarti di giro è ruotata la miniatura, in senso orario. */ val turn: Int = 0) {
+    /** Le misure come si vedono nella galleria. */
+    val seenW get() = if (turn % 2 == 0) w else h
+    val seenH get() = if (turn % 2 == 0) h else w
+    /** La miniatura già girata. Legge dal disco. */
+    fun face(): Bitmap? = android.graphics.BitmapFactory.decodeFile(thumb.path)?.let(::turned)
+    fun turned(b: Bitmap): Bitmap = if (turn == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn * 90f) }, true)
+}
 
 /** Quanto si è lavorato a un disegno. [created] è 0 per quelli nati prima che si contasse. */
-data class Stats(val strokes: Int = 0, val ms: Long = 0, val created: Long = 0, val author: String = "")
+data class Stats(val strokes: Int = 0, val ms: Long = 0, val created: Long = 0, val author: String = "", /** Qualità del time-lapse di questo disegno; vuota se segue le preferenze. */ val lapse: String = "")
 data class Opened(val doc: Doc, val guide: Guide, val name: String, val stats: Stats)
 
 /**
@@ -77,7 +84,7 @@ class ArtworkStore(files: File) {
             return true } finally { tmp.deleteRecursively() } }
 
     fun list(): List<Artwork> = root.listFiles().orEmpty().filter { !it.name.startsWith(".") }.mapNotNull { d ->
-        runCatching { val j = JSONObject(File(d, "meta.json").readText()); Artwork(d.name, j.getString("name"), j.getInt("w"), j.getInt("h"), j.getLong("modified"), File(d, j.optString("thumb", "thumb.png")), j.optString("stack")) }.getOrNull()
+        runCatching { val j = JSONObject(File(d, "meta.json").readText()); Artwork(d.name, j.getString("name"), j.getInt("w"), j.getInt("h"), j.getLong("modified"), File(d, j.optString("thumb", "thumb.png")), j.optString("stack"), j.optInt("turn") and 3) }.getOrNull()
     }.sortedByDescending { it.modified }
 
     /** Un disegno nuovo può nascere già dentro una pila. */
@@ -113,7 +120,7 @@ class ArtworkStore(files: File) {
         var th = old?.optString("thumb") ?: ""
         if (thumb != null) { th = "t$stamp.png"; FileOutputStream(File(d, th)).use { thumb.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         val meta = body(doc).put("version", 2).put("name", name).put("modified", System.currentTimeMillis()).put("guide", guide.json()).put("thumb", th)
-            .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("author", stats.author).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
+            .put("strokes", stats.strokes).put("ms", stats.ms).put("created", stats.created).put("author", stats.author).put("lapse", stats.lapse).put("turn", old?.optInt("turn") ?: 0).put("stack", old?.optString("stack") ?: born.remove(id) ?: "")
         val tmp = File(d, "meta.tmp"); FileOutputStream(tmp).use { it.write(meta.toString().toByteArray()); it.fd.sync() }
         check(tmp.renameTo(File(d, "meta.json"))) { tr("Salvataggio non riuscito") }
         // Solo ora si possono togliere i file della versione precedente.
@@ -134,7 +141,7 @@ class ArtworkStore(files: File) {
     @Synchronized
     fun load(id: String): Opened {
         val d = dir(id); val j = JSONObject(File(d, "meta.json").readText()); names.clear(); namesFor = id
-        return Opened(body(d, j), guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created"), j.optString("author")))
+        return Opened(body(d, j), guide(j.optJSONObject("guide")), j.getString("name"), Stats(j.optInt("strokes"), j.optLong("ms"), j.optLong("created"), j.optString("author"), j.optString("lapse")))
     }
 
     private fun body(d: File, j: JSONObject): Doc {
@@ -156,6 +163,10 @@ class ArtworkStore(files: File) {
 
     @Synchronized
     fun rename(id: String, name: String) = meta(id) { it.put("name", name) }
+
+    /** Gira la miniatura di [by] quarti: il disegno non cambia. */
+    @Synchronized
+    fun turn(id: String, by: Int) = meta(id) { it.put("turn", (it.optInt("turn") + by) and 3) }
 
     @Synchronized
     fun duplicate(id: String) {
@@ -189,8 +200,10 @@ class ArtworkStore(files: File) {
         return Scene(runCatching { Ambient.valueOf(j.getString("ambient")) }.getOrDefault(Ambient.STUDIO), f("strength"), f("turn"), f("exposure"), j.getBoolean("backdrop"), j.getBoolean("follow"), List(l.length()) { i -> l.getJSONObject(i).let { Light(it.getDouble("yaw").toFloat(), it.getDouble("pitch").toFloat(), it.getInt("color"), it.getDouble("power").toFloat()) } }, runCatching { Move.valueOf(j.getString("move")) }.getOrDefault(Move.NONE), f("seconds"), f("amount"), j.getInt("take"), f("speed")) }
     private fun json(a: Anim) = JSONObject().put("on", a.on).put("fps", a.fps).put("loop", a.loop.name).put("onion", a.onion).put("alpha", a.onionAlpha.toDouble()).put("pages", a.pages).put("tint", a.tint).put("back", a.back).put("front", a.front).put("hold", JSONObject(a.hold.mapKeys { "${it.key}" }))
     private fun anim(j: JSONObject) = Anim(j.getBoolean("on"), j.getInt("fps").coerceIn(1, 60), Loop.valueOf(j.getString("loop")), j.getInt("onion"), j.getDouble("alpha").toFloat(), j.getBoolean("tint"), j.getBoolean("back"), j.getBoolean("front"), j.getJSONObject("hold").let { h -> h.keys().asSequence().associate { it.toInt() to h.getInt(it) } }, j.optBoolean("pages"))
-    private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).put("underline", t.underline).put("outline", t.outline.toDouble()).put("vertical", t.vertical).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
-    private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } }, j.optBoolean("underline"), j.optDouble("outline", 0.0).toFloat(), j.optBoolean("vertical"))
+    private fun json(t: TextSpec) = JSONObject().put("t", t.text).put("font", t.font).put("size", t.size.toDouble()).put("color", t.color).put("bold", t.bold).put("italic", t.italic).put("align", t.align).put("leading", t.leading.toDouble()).put("tracking", t.tracking.toDouble()).put("m", JSONArray(t.m.map { it.toDouble() })).put("raster", t.raster).put("underline", t.underline).put("outline", t.outline.toDouble()).put("vertical", t.vertical).put("caps", t.caps).put("weight", t.weight).put("kern", marks(t.kern)).put("rise", marks(t.rise)).apply { t.view?.let { v -> put("view", JSONArray(v.map { it.toDouble() })) } }
+    private fun text(j: JSONObject) = TextSpec(j.getString("t"), j.getString("font"), j.getDouble("size").toFloat(), j.getInt("color"), j.optBoolean("bold"), j.optBoolean("italic"), j.optInt("align"), j.optDouble("leading", 1.0).toFloat(), j.optDouble("tracking").let { if (it.isNaN()) 0f else it.toFloat() }, j.getJSONArray("m").let { a -> List(6) { a.getDouble(it).toFloat() } }, j.optBoolean("raster"), j.optJSONArray("view")?.let { a -> List(7) { a.getDouble(it).toFloat() } }, j.optBoolean("underline"), j.optDouble("outline", 0.0).toFloat(), j.optBoolean("vertical"), j.optBoolean("caps"), j.optInt("weight"), marks(j.optJSONObject("kern")), marks(j.optJSONObject("rise")))
+    private fun marks(m: Map<Int, Float>) = JSONObject().also { o -> m.forEach { (k, v) -> o.put("$k", v.toDouble()) } }
+    private fun marks(o: JSONObject?): Map<Int, Float> = o?.keys()?.asSequence()?.mapNotNull { k -> k.toIntOrNull()?.let { it to o.optDouble(k, 0.0).toFloat() } }?.toMap().orEmpty()
 
     private companion object {
         /** L'app può essere stata chiusa mentre sostituiva un disegno: se manca quello nuovo torna il vecchio. */

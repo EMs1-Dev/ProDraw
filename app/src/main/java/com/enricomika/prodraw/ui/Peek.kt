@@ -1,6 +1,5 @@
 package com.enricomika.prodraw.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -92,7 +91,7 @@ fun PeekLayer(ed: Editor) { val now = Peek.current; val l = now ?: Peek.last ?: 
     AnimatedVisibility(now != null, Modifier.fillMaxSize().clearAndSetSemantics {}, enter = fadeIn() + scaleIn(initialScale = .94f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
         Layout({ Box { Card(ed, l) } }) { m, c -> val w = c.maxWidth; val h = c.maxHeight; val gap = 16.dp.roundToPx(); val b = l.at
             // Le quattro parti libere attorno alla scheda: vince quella dove il disegno viene più grande.
-            val a = l.list.first(); val k = a.w.toFloat() / a.h; val extra = 44.dp.roundToPx()
+            val a = l.list.first(); val k = a.seenW.toFloat() / a.seenH; val extra = 44.dp.roundToPx()
             fun fits(rw: Float, rh: Float) = min(rw / k, rh - extra).coerceAtLeast(0f)
             val rooms = listOf(Rect(b.right, 0f, w.toFloat(), h.toFloat()), Rect(0f, 0f, b.left, h.toFloat()), Rect(0f, b.bottom, w.toFloat(), h.toFloat()), Rect(0f, 0f, w.toFloat(), b.top)).map { it.deflate(gap.toFloat()) }.filter { it.width > 0 && it.height > 0 }
             val r = rooms.maxByOrNull { fits(it.width, it.height) }?.takeIf { fits(it.width, it.height) > 120.dp.toPx() } ?: Rect(0f, 0f, w.toFloat(), h.toFloat()).deflate(gap.toFloat() * 2)
@@ -105,12 +104,12 @@ fun PeekLayer(ed: Editor) { val now = Peek.current; val l = now ?: Peek.last ?: 
 private fun Card(ed: Editor, l: Peek.Look) { val s = skin; val shape = RoundedCornerShape(26.dp)
     Column(Modifier.shadow(18.dp, shape).background(s.pill, shape).border(1.dp, s.line, shape).padding(10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         val a = l.list.first()
-        if (l.list.size == 1) Layout({ Leaf(ed, a, true) }, Modifier.weight(1f, false)) { m, c -> val k = min(min(c.maxWidth / a.w.toFloat(), c.maxHeight / a.h.toFloat()), 640.dp.toPx() / maxOf(a.w, a.h)); val p = m[0].measure(Constraints.fixed((a.w * k).toInt().coerceAtLeast(1), (a.h * k).toInt().coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
+        if (l.list.size == 1) Layout({ Leaf(ed, a, true) }, Modifier.weight(1f, false)) { m, c -> val k = min(min(c.maxWidth / a.seenW.toFloat(), c.maxHeight / a.seenH.toFloat()), 640.dp.toPx() / maxOf(a.w, a.h)); val p = m[0].measure(Constraints.fixed((a.seenW * k).toInt().coerceAtLeast(1), (a.seenH * k).toInt().coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
         // Una pila: i suoi primi nove disegni.
         else { val n = if (l.list.size > 4) 3 else 2; Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { l.list.take(n * n).chunked(n).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { Box(Modifier.size(if (n == 3) 104.dp else 140.dp), Alignment.Center) { Leaf(ed, it, false) } } } } } }
         Text(l.name, Modifier.padding(horizontal = 8.dp).then(if (l.list.size > 1) Modifier.width(280.dp) else Modifier), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = s.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
 
 /** Prima la miniatura, che c'è già; se la penna resta, l'immagine intera. */
 @Composable
-private fun Leaf(ed: Editor, a: Artwork, sharp: Boolean) { val img by produceState<ImageBitmap?>(null, a.id, a.modified, sharp) { value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(a.thumb.path)?.asImageBitmap() }; if (sharp) { delay(350); ed.glimpse(a)?.let { value = it.asImageBitmap() } } }
+private fun Leaf(ed: Editor, a: Artwork, sharp: Boolean) { val img by produceState<ImageBitmap?>(null, a.id, a.modified, a.turn, sharp) { value = withContext(Dispatchers.IO) { a.face()?.asImageBitmap() }; if (sharp) { delay(350); ed.glimpse(a)?.let { value = a.turned(it).asImageBitmap() } } }
     img?.let { Image(it, null, Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFBFBFC6)), contentScale = ContentScale.Fit) } ?: Box(Modifier.fillMaxSize()) }

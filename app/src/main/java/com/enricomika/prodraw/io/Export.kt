@@ -104,7 +104,7 @@ object Export {
         }
         put("mimetype", "image/openraster".toByteArray(), true)
         val x = StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<image version=\"0.0.3\" w=\"${d.w}\" h=\"${d.h}\" xres=\"${d.dpi}\" yres=\"${d.dpi}\">\n<stack>\n")
-        fun attrs(n: Node, op: String) = "name=\"${esc(n.name)}\" x=\"0\" y=\"0\" opacity=\"${n.opacity}\" visibility=\"${if (if (n is Node.Leaf) n.layer.visible else (n as Node.Branch).group.visible) "visible" else "hidden"}\" composite-op=\"$op\""
+        fun attrs(n: Node, op: String) = "name=\"${esc(n.name)}\" x=\"0\" y=\"0\" opacity=\"${n.opacity}\" visibility=\"${if (if (n is Node.Leaf) n.layer.visible else (n as Node.Branch).group.visible) "visible" else "hidden"}\" composite-op=\"$op\"${if (n.blend == Blend.SHADE) " prodraw-op=\"shade\"" else ""}"
         fun put(n: Node) { when (n) {
             is Node.Leaf -> { val l = n.layer; x.append("<layer src=\"data/layer${l.id}.png\" ${attrs(n, if (l.clip && l.blend == Blend.NORMAL) "svg:src-atop" else l.blend.ora)}/>\n"); if (d.depth == 16) put("data/layer${l.id}.png", ByteArrayOutputStream().also { o -> Deep.png(d, l.tiles, o, l.mask?.takeIf { l.maskOn }) }.toByteArray()) else { val b = bitmap(d, l); put("data/layer${l.id}.png", png(b)); b.recycle() } }
             is Node.Branch -> { x.append("<stack ${attrs(n, n.blend.ora)} isolation=\"${if (n.group.blend == null) "auto" else "isolate"}\">\n"); n.children.reversed().forEach { put(it) }; x.append("</stack>\n") } } }
@@ -132,13 +132,13 @@ object Export {
             if (p.name == "image") { w = a("w").toInt(); h = a("h").toInt(); dpi = a("xres")?.toFloatOrNull()?.toInt() ?: 300; check(w in 1..16384 && h in 1..16384) { tr("Dimensioni non valide") } }
             if (p.name == "stack") {
                 if (inside.isEmpty()) inside += 0
-                else { val op = a("composite-op"); groups += Group(id, a("name") ?: tr("Gruppo"), inside.last(), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f, if (a("isolation") == "isolate" || op != null && op != "svg:src-over") Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL else null); inside += id++ }
+                else { val op = a("composite-op"); groups += Group(id, a("name") ?: tr("Gruppo"), inside.last(), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f, if (a("isolation") == "isolate" || op != null && op != "svg:src-over") Blend.SHADE.takeIf { a("prodraw-op") == "shade" } ?: Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL else null); inside += id++ }
             }
             if (p.name == "layer") {
                 val src = files[a("src") ?: ""] ?: continue; val b = android.graphics.BitmapFactory.decodeByteArray(src, 0, src.size) ?: continue
                 val op = a("composite-op") ?: ""; val sp = space ?: (if (isWide(b)) Space.P3 else Space.SRGB).also { space = it }; if (depth == 0) depth = if (deepOk && b.config == Bitmap.Config.RGBA_F16) 16 else 8
                 layers += Layer(id++, a("name") ?: tr("Livello %1", id), tiles(w, h, b, a("x")?.toFloatOrNull()?.toInt() ?: 0, a("y")?.toFloatOrNull()?.toInt() ?: 0, sp, depth), a("visibility") != "hidden", a("opacity")?.toFloatOrNull() ?: 1f,
-                    Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL, clip = op == "svg:src-atop", group = inside.lastOrNull() ?: 0); b.recycle()
+                    Blend.SHADE.takeIf { a("prodraw-op") == "shade" } ?: Blend.entries.firstOrNull { it.ora == op } ?: Blend.NORMAL, clip = op == "svg:src-atop", group = inside.lastOrNull() ?: 0); b.recycle()
             }
         }
         check(layers.isNotEmpty()) { tr("Nessun livello nel file") }

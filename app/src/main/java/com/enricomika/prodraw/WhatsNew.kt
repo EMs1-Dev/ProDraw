@@ -2,17 +2,17 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.19"
+    const val VERSION = "0.20"
     val news get() = listOf(
-        tr("L'app parla anche inglese. Segue la lingua del dispositivo, oppure la scegli tu nelle Preferenze."),
-        tr("I disegni si possono copiare sul tuo Nextcloud o su un server WebDAV, anche per ritrovarli uguali su più dispositivi. Si comincia da Impostazioni, Cloud."),
-        tr("Trasforma: due dita spostano, ingrandiscono e girano il disegno invece della tela. Si spegne dalla barra o dalle Preferenze."),
-        tr("Trasforma: la cornice si può inclinare come il disegno, per tirarne i lati senza deformarlo."),
-        tr("Nella galleria, la penna tenuta sospesa su un disegno lo mostra in grande."),
+        tr("Testo: peso delle lettere, tutto maiuscolo, spazio fra due lettere e altezza sulla riga."),
+        tr("Disturbo digitale ha quattro modi nuovi. Mezzetinte può stare sopra i colori del disegno, e Bagliore può bruciare le luci."),
+        tr("Nuovo metodo di fusione Ombra: scurisce senza sporcare le tinte."),
+        tr("Una tela nuova si può misurare in centimetri, millimetri o pollici, e ogni disegno ha la sua qualità del time-lapse."),
+        tr("Modelli 3D: con Dipingi attraverso il pennello raggiunge la parte scelta anche dietro alle altre."),
+        tr("Galleria: due dita girano la miniatura di un disegno."),
+        tr("GIF: una sola tavolozza per tutti i fotogrammi, e da quale opacità un punto è trasparente."),
     )
-    val fixes get() = listOf(
-        tr("Annullare con due dita funziona appena alzi la penna, senza aspettare."),
-    )
+    val fixes get() = emptyList<String>()
 
     enum class Intro { None, Welcome, News }
     /** Cosa mostrare all'avvio. [seen]: il numero dell'ultima versione di cui si sono viste le novità, 0 se non c'è. */

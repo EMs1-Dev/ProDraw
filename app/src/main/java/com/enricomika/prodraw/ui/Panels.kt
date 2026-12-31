@@ -194,7 +194,7 @@ private fun GroupRow(ed: Editor, b: Node.Branch, on: Boolean, picked: Boolean, i
 private fun GroupOptions(ed: Editor, b: Node.Branch, hasBelow: Boolean) { val e = ed.engine; val g = b.group; var rename by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp)) {
         PillSlider(tr("Opacità"), g.opacity, 0f, 1f) { v -> e.edit("gop${g.id}") { it.updateGroup(g.id) { x -> x.copy(opacity = v) } } }
-        Chips(listOf<Blend?>(null) + Blend.entries, g.blend, { it?.label ?: tr("Passante") }) { m -> e.edit("gbl${g.id}") { it.updateGroup(g.id) { x -> x.copy(blend = m) } } }
+        Chips(listOf<Blend?>(null) + Blend.menu, g.blend, { it?.label ?: tr("Passante") }) { m -> e.edit("gbl${g.id}") { it.updateGroup(g.id) { x -> x.copy(blend = m) } } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(tr("Trasforma tutto"), icon = Icons.Transform) { ed.startTransform(listOf(g.id)) }; Chip(tr("Duplica"), icon = Icons.Copy) { e.duplicateLayer(g.id) }; Chip(tr("Porta in un altro disegno"), icon = Icons.Hand) { ed.carry(listOf(g.id)) }
             Chip(tr("Unisci in un livello"), icon = Icons.Merge) { e.flattenGroup(g.id) }; if (hasBelow) Chip(tr("Raggruppa col sotto"), icon = Icons.Folder) { e.combineDown(g.id) }
@@ -233,7 +233,7 @@ private fun LayerOptions(ed: Editor, l: Layer, below: Node?) {
     fun set(f: (Layer) -> Layer) = e.edit { it.update(l.id, f) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp)) {
         PillSlider(tr("Opacità"), l.opacity, 0f, 1f) { v -> e.edit("op${l.id}") { it.update(l.id) { x -> x.copy(opacity = v) } } }
-        Chips(Blend.entries, l.blend, { it.label }) { b -> e.edit("bl${l.id}") { it.update(l.id) { x -> x.copy(blend = b) } } }
+        Chips(Blend.menu, l.blend, { it.label }) { b -> e.edit("bl${l.id}") { it.update(l.id) { x -> x.copy(blend = b) } } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (l.text != null) Chip(tr("Modifica testo"), icon = Icons.Text) { ed.editText(l.id) }
             Chip(tr("Blocca"), l.locked, Icons.Lock) { set { it.copy(locked = !it.locked) } }
@@ -316,7 +316,7 @@ fun StudioPanel(ed: Editor, modifier: Modifier) {
             else for (p in P.entries.filter { it.group == group && useful(it, t) }) {
                 colorParts[p]?.let { Label(it) }
                 if (p.toggle) SwitchRow(p.label, t.on(p), if (p == P.TAPER_LINK || p == P.TOUCH_LINK) tr("Muovendo una delle due lunghezze si muove anche l'altra") else null) { set(if (p == P.MATTER_SPLIT) t.split(it) else t.tied(p, if (it) 1f else 0f)) }
-                else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(all, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
+                else if (p == P.BLEND) { if (!two) { Label(p.label); com.enricomika.prodraw.engine.Blend.entries.let { all -> Chips(com.enricomika.prodraw.engine.Blend.menu, all[t[p].roundToInt()], { it.label }) { set(t.with(p, it.id.toFloat())) } } } }
                 else if (p == P.OUTLINE) { Label(tr("Contorno sotto la penna")); Chips(com.enricomika.prodraw.brush.outlines.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.outlines[it] }) { set(t.with(p, it.toFloat())) } }
                 else if (p == P.GRAIN_START) { Label(p.label); Chips(com.enricomika.prodraw.brush.grainStarts.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.grainStarts[it] }) { set(t.with(p, it.toFloat())) } }
                 else if (p == P.SHAPE_FILTER || p == P.GRAIN_FILTER) { Label(p.label); Chips(com.enricomika.prodraw.brush.tipFilters.indices.toList(), t[p].roundToInt(), { com.enricomika.prodraw.brush.tipFilters[it] }) { set(t.with(p, it.toFloat())) } }
@@ -509,7 +509,9 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
                     if (ed.hasModel && now?.scene?.moving != true) Text(tr("Il video riprende il modello che si muove: scegli il movimento dal pulsante ▷ sotto il modello."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
                     for (f in Format.entries.filter { (moving || !it.moving) && (ed.hasModel || !it.solid) && !(pages && it == Format.PDF) }.sortedBy { !it.moving && !it.solid }) { if (f == Format.GLB) Label(tr("Modello 3D")); if (f == Format.PNG && (moving || ed.hasModel)) Label(if (ed.hasModel) ed.parts.getOrNull(now?.part ?: 0)?.let { tr("Texture di “%1”", it) } ?: tr("Texture") else tr("Fotogramma attuale"))
                     Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).dragOut(f) { ed.parcel(f, ed.preview) }) { MenuRow(Icons.Share, f.label, f.note) { onExport(f, true) } }; PillButton(Icons.Save, tr("Salva %1 sul dispositivo", f.label), size = 42.dp) { onExport(f, false) } }
-                    if (f == Format.PDF) PdfPicker(ed); if (f == Format.GIF) SwitchRow(tr("Retinatura nella GIF"), ed.prefs.dither, tr("Imita con puntini i colori che mancano. Spenta, le zone restano piatte e il file pesa meno")) { ed.prefs = ed.prefs.copy(dither = it) } } }
+                    if (f == Format.PDF) PdfPicker(ed); if (f == Format.GIF) SwitchRow(tr("Retinatura nella GIF"), ed.prefs.dither, tr("Imita con puntini i colori che mancano. Spenta, le zone restano piatte e il file pesa meno")) { ed.prefs = ed.prefs.copy(dither = it) }
+                    if (f == Format.GIF) { SwitchRow(tr("Una sola tavolozza nella GIF"), ed.prefs.gifShared, tr("Tutti i fotogrammi usano gli stessi 255 colori: niente sfarfallio e file più piccolo, ma meno sfumature")) { ed.prefs = ed.prefs.copy(gifShared = it) }
+                        if (now?.backgroundVisible == false) PillSlider(tr("Trasparente sotto l'opacità"), ed.prefs.gifAlpha, .02f, 1f, text = "${(ed.prefs.gifAlpha * 100).roundToInt()}%") { ed.prefs = ed.prefs.copy(gifAlpha = it) } } } }
                 ATab.PREFS -> PrefsTab(ed)
                 ATab.ACCESS -> AccessTab(ed)
                 ATab.HELP -> GesturesTab(ed)

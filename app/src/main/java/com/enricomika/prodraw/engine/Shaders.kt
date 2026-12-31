@@ -44,7 +44,7 @@ vec3 blend(int m,vec3 b,vec3 s){
  case 14:return vec3(vivid(b.r,s.r),vivid(b.g,s.g),vivid(b.b,s.b)); case 15:return clamp(b+2.*s-1.,0.,1.);
  case 16:return mix(min(b,2.*s),max(b,2.*s-1.),step(.5,s)); case 17:return step(1.,b+s); case 18:return abs(b-s); case 19:return b+s-2.*b*s;
  case 20:return max(b-s,0.); case 21:return min(b/max(s,vec3(.0001)),1.); case 22:return setLum(setSat(s,sat(b)),lum(b));
- case 23:return setLum(setSat(b,sat(s)),lum(b)); case 24:return setLum(s,lum(b)); case 25:return setLum(b,lum(s)); }
+ case 23:return setLum(setSat(b,sat(s)),lum(b)); case 24:return setLum(s,lum(b)); case 25:return setLum(b,lum(s)); case 26:{ float l=lum(b); return l>0.?b*min(1.,lum(s)/l):b; } }
  return s; }
 """
 
@@ -321,10 +321,25 @@ else { vec2 w=p*.12; if(P[5]>0.) w+=(vec2(vn(w*1.3+5.2)+.5*vn(w*2.9+31.7),vn(w*1
 for(int j=0;j<(P[3]<.5?1:3);j++){ float a=0.,g=.5,t=0.; vec2 z=w+float(j)*vec2(37.1,81.7); for(int i=0;i<int(P[4]+.5);i++){ float v=vn(z); a+=g*(P[2]<1.5?v:P[2]<2.5?abs(v*2.-1.):1.-abs(v*2.-1.)); t+=g; z=z*2.03+17.; g*=.5; } n[j]=a/t*.96875; } } if(P[3]<.5)n=vec3(n.r); k+=(P[6]>.5?n:n-.5)*P[0]; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
     val SHARPEN = fx("""vec4 c=texelFetch(uSrc,q,0); float r=P[1]; vec4 b=(at(uv+vec2(r,0))+at(uv-vec2(r,0))+at(uv+vec2(0,r))+at(uv-vec2(0,r)))*.15+(at(uv+vec2(r,r)*.7)+at(uv-vec2(r,r)*.7)+at(uv+vec2(r,-r)*.7)+at(uv+vec2(-r,r)*.7))*.1; vec3 k=un(c)+(un(c)-un(b))*P[0]*3.; return vec4(clamp(k,0.,1.)*c.a,c.a);""")
     val BRIGHT = fx("""vec4 c=texelFetch(uSrc,q,0); return c*smoothstep(P[1]-.15,P[1]+.15,lum(un(c)));""")
-    val BLOOM = fx("""vec4 c=texelFetch(uOrig,q,0),b=texelFetch(uSrc,q,0)*P[2]*2.; return vec4(1.-(1.-c.rgb)*(1.-min(b.rgb,1.)),max(c.a,min(1.,c.a+b.a*(1.-c.a))));""")
-    val HALFTONE = fx("""vec4 c=texelFetch(uSrc,q,0); float s=max(P[0],2.); if(P[2]>.5){ float a=P[1]; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 g=m*uv/s; vec2 ce=(floor(g)+.5)*s*m; vec4 k=at(ce); float r=sqrt(1.-lum(un(k)))*.72; float v=smoothstep(-.06,.06,length(fract(g)-.5)-r); return vec4(vec3(v)*c.a,c.a); }
-vec3 res=vec3(0.); for(int i=0;i<3;i++){ float a=P[1]+radians(float(i)*30.+15.); mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 g=m*uv/s; vec2 ce=(floor(g)+.5)*s*m; float r=sqrt(1.-un(at(ce))[i])*.72; res[i]=smoothstep(-.06,.06,length(fract(g)-.5)-r);} return vec4(res*c.a,c.a);""")
+    val BLOOM = fx("""vec4 c=texelFetch(uOrig,q,0),b=texelFetch(uSrc,q,0)*P[2]*2.; b.rgb=min(b.rgb,1.); vec3 g=1.-(1.-c.rgb)*(1.-b.rgb); if(P[3]>0.) g=mix(g,min(c.rgb/max(1.-b.rgb*P[3],.02),1.),P[3]); return vec4(g,max(c.a,min(1.,c.a+b.a*(1.-c.a))));""")
+    val HALFTONE = fx("""vec4 c=texelFetch(uSrc,q,0); float s=max(P[0],2.); if(P[2]>.5&&P[2]<1.5){ float a=P[1]; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 g=m*uv/s; vec2 ce=(floor(g)+.5)*s*m; vec4 k=at(ce); float r=sqrt(1.-lum(un(k)))*.72; float v=smoothstep(-.06,.06,length(fract(g)-.5)-r); return vec4(vec3(v)*c.a,c.a); }
+vec3 res=vec3(0.); for(int i=0;i<3;i++){ float a=P[1]+radians(float(i)*30.+15.); mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 g=m*uv/s; vec2 ce=(floor(g)+.5)*s*m; float r=sqrt(1.-un(at(ce))[i])*.72; res[i]=smoothstep(-.06,.06,length(fract(g)-.5)-r);} if(P[2]>1.5||P[2]<-.5){ vec3 k=un(c); return vec4(min(k*mix(vec3(.45),vec3(1.12),res),1.)*c.a,c.a); } return vec4(res*c.a,c.a);""")
     val CHROMA = fx("""vec2 d=P[1]<.5?(uv/sz-.5)*2.*P[0]:vec2(cos(P[2]),sin(P[2]))*P[0]; vec4 a=at(uv+d),b=at(uv),c=at(uv-d); return vec4(a.r,b.g,c.b,max(b.a,max(a.a,c.a)));""")
     val GLITCH = fx("""float bs=max(P[1],2.); float row=floor(uv.y/bs); float n=h21(vec2(row,floor(P[2]*50.))); float n2=h21(vec2(row,7.+floor(P[2]*50.))); float s=n2>.55?(n-.5)*2.*P[0]:0.; float k=P[0]*.12; vec4 a=at(uv+vec2(s+k,0.)),b=at(uv+vec2(s,0.)),c=at(uv+vec2(s-k,0.)); vec4 r=vec4(a.r,b.g,c.b,max(b.a,max(a.a,c.a))); return r*(1.-P[3]*.4*step(.5,fract(uv.y/4.)));""")
+    /** P: 0 modo, 1 intensità, 2 variante, 3 quantità o ampiezza, 4 blocchi o frequenza, 5-7 spostamento dei tre colori, 8 ingrandimento. */
+    val BREAK = fx("""float I=P[1],sd=floor(P[2]*50.),Z=max(P[8],.05),t; vec2 z=uv/Z; vec4 c=texelFetch(uSrc,q,0); if(I<=0.) return c;
+if(P[0]<1.5){ // Artefatti: blocchi fuori posto e lineette; al massimo nevica.
+ vec2 b=floor(z/vec2(P[4]*2.,P[4])),d=vec2(0.); if(h21(b+sd*1.7)<P[3]*I*.7) d=(vec2(h21(b+11.+sd),h21(b+47.+sd))-.5)*vec2(5.,1.)*P[4]*Z; c=at(uv+d); vec3 k=un(c);
+ vec2 l=floor(z/vec2(22.,2.)); if(h21(l+sd+3.)>1.-.035*I) k=mix(k,vec3(h21(l+9.)),.75);
+ t=P[3]*P[3]*I; vec2 w=floor(z/vec2(P[4]*.5)); if(h21(w+sd+71.)<t*.3){ vec2 m=floor(z/vec2(3.,2.)); k=mix(k,vec3(h21(m+sd)),.85); } return vec4(k*c.a,c.a); }
+if(P[0]<2.5){ // Onda: la riga scivola di lato, come con un'antenna fuori sintonia.
+ if(P[3]<=0.||P[4]<=0.) return c; float y=z.y*P[4],r=floor(uv.y/(Z*2.)); float s=sin(y*.16+sd)+.55*sin(y*.047+sd*2.3)+(h21(vec2(r,sd))-.5)*P[4]*.5; c=at(uv+vec2(s*P[3]*I,0.)); t=I*min(P[3]/300.,1.); return vec4(c.rgb*(1.-t*.55*step(.5,fract(z.y/6.))),c.a); }
+if(P[0]<3.5){ // Segnale: righe disturbate e blocchi grigi o colorati.
+ t=P[3]*I; if(t<=0.) return c; float r=floor(z.y/3.),n=h21(vec2(r,sd)); float s=n<t*.5?(h21(vec2(r,sd+5.))-.5)*P[4]*2.*Z:0.; c=at(uv+vec2(s,0.)); vec3 k=un(c);
+ if(n<t*.18) k=mix(k,vec3(h21(vec2(floor(z.x/7.),r+sd))),.6); vec2 b=floor(z/vec2(P[4]*3.,P[4])); float h=h21(b+sd+23.);
+ if(h<t*.16) k=h<t*.08?vec3(lum(k)*.6+h21(b+3.)*.4):clamp(k.gbr*vec3(1.3,.7,1.2),0.,1.); k*=1.-t*.35*step(.5,fract(z.y/4.)); return vec4(clamp(k,0.,1.)*c.a,c.a); }
+// Divergenza: rosso, verde e blu se ne vanno per conto loro; il verde sposta anche righe e blocchi.
+float g=abs(P[6])*I,b=floor(z.y/22.),n=h21(vec2(b,sd)); vec2 e=vec2(n<.3?(h21(vec2(b,sd+8.))-.5)*g*2.5:0.,0.); vec4 R=at(uv+e-vec2(1.,1.)*P[5]*I),G=at(uv+e-vec2(1.,-1.)*P[6]*I),B=at(uv+e-vec2(0.,1.)*P[7]*I);
+t=min(g/100.,1.); return vec4(vec3(R.r,G.g,B.b)*(1.-t*.3*step(.5,fract(z.y/3.))),max(G.a,max(R.a,B.a)));""")
     val WARP = fx("""vec2 d=texture(uAux,uv/sz).xy*P[0]; return at(uv+d);""")
 }

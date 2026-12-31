@@ -239,7 +239,8 @@ object Psd {
         val box = Regex("/BoxBounds \\[([^\\]]*)]").find(run)?.groupValues?.get(1)?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 && "/ShapeType 1" in run }
         val upright = Regex("Ornt.{0,8}Vrtc", RegexOption.DOT_MATCHES_ALL).containsMatchIn(t)
         val x = if (box == null) (if (upright) -size / 2 else 0f) else when (align) { 0, 3 -> box[0]; 1 -> (box[0] + box[2]) / 2; else -> box[2] }; val y = box?.get(1) ?: if (upright) 0f else -.93f * size; val q = m.map { it.toFloat() }
-        return TextSpec(s, font, size, color(rgb), yes("FauxBold") || has("bold", "black", "heavy"), yes("FauxItalic") || has("italic", "oblique"), align, lead, (num("Tracking") ?: 0f) / 1000f, listOf(q[0], q[1], q[2], q[3], q[4] + q[0] * x + q[2] * y, q[5] + q[1] * x + q[3] * y), raster = true, underline = yes("Underline"), vertical = upright)
+        return TextSpec(s, font, size, color(rgb), yes("FauxBold") || has("bold", "black", "heavy"), yes("FauxItalic") || has("italic", "oblique"), align, lead, (num("Tracking") ?: 0f) / 1000f, listOf(q[0], q[1], q[2], q[3], q[4] + q[0] * x + q[2] * y, q[5] + q[1] * x + q[3] * y), raster = true, underline = yes("Underline"), vertical = upright, caps = num("FontCaps")?.toInt() == 2,
+            weight = if (has("thin", "hairline")) 100 else if (has("extralight", "ultralight")) 200 else if (has("light")) 300 else if (has("semibold", "demibold")) 600 else if (has("medium")) 500 else if (has("extrabold", "ultrabold")) 800 else if (has("black", "heavy")) 900 else 0)
     }
 
     private fun unpack(b: ByteBuffer, o: ByteArray, at: Int, n: Int, end: Int) { var x = 0

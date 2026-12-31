@@ -68,7 +68,7 @@ private fun Plate(ed: Editor, a: Artwork, now: Boolean, onBig: (Boolean) -> Unit
     var k by remember { mutableFloatStateOf(1f) }; var at by remember { mutableStateOf(Offset.Zero) }; val told by rememberUpdatedState(onBig); val touched by rememberUpdatedState(tap)
     LaunchedEffect(now) { if (now) told(k > 1f) else { k = 1f; at = Offset.Zero } }
     // Prima la miniatura, che c'è già; poi l'immagine intera.
-    val img by produceState<ImageBitmap?>(null, a.id, a.modified) { value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(a.thumb.path)?.asImageBitmap() }; ed.glimpse(a)?.let { value = it.asImageBitmap() } }
+    val img by produceState<ImageBitmap?>(null, a.id, a.modified, a.turn) { value = withContext(Dispatchers.IO) { a.face()?.asImageBitmap() }; ed.glimpse(a)?.let { value = a.turned(it).asImageBitmap() } }
     fun limit(o: Offset, z: Float, s: IntSize) = Offset(o.x.coerceIn(-s.width * (z - 1) / 2, s.width * (z - 1) / 2), o.y.coerceIn(-s.height * (z - 1) / 2, s.height * (z - 1) / 2))
     /** Ingrandisce tenendo fermo il punto [c]. */
     fun zoom(to: Float, c: Offset, pan: Offset, s: IntSize) { val z = to.coerceIn(1f, 12f); val m = c - Offset(s.width / 2f, s.height / 2f); at = limit(m - (m - at) * (z / k) + pan, z, s); k = z; told(z > 1f) }

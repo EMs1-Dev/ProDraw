@@ -1094,28 +1094,32 @@ msgid "Annulla"
 msgstr "Cancel"
 
 #: WhatsNew.kt
-msgid "L'app parla anche inglese. Segue la lingua del dispositivo, oppure la scegli tu nelle Preferenze."
-msgstr "The app now speaks English too. It follows the device language, or you can choose one in Preferences."
+msgid "Testo: peso delle lettere, tutto maiuscolo, spazio fra due lettere e altezza sulla riga."
+msgstr "Text: letter weight, all caps, space between two letters and height on the line."
 
 #: WhatsNew.kt
-msgid "I disegni si possono copiare sul tuo Nextcloud o su un server WebDAV, anche per ritrovarli uguali su più dispositivi. Si comincia da Impostazioni, Cloud."
-msgstr "Drawings can be copied to your Nextcloud or to a WebDAV server, and kept the same on several devices. Start from Settings, Cloud."
+msgid "Disturbo digitale ha quattro modi nuovi. Mezzetinte può stare sopra i colori del disegno, e Bagliore può bruciare le luci."
+msgstr "Glitch has four new modes. Halftone can sit over the colors of the artwork, and Bloom can burn the lights."
 
 #: WhatsNew.kt
-msgid "Trasforma: due dita spostano, ingrandiscono e girano il disegno invece della tela. Si spegne dalla barra o dalle Preferenze."
-msgstr "Transform: two fingers move, scale and rotate the drawing instead of the canvas. You can turn this off from the bar or in Preferences."
+msgid "Nuovo metodo di fusione Ombra: scurisce senza sporcare le tinte."
+msgstr "New Shade blend mode: it darkens without muddying the hues."
 
 #: WhatsNew.kt
-msgid "Trasforma: la cornice si può inclinare come il disegno, per tirarne i lati senza deformarlo."
-msgstr "Transform: the frame can tilt like the drawing, so you can pull its sides without skewing it."
+msgid "Una tela nuova si può misurare in centimetri, millimetri o pollici, e ogni disegno ha la sua qualità del time-lapse."
+msgstr "A new canvas can be measured in centimeters, millimeters or inches, and each drawing has its own time-lapse quality."
 
 #: WhatsNew.kt
-msgid "Nella galleria, la penna tenuta sospesa su un disegno lo mostra in grande."
-msgstr "In the gallery, holding the pen over a drawing shows it larger."
+msgid "Modelli 3D: con Dipingi attraverso il pennello raggiunge la parte scelta anche dietro alle altre."
+msgstr "3D models: with Paint through, the brush reaches the chosen part even behind the others."
 
 #: WhatsNew.kt
-msgid "Annullare con due dita funziona appena alzi la penna, senza aspettare."
-msgstr "Undoing with two fingers works as soon as you lift the pen, without waiting."
+msgid "Galleria: due dita girano la miniatura di un disegno."
+msgstr "Gallery: two fingers rotate the thumbnail of a drawing."
+
+#: WhatsNew.kt
+msgid "GIF: una sola tavolozza per tutti i fotogrammi, e da quale opacità un punto è trasparente."
+msgstr "GIF: a single palette for all frames, and the opacity below which a pixel is transparent."
 
 #: brush/Brush.kt
 msgid "Come nelle preferenze"
@@ -1889,7 +1893,7 @@ msgstr "Nib"
 msgid "Penna gel"
 msgstr "Gel pen"
 
-#: brush/Brush.kt
+#: brush/Brush.kt ui/Gallery.kt
 msgid "Pixel"
 msgstr "Pixel"
 
@@ -1961,7 +1965,7 @@ msgstr "Burnt wash"
 msgid "Bagnato su bagnato"
 msgstr "Wet on wet"
 
-#: brush/Brush.kt
+#: brush/Brush.kt engine/TextArt.kt
 msgid "Medio"
 msgstr "Medium"
 
@@ -2141,7 +2145,7 @@ msgstr "Damaged data"
 msgid "Livello 1"
 msgstr "Layer 1"
 
-#: engine/Doc.kt ui/Pressure.kt
+#: engine/Doc.kt engine/TextArt.kt ui/Pressure.kt
 msgid "Normale"
 msgstr "Normal"
 
@@ -2236,6 +2240,10 @@ msgstr "Saturation"
 #: engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt ui/EditorScreen.kt ui/Panels.kt
 msgid "Colore"
 msgstr "Color"
+
+#: engine/Doc.kt
+msgid "Ombra"
+msgstr "Shade"
 
 #: engine/Engine.kt
 msgid "Memoria insufficiente: riduci la tela o i livelli"
@@ -2422,6 +2430,10 @@ msgid "Soglia"
 msgstr "Threshold"
 
 #: engine/Filters.kt
+msgid "Bruciatura"
+msgstr "Burn"
+
+#: engine/Filters.kt
 msgid "Mezzetinte"
 msgstr "Halftone"
 
@@ -2432,6 +2444,10 @@ msgstr "Dot"
 #: engine/Filters.kt
 msgid "Bianco e nero"
 msgstr "Black and white"
+
+#: engine/Filters.kt
+msgid "Sopra il disegno"
+msgstr "Over the artwork"
 
 #: engine/Filters.kt
 msgid "Aberrazione cromatica"
@@ -2454,12 +2470,60 @@ msgid "Altezza bande"
 msgstr "Band height"
 
 #: engine/Filters.kt
+msgid "Righe"
+msgstr "Lines"
+
+#: engine/Filters.kt
+msgid "Dimensione dei blocchi"
+msgstr "Block size"
+
+#: engine/Filters.kt
+msgid "Ampiezza dell'onda"
+msgstr "Wave amplitude"
+
+#: engine/Filters.kt
+msgid "Frequenza"
+msgstr "Frequency"
+
+#: engine/Filters.kt ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
+msgid "Rosso"
+msgstr "Red"
+
+#: engine/Filters.kt ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
+msgid "Verde"
+msgstr "Green"
+
+#: engine/Filters.kt ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
+msgid "Blu"
+msgstr "Blue"
+
+#: engine/Filters.kt
+msgid "Ingrandimento"
+msgstr "Zoom"
+
+#: engine/Filters.kt
 msgid "Variante"
 msgstr "Variant"
 
 #: engine/Filters.kt
-msgid "Righe"
-msgstr "Lines"
+msgid "Bande"
+msgstr "Bands"
+
+#: engine/Filters.kt
+msgid "Artefatti"
+msgstr "Artifacts"
+
+#: engine/Filters.kt
+msgid "Onda"
+msgstr "Wave"
+
+#: engine/Filters.kt
+msgid "Segnale"
+msgstr "Signal"
+
+#: engine/Filters.kt
+msgid "Divergenza"
+msgstr "Divergence"
 
 #: engine/Filters.kt
 msgid "Fluidifica"
@@ -2724,6 +2788,34 @@ msgstr "Damaged history"
 #: engine/TextArt.kt
 msgid "Non è un carattere .ttf o .otf"
 msgstr "Not a .ttf or .otf font"
+
+#: engine/TextArt.kt
+msgid "Sottilissimo"
+msgstr "Thin"
+
+#: engine/TextArt.kt
+msgid "Extra leggero"
+msgstr "Extra light"
+
+#: engine/TextArt.kt
+msgid "Leggero"
+msgstr "Light"
+
+#: engine/TextArt.kt
+msgid "Semigrassetto"
+msgstr "Semibold"
+
+#: engine/TextArt.kt ui/Extras.kt
+msgid "Grassetto"
+msgstr "Bold"
+
+#: engine/TextArt.kt
+msgid "Extra grassetto"
+msgstr "Extra bold"
+
+#: engine/TextArt.kt
+msgid "Nerissimo"
+msgstr "Black"
 
 #: engine/TextArt.kt
 msgid "Lineare"
@@ -4217,18 +4309,6 @@ msgstr "Clear color history"
 msgid "Disco dei colori"
 msgstr "Color disc"
 
-#: ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
-msgid "Rosso"
-msgstr "Red"
-
-#: ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
-msgid "Verde"
-msgstr "Green"
-
-#: ui/ColorPanel.kt ui/Panels.kt io/Palette.kt
-msgid "Blu"
-msgstr "Blue"
-
 #: ui/ColorPanel.kt
 msgid "Ruota delle armonie"
 msgstr "Harmony wheel"
@@ -4732,16 +4812,20 @@ msgid "Importa un carattere"
 msgstr "Import a font"
 
 #: ui/Extras.kt
-msgid "Grassetto"
-msgstr "Bold"
-
-#: ui/Extras.kt
 msgid "Sottolineato"
 msgstr "Underlined"
 
 #: ui/Extras.kt
 msgid "Solo contorno"
 msgstr "Outline only"
+
+#: ui/Extras.kt
+msgid "Tutto maiuscolo"
+msgstr "All caps"
+
+#: ui/Extras.kt
+msgid "Peso delle lettere"
+msgstr "Letter weight"
 
 #: ui/Extras.kt
 msgid "Spessore del contorno"
@@ -4798,6 +4882,22 @@ msgstr "Remove this font?"
 #: ui/Extras.kt
 msgid "I testi che lo usano restano come sono, ma modificandoli useranno il carattere lineare."
 msgstr "Texts that use it stay as they are, but editing them will use the sans serif font."
+
+#: ui/Extras.kt
+msgid "Spazio fra “%1” e “%2”"
+msgstr "Space between “%1” and “%2”"
+
+#: ui/Extras.kt
+msgid "Altezza di “%1” sulla riga"
+msgstr "Height of “%1” on the line"
+
+#: ui/Extras.kt
+msgid "Togli i ritocchi alle lettere"
+msgstr "Remove letter adjustments"
+
+#: ui/Extras.kt
+msgid "Nel testo, metti il cursore fra due lettere per avvicinarle o allontanarle, oppure sceglile per alzarle o abbassarle."
+msgstr "In the text, put the cursor between two letters to move them closer or apart, or select some to raise or lower them."
 
 #: ui/Extras.kt
 msgid "Togli il carattere"
@@ -5172,6 +5272,10 @@ msgstr "%1, %2 by %3 pixels, edited %4"
 msgid "Opzioni di %1"
 msgstr "Options for %1"
 
+#: ui/Gallery.kt
+msgid "Gira la miniatura"
+msgstr "Rotate the thumbnail"
+
 #: ui/Gallery.kt ui/Panels.kt
 msgid "Nome del disegno"
 msgstr "Drawing name"
@@ -5245,6 +5349,10 @@ msgid "I tuoi modelli OBJ, GLB, glTF, STL e USDZ si aprono con Importa."
 msgstr "Your OBJ, GLB, glTF, STL and USDZ models open with Import."
 
 #: ui/Gallery.kt
+msgid "Registrazione del time-lapse"
+msgstr "Time-lapse recording"
+
+#: ui/Gallery.kt
 msgid "Fino a %1 livelli su questo dispositivo"
 msgstr "Up to %1 layers on this device"
 
@@ -5255,6 +5363,18 @@ msgstr "Each side must be between 16 and %1 pixels"
 #: ui/Gallery.kt
 msgid "Nome del formato"
 msgstr "Format name"
+
+#: ui/Gallery.kt
+msgid "Centimetri"
+msgstr "Centimeters"
+
+#: ui/Gallery.kt
+msgid "Millimetri"
+msgstr "Millimeters"
+
+#: ui/Gallery.kt
+msgid "Pollici"
+msgstr "Inches"
 
 #: ui/GradientEditor.kt
 msgid "Elimina la sfumatura"
@@ -5557,8 +5677,12 @@ msgid "Qualità della registrazione"
 msgstr "Recording quality"
 
 #: ui/Motion.kt
-msgid "Vale da adesso in poi, per tutti i disegni. Più è alta, più spazio occupa."
-msgstr "Applies from now on, to all drawings. The higher it is, the more space it takes."
+msgid "Usala anche per i disegni nuovi"
+msgstr "Use it for new drawings too"
+
+#: ui/Motion.kt
+msgid "Vale per questo disegno, da adesso in poi. Più è alta, più spazio occupa."
+msgstr "Applies to this drawing, from now on. The higher it is, the more space it takes."
 
 #: ui/Motion.kt
 msgid "Tocca ancora per eliminare la registrazione"
@@ -5699,6 +5823,14 @@ msgstr "Show all"
 #: ui/Motion.kt
 msgid "Solo questa"
 msgstr "Only this one"
+
+#: ui/Motion.kt
+msgid "Dipingi attraverso"
+msgstr "Paint through"
+
+#: ui/Motion.kt
+msgid "Il pennello arriva sulla parte scelta anche dove un'altra la copre"
+msgstr "The brush reaches the chosen part even where another one covers it"
 
 #: ui/Motion.kt
 msgid "Luci accese"
@@ -6676,6 +6808,18 @@ msgstr "Dithering in GIFs"
 #: ui/Panels.kt
 msgid "Imita con puntini i colori che mancano. Spenta, le zone restano piatte e il file pesa meno"
 msgstr "Imitates missing colors with small dots. When off, areas stay flat and the file is smaller"
+
+#: ui/Panels.kt
+msgid "Una sola tavolozza nella GIF"
+msgstr "Single palette in the GIF"
+
+#: ui/Panels.kt
+msgid "Tutti i fotogrammi usano gli stessi 255 colori: niente sfarfallio e file più piccolo, ma meno sfumature"
+msgstr "All frames use the same 255 colors: no flicker and a smaller file, but fewer shades"
+
+#: ui/Panels.kt
+msgid "Trasparente sotto l'opacità"
+msgstr "Transparent below opacity"
 
 #: ui/Panels.kt
 msgid "Qualità del PDF"

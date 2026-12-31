@@ -84,6 +84,7 @@ import com.enricomika.prodraw.Gesture
 import com.enricomika.prodraw.Key
 import com.enricomika.prodraw.Panel
 import com.enricomika.prodraw.engine.Masks
+import com.enricomika.prodraw.engine.TextSpec
 import com.enricomika.prodraw.engine.V
 import kotlin.math.max
 import kotlin.math.min
@@ -98,27 +99,32 @@ fun TextPanel(ed: Editor, modifier: Modifier) {
     if (now == null || id == null) { LaunchedEffect(id) { kotlinx.coroutines.delay(600); if (ed.panel == Panel.TEXT && ed.textOf(ed.engine.state.value.doc) == null) ed.panel = null }; return }
     var field by remember(id) { mutableStateOf(TextFieldValue(now.text, TextRange(0, now.text.length))) }; val focus = remember { FocusRequester() }; var forget by remember { mutableStateOf<String?>(null) }
     // Chi cambia lo stile subito dopo aver scritto non deve perdere le ultime lettere.
-    val spec = now.copy(text = field.text)
+    val spec = now.typed(field.text)
     // Un annulla cambia il testo da fuori: il campo lo segue. Se invece il motore è solo rimasto indietro, lo si aspetta.
     LaunchedEffect(now.text) { do kotlinx.coroutines.delay(400) while (ed.textLate); ed.textOf(ed.engine.state.value.doc)?.let { if (it.text != field.text) field = TextFieldValue(it.text, TextRange(it.text.length)) } }
     LaunchedEffect(id) { if (now.text == tr("Testo")) runCatching { focus.requestFocus() } }
     val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) ed.importFont(u) { f -> ed.textOf(ed.engine.state.value.doc)?.let { ed.setText(it.copy(font = f)) } } }
+    val heavy by androidx.compose.runtime.produceState(emptyList<Int>(), now.font) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { ed.engine.fonts.weights(now.font) }.getOrDefault(emptyList()) } }
     PanelCard(modifier, tr("Testo"), trailing = { PillButton(Icons.Check, trc("pulsante", "Fine"), true, size = 38.dp) { ed.panel = null } }) {
         Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
-            OutlinedTextField(field, { val changed = it.text != field.text; field = it; if (changed) ed.setText(spec.copy(text = it.text)) }, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Testo del livello") }, minLines = 2, maxLines = 5, shape = RoundedCornerShape(20.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            OutlinedTextField(field, { val changed = it.text != field.text; field = it; if (changed) ed.setText(now.typed(it.text)) }, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Testo del livello") }, minLines = 2, maxLines = 5, shape = RoundedCornerShape(20.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            LetterTuning(spec, field.selection) { ed.setText(it) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((k, n) in ed.fonts) FontChip(ed, k, n, spec.font == k, { if (k.startsWith("file:")) forget = k }) { ed.setText(spec.copy(font = k)) }
                 Chip(tr("Importa un carattere"), icon = Icons.Plus) { font.launch(arrayOf("*/*")) } }
             PillSlider(tr("Dimensione"), spec.size, 8f, max(400f, spec.size), text = tr("%1 px", spec.size.roundToInt())) { ed.setText(spec.copy(size = it)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip(tr("Grassetto"), spec.bold) { ed.setText(spec.copy(bold = !spec.bold)) }; Chip(trc("stile", "Corsivo"), spec.italic) { ed.setText(spec.copy(italic = !spec.italic)) }; Chip(tr("Sottolineato"), spec.underline) { ed.setText(spec.copy(underline = !spec.underline)) }
-                Chip(tr("Solo contorno"), spec.outline > 0) { ed.setText(spec.copy(outline = if (spec.outline > 0) 0f else .04f)) }; Chip(tr("Verticale"), spec.vertical) { ed.setText(ed.relaid(spec, spec.copy(vertical = !spec.vertical))) } }
+                if (heavy.size <= 2) Chip(tr("Grassetto"), spec.heft >= 600) { ed.setText(spec.copy(bold = spec.heft < 600, weight = 0)) }; Chip(trc("stile", "Corsivo"), spec.italic) { ed.setText(spec.copy(italic = !spec.italic)) }; Chip(tr("Sottolineato"), spec.underline) { ed.setText(spec.copy(underline = !spec.underline)) }
+                Chip(tr("Solo contorno"), spec.outline > 0) { ed.setText(spec.copy(outline = if (spec.outline > 0) 0f else .04f)) }; Chip(tr("Tutto maiuscolo"), spec.caps) { ed.setText(ed.relaid(spec, spec.copy(caps = !spec.caps))) }; Chip(tr("Verticale"), spec.vertical) { ed.setText(ed.relaid(spec, spec.copy(vertical = !spec.vertical))) } }
+            if (heavy.size > 2) { val at = heavy.minByOrNull { kotlin.math.abs(it - spec.heft) }; Label(tr("Peso delle lettere")); val names = com.enricomika.prodraw.engine.Fonts.weightNames; Chips(heavy, at, { names[(it ?: 400) / 100 - 1] }) { w -> if (w != null) ed.setText(ed.relaid(spec, spec.copy(weight = w, bold = w >= 600))) } }
             if (spec.outline > 0) PillSlider(tr("Spessore del contorno"), spec.outline, .005f, .2f, text = tr("%1 px", comma("${(spec.outline * spec.size * 10).roundToInt() / 10f}"))) { ed.setText(spec.copy(outline = it)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 (if (spec.vertical) listOf(tr("In alto"), tr("Al centro"), tr("In basso"), tr("Giustificato")) else listOf(tr("A sinistra"), tr("Al centro"), tr("A destra"), tr("Giustificato"))).forEachIndexed { i, n -> Chip(n, spec.align == i) { ed.setText(ed.relaid(spec, spec.copy(align = i))) } } }
             if (spec.align == 3) Text(tr("Le righe si allargano fino alla più lunga; l'ultima di ogni paragrafo resta com'è."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             PillSlider(tr("Interlinea"), spec.leading, .6f, 3f) { ed.setText(spec.copy(leading = it)) }
             PillSlider(tr("Spazio tra le lettere"), spec.tracking, -.1f, 1f) { ed.setText(spec.copy(tracking = it)) }
+            if (spec.kern.isNotEmpty() || spec.rise.isNotEmpty()) Chip(tr("Togli i ritocchi alle lettere"), icon = Icons.Reset) { ed.setText(spec.copy(kern = emptyMap(), rise = emptyMap())) }
+            Text(tr("Nel testo, metti il cursore fra due lettere per avvicinarle o allontanarle, oppure sceglile per alzarle o abbassarle."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(tr("Usa il colore attuale"), icon = Icons.Drop) { ed.setText(spec.copy(color = ed.color)) }; Chip(tr("Sposta e ridimensiona"), icon = Icons.Transform) { ed.panel = null; ed.startTransform() } }
             Text(tr("Il testo resta modificabile finché non ci disegni sopra."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
@@ -126,6 +132,13 @@ fun TextPanel(ed: Editor, modifier: Modifier) {
     }
     forget?.let { f -> AlertDialog({ forget = null }, { TextButton({ ed.removeFont(f); forget = null }) { Text(tr("Togli"), color = skin.danger) } }, dismissButton = { TextButton({ forget = null }) { Text(trc("finestra", "Annulla")) } }, title = { Text(tr("Togliere questo carattere?")) }, text = { Text(tr("I testi che lo usano restano come sono, ma modificandoli useranno il carattere lineare.")) }) }
 }
+
+/** I ritocchi alle singole lettere: con il cursore fra due si cambia il loro spazio, con delle lettere scelte la loro altezza sulla riga. */
+@Composable
+private fun LetterTuning(s: TextSpec, sel: TextRange, set: (TextSpec) -> Unit) { val t = s.text; val a = sel.min.coerceIn(0, t.length); val b = sel.max.coerceIn(0, t.length)
+    if (a == b && a > 0 && a < t.length && t[a - 1] != '\n' && t[a] != '\n') { val i = t.offsetByCodePoints(a, -1); val e = t.offsetByCodePoints(a, 1)
+        PillSlider(tr("Spazio fra “%1” e “%2”", t.substring(i, a), t.substring(a, e)), s.kern[a - 1] ?: 0f, -.5f, 1f) { set(s.kerned(a - 1..a - 1, it)) } }
+    else if (b > a && (a > 0 || b < t.length)) { val part = t.substring(a, b).replace('\n', ' '); PillSlider(tr("Altezza di “%1” sulla riga", if (part.length > 12) part.take(11) + "…" else part), s.rise[a] ?: 0f, -1f, 1f) { set(s.raised(a until b, it)) } } }
 
 @Composable
 private fun FontChip(ed: Editor, id: String, name: String, on: Boolean, onLong: () -> Unit, onClick: () -> Unit) { val face = remember(id) { runCatching { androidx.compose.ui.text.font.FontFamily(ed.engine.fonts.face(id)) }.getOrNull() }

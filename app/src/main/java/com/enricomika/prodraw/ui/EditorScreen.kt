@@ -362,8 +362,7 @@ private fun FilterBar(ed: Editor) { val f = ed.filter ?: return
         if (f == Filter.CURVES) CurveEditor(ed)
         if (f == Filter.GRADIENT) GradientEditor(ed)
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.knobs.forEachIndexed { i, k -> val now = ed.knobs.getOrElse(i) { k.def }
-            // Il rumore fine è fatto di puntini: niente ottave né turbolenza.
-            if (k.toggle || k.raw == "Direzione" && ed.filterMode != 1 || f == Filter.NOISE && ed.filterMode == 0 && (k.raw == "Ottave" || k.raw == "Turbolenza")) return@forEachIndexed
+            if (k.toggle || !k.inMode(ed.filterMode)) return@forEachIndexed
             PillSlider(k.label, now, k.min, k.max, text = now.let { v -> if (k.step) "${v.roundToInt()}" else if (k.raw.startsWith("Angolo") || k.raw == "Direzione") "${(v * 180 / PI).roundToInt()}°" else if (k.raw == "Tonalità") "${(v * 360).roundToInt()}°" else pretty(v, k.min, k.max) }) { ed.knob(i, if (k.step) it.roundToInt().toFloat() else it) } } }
         if (f == Filter.PERSPECTIVE) Text(if (ed.filterMode == 1) tr("Sposta il cerchio e gira la maniglia per scegliere da che parte sfocare.") else tr("Sposta il cerchio sul punto che resta nitido."), Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
         if (f == Filter.LIQUIFY) Text(when (ed.filterMode) { 5 -> tr("Trascina per spezzare i colori in schegge."); 6 -> tr("Trascina lungo una linea: ciò che sta ai lati si stringe verso di lei."); 7 -> tr("Trascina dove vuoi tornare all'originale."); else -> tr("Trascina sulla tela per deformare.") }, Modifier.padding(horizontal = 10.dp), fontSize = 12.sp, color = skin.dim)
@@ -408,12 +407,12 @@ private fun degrees(a: Float): String { val d = (a * 1800 / PI).roundToInt(); re
 
 /** Un numero con la virgola: mentre si scrive vale ciò che è scritto, poi torna a seguire [value]. */
 @Composable
-private fun MeasureField(label: String, value: Float, modifier: Modifier, done: () -> Unit, signed: Boolean = false, on: (Float) -> Unit) {
-    var t by remember { mutableStateOf<androidx.compose.ui.text.input.TextFieldValue?>(null) }; val s = ((value * 10).roundToInt() / 10f).let { if (it == it.toInt().toFloat()) "${it.toInt()}" else comma("$it") }
+internal fun MeasureField(label: String, value: Float, modifier: Modifier, done: () -> Unit, signed: Boolean = false, digits: Int = 1, unit: String? = null, on: (Float) -> Unit) {
+    var t by remember { mutableStateOf<androidx.compose.ui.text.input.TextFieldValue?>(null) }; val s = (if (digits == 2) (value * 100).roundToInt() / 100f else (value * 10).roundToInt() / 10f).let { if (it == it.toInt().toFloat()) "${it.toInt()}" else comma("$it") }
     // Il tocco che apre la casella metterebbe il cursore in mezzo al numero: meglio averlo tutto scelto, pronto da riscrivere.
     var fresh by remember { mutableStateOf(false) }; val focus = androidx.compose.ui.platform.LocalFocusManager.current
     OutlinedTextField(t ?: androidx.compose.ui.text.input.TextFieldValue(s), { n -> val o = t?.text; if (fresh && n.text == o) { fresh = false; return@OutlinedTextField }; fresh = false; val c = n.text.filter { it.isDigit() || it == ',' || it == '.' || signed && it == '-' }.take(8); t = n.copy(text = c); if (o != null && c != o) c.replace(',', '.').toFloatOrNull()?.let(on) },
-        modifier.onFocusChanged { if (it.isFocused) fresh = true; if (it.isFocused) t = androidx.compose.ui.text.input.TextFieldValue(s, androidx.compose.ui.text.TextRange(0, s.length)) else if (t != null) { t = null; done() } }, label = { Text(label, maxLines = 1) }, suffix = if (signed) { { Text("°") } } else null, singleLine = true, shape = CircleShape,
+        modifier.onFocusChanged { if (it.isFocused) fresh = true; if (it.isFocused) t = androidx.compose.ui.text.input.TextFieldValue(s, androidx.compose.ui.text.TextRange(0, s.length)) else if (t != null) { t = null; done() } }, label = { Text(label, maxLines = 1) }, suffix = if (signed || unit != null) { { Text(unit ?: "°") } } else null, singleLine = true, shape = CircleShape,
         keyboardOptions = KeyboardOptions(keyboardType = if (signed) KeyboardType.Text else KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { focus.clearFocus() })
 }
 
