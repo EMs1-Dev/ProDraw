@@ -2,15 +2,11 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.20"
+    const val VERSION = "0.21"
     val news get() = listOf(
-        tr("Testo: peso delle lettere, tutto maiuscolo, spazio fra due lettere e altezza sulla riga."),
-        tr("Disturbo digitale ha quattro modi nuovi. Mezzetinte può stare sopra i colori del disegno, e Bagliore può bruciare le luci."),
-        tr("Nuovo metodo di fusione Ombra: scurisce senza sporcare le tinte."),
-        tr("Una tela nuova si può misurare in centimetri, millimetri o pollici, e ogni disegno ha la sua qualità del time-lapse."),
-        tr("Modelli 3D: con Dipingi attraverso il pennello raggiunge la parte scelta anche dietro alle altre."),
-        tr("Galleria: due dita girano la miniatura di un disegno."),
-        tr("GIF: una sola tavolozza per tutti i fotogrammi, e da quale opacità un punto è trasparente."),
+        tr("Contagocce dei pennelli: tieni premuto un tratto e riprendi il pennello, la dimensione, l'opacità e il colore con cui è fatto. Si sceglie con “Pennello” nella barra del contagocce, e vale per i tratti dati da questa versione in poi."),
+        tr("Versioni del disegno: metti da parte un momento, per esempio “prima del colore”, e poi confrontalo con adesso spostando un cursore."),
+        tr("A una versione puoi tornare, oppure aprirla come disegno a parte. Sono in Azioni, alla scheda Tela."),
     )
     val fixes get() = emptyList<String>()
 

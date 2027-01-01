@@ -10,7 +10,7 @@ enum class Act(val raw: String) {
     ERASER("Pennello o gomma"), LAST_BRUSH("Pennello precedente"), BRUSHES("Pennelli"), COLORS("Colori"), LAYERS("Livelli"),
     NEW_LAYER("Nuovo livello"), DUPLICATE("Duplica il livello"), MERGE_DOWN("Unisci giù"), ALPHA_LOCK("Blocca alfa"), CLEAR("Svuota il livello"),
     CLIPBOARD("Pannello copia e incolla"), COPY("Copia"), CUT("Taglia"), PASTE("Incolla"), SELECT("Selezione"), DESELECT("Deseleziona"), TRANSFORM("Trasforma"),
-    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto"), NEXT_QUICK("Menu rapido successivo"), FIND_LAYER("Scegli un livello toccando"), RESELECT("Riprendi l'ultima selezione");
+    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto"), NEXT_QUICK("Menu rapido successivo"), FIND_LAYER("Scegli un livello toccando"), RESELECT("Riprendi l'ultima selezione"), PICK_BRUSH("Contagocce dei pennelli"), VERSIONS("Versioni del disegno");
     val label get() = tr(raw)
 
     companion object { val quickDefaults = listOf(NEW_LAYER, MIRROR, COPY, PASTE, CLEAR, MERGE_DOWN) }
@@ -24,8 +24,10 @@ enum class Cue { OK, NO, TICK;
     companion object { private val bad = Regex("\\b[Nn]on\\b|[Bb]loccat|massimo|[Nn]ascosto|[Ss]ervono|[Tt]roppi|Ci stanno|Gli effetti si|Prima |vuota\\b|[Nn]essun" +
             "|\\b[Nn]ot\\b|\\b[Nn]o\\b|n't\\b|\\b[Ll]ocked|[Uu]nreadable|[Ff]ailed|[Nn]othing|maximum|hidden|are needed|[Tt]oo many|There's room|^Paint effects|^First |empty\\b")
         private val good = Regex("^Privato|^Alfa|nel cestino|^Si vede|^Colore|^Private|^Alpha|in the bin|^Only|^Color")
+        /** I nomi dati da chi disegna, tra virgolette: “Prima del colore” non è un rifiuto. */
+        private val names = Regex("“[^”]*”")
         /** Dal testo di un avviso a come suona. */
-        fun of(m: String) = if (bad.containsMatchIn(m) && !good.containsMatchIn(m)) NO else OK } }
+        fun of(said: String): Cue { val m = said.replace(names, ""); return if (bad.containsMatchIn(m) && !good.containsMatchIn(m)) NO else OK } } }
 
 /** Un menu rapido: sei azioni attorno al punto toccato. */
 data class Quick(val name: String, val acts: List<Act> = Act.quickDefaults)
@@ -55,9 +57,10 @@ class Key(private val set: String, private val raw: String, val code: Int, val c
             Key(tr("Modifica"), tr("Copia"), KeyEvent.KEYCODE_C, true) { it.run(Act.COPY) }, Key(tr("Modifica"), tr("Taglia"), KeyEvent.KEYCODE_X, true) { it.run(Act.CUT) }, Key(tr("Modifica"), tr("Incolla"), KeyEvent.KEYCODE_V, true) { it.run(Act.PASTE) },
             Key(tr("Modifica"), tr("Svuota il livello o la selezione"), KeyEvent.KEYCODE_FORWARD_DEL) { it.run(Act.CLEAR) }, Key(tr("Modifica"), tr("Svuota il livello o la selezione"), KeyEvent.KEYCODE_DEL) { it.run(Act.CLEAR) },
             Key(tr("Modifica"), tr("Conferma"), KeyEvent.KEYCODE_ENTER) { it.confirm() }, Key(tr("Modifica"), tr("Annulla l'operazione in corso"), KeyEvent.KEYCODE_ESCAPE) { it.back(false) },
-            Key(tr("Modifica"), tr("Salva"), KeyEvent.KEYCODE_S, true) { it.run(Act.SAVE) },
+            Key(tr("Modifica"), tr("Salva"), KeyEvent.KEYCODE_S, true) { it.run(Act.SAVE) }, Key(tr("Modifica"), tr("Versioni del disegno"), KeyEvent.KEYCODE_S, true, true) { it.run(Act.VERSIONS) },
             Key(tr("Strumenti"), tr("Pennello"), KeyEvent.KEYCODE_B) { it.switchTool(Tool.BRUSH) }, Key(tr("Strumenti"), tr("Sfumino"), KeyEvent.KEYCODE_R) { it.switchTool(Tool.SMUDGE) }, Key(tr("Strumenti"), tr("Gomma"), KeyEvent.KEYCODE_E) { it.switchTool(Tool.ERASER) },
             Key(tr("Strumenti"), tr("Contagocce"), KeyEvent.KEYCODE_I) { it.run(Act.PICK) }, Key(tr("Strumenti"), tr("Colore precedente"), KeyEvent.KEYCODE_X) { it.run(Act.SWAP_COLOR) },
+            Key(tr("Strumenti"), tr("Contagocce dei pennelli"), KeyEvent.KEYCODE_I, shift = true) { it.run(Act.PICK_BRUSH) },
             Key(tr("Strumenti"), tr("Pennello più piccolo"), KeyEvent.KEYCODE_LEFT_BRACKET) { it.step(-.02f, 0f) }, Key(tr("Strumenti"), tr("Pennello più grande"), KeyEvent.KEYCODE_RIGHT_BRACKET) { it.step(.02f, 0f) },
             Key(tr("Strumenti"), tr("Meno opacità"), KeyEvent.KEYCODE_LEFT_BRACKET, shift = true) { it.step(0f, -.05f) }, Key(tr("Strumenti"), tr("Più opacità"), KeyEvent.KEYCODE_RIGHT_BRACKET, shift = true) { it.step(0f, .05f) },
             Key(tr("Selezione"), tr("Selezione"), KeyEvent.KEYCODE_S) { it.run(Act.SELECT) }, Key(tr("Selezione"), tr("Trasforma"), KeyEvent.KEYCODE_V) { it.run(Act.TRANSFORM) },

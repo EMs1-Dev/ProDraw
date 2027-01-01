@@ -162,7 +162,7 @@ fun SavedPanel(ed: Editor, modifier: Modifier) { val st by ed.engine.state.colle
 // ==== Azioni, gesti e tasti ====
 
 val Act.icon: ImageVector get() = when (this) {
-    Act.NONE -> Icons.Close; Act.QUICK, Act.NEXT_QUICK -> Icons.Quick; Act.UNDO -> Icons.Undo; Act.REDO -> Icons.Redo; Act.PICK -> Icons.Dropper; Act.SWAP_COLOR -> Icons.Drop; Act.ERASER -> Icons.Eraser; Act.LAST_BRUSH, Act.BRUSHES -> Icons.Brush
+    Act.NONE -> Icons.Close; Act.QUICK, Act.NEXT_QUICK -> Icons.Quick; Act.UNDO -> Icons.Undo; Act.REDO -> Icons.Redo; Act.PICK, Act.PICK_BRUSH -> Icons.Dropper; Act.VERSIONS -> Icons.Book; Act.SWAP_COLOR -> Icons.Drop; Act.ERASER -> Icons.Eraser; Act.LAST_BRUSH, Act.BRUSHES -> Icons.Brush
     Act.COLORS -> Icons.Drop; Act.LAYERS -> Icons.Layers; Act.NEW_LAYER -> Icons.Plus; Act.DUPLICATE, Act.COPY -> Icons.Copy; Act.MERGE_DOWN -> Icons.Merge; Act.ALPHA_LOCK -> Icons.Lock; Act.CLEAR -> Icons.Clear; Act.CLIPBOARD, Act.PASTE -> Icons.Paste; Act.CUT -> Icons.Cut
     Act.SELECT -> Icons.Select; Act.DESELECT -> Icons.Close; Act.TRANSFORM -> Icons.Transform; Act.FIT, Act.FULLSCREEN -> Icons.Fit; Act.MIRROR -> Icons.FlipH; Act.REFERENCE -> Icons.Image; Act.SAVE -> Icons.Save; Act.RECOLOR -> Icons.Bucket; Act.PHOTO -> Icons.Camera; Act.FIND_LAYER -> Icons.Find; Act.RESELECT -> Icons.Select }
 

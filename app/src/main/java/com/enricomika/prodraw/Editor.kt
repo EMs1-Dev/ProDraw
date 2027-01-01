@@ -94,8 +94,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Mode { DRAW, SELECT, TRANSFORM, FILTER, GUIDE, CROP, SHAPE, RECOLOR }
-enum class Panel { BRUSHES, STUDIO, LAYERS, COLOR, ACTIONS, ADJUST, CLIPBOARD, TEXT, SAVED, MATERIAL, LIGHT, MOVE }
+enum class Mode { DRAW, SELECT, TRANSFORM, FILTER, GUIDE, CROP, SHAPE, RECOLOR, COMPARE }
+enum class Panel { BRUSHES, STUDIO, LAYERS, COLOR, ACTIONS, ADJUST, CLIPBOARD, TEXT, SAVED, MATERIAL, LIGHT, MOVE, VERSIONS }
 /** Cosa mostra il time-lapse di un modello 3D. */
 enum class LapseLook(val raw: String) { TURN("Modello che gira"), SEEN("Come l'ho visto"), FLAT("Texture");
     val label get() = tr(raw) }
@@ -103,7 +103,7 @@ enum class SelTool(val raw: String) { AUTO("Automatica"), FREE("Mano libera"), R
     val label get() = tr(raw) }
 
 data class ToolCfg(val brush: String, val size: Float, val opacity: Float)
-class Loupe(val at: V, val color: Int)
+class Loupe(val at: V, val color: Int, /** Il pennello trovato lì, se si cerca quello. */ val ink: com.enricomika.prodraw.engine.Ink? = null)
 /** I livelli sotto il punto [at] dello schermo, dal più alto: si sceglie da un elenco. */
 class LayerChoice(val at: V, val ids: List<Int>)
 /** Una forma automatica appena disegnata, con la pressione media del tratto. */
@@ -198,7 +198,14 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun swapTints() { val c = color; chooseColor(second); second = c; settings.second = toShared(c) }
     var history by mutableStateOf(settings.history); private set
     var palettes by mutableStateOf(settings.palettes); private set
-    var picking by mutableStateOf(false)
+    private var pickOn by mutableStateOf(false)
+    /** Il prossimo tocco sulla tela prende un colore, o un pennello. */
+    var picking: Boolean get() = pickOn; set(v) { pickOn = v; if (!v) inkOnce = false }
+    private var inkOnce by mutableStateOf(false)
+    /** Il contagocce cerca il pennello con cui si è dipinto. */
+    val pickInk get() = inkOnce || prefs.pickInk
+    /** Solo per questa volta. */
+    fun pickInkOnce() { inkOnce = true }
     var loupe by mutableStateOf<Loupe?>(null); private set
     private var editNow by mutableStateOf<Brush?>(null); private var studioTool = Tool.BRUSH; private var trialCfg by mutableStateOf<ToolCfg?>(null)
     /** Il pennello aperto nell'editor, con i ritocchi non ancora salvati. */
@@ -484,9 +491,26 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun updatePalettes(p: List<Palette>) { palettes = p; settings.palettes = p }
     private fun useColor() { if (usedColor == color) return; if (usedColor != 0) previousColor = usedColor; usedColor = color; history = (listOf(color) + history.filter { it != color }).take(10); settings.history = history.map(::toShared) }
 
-    fun pickAt(s: V, c: V) {  loupe = Loupe(s, loupe?.color ?: color); engine.pick(c.x, c.y, prefs.pickLayer) { if (loupe != null || picking) loupe = Loupe(s, it) } }
-    fun pickEnd() { loupe?.let { if (onMaterial) setFinish((it.color shr 16 and 255) / 255f, (it.color shr 8 and 255) / 255f) else { chooseColor(it.color); tell(it.color) } }; loupe = null; picking = false }
-    fun pickCancel() { loupe = null }
+    fun pickAt(s: V, c: V) { loupe = Loupe(s, loupe?.color ?: color, loupe?.ink)
+        if (pickInk) engine.inkAt(c.x, c.y, reach(10), prefs.pickLayer) { f -> found = f; if (loupe != null) loupe = Loupe(s, f?.ink?.color ?: color, f?.ink) }
+        else engine.pick(c.x, c.y, prefs.pickLayer) { if (loupe != null || picking) loupe = Loupe(s, it) } }
+    private var found: Engine.Found? = null
+    /** Quanti pixel della tela stanno in [dp] sullo schermo: di quanto si può sbagliare mira. */
+    private fun reach(dp: Int) = (dp * px / (if (solid) 1f else view.scale)).toInt().coerceIn(1, 60)
+    /** Un pennello lo si prende quando il motore ha risposto: chi tocca e basta non aspetta la lente. */
+    fun pickEnd() { if (pickInk) { loupe = null; picking = false; engine.whenIdle { viewModelScope.launch { takeInk(found); found = null } }; return }
+        loupe?.let { if (onMaterial) setFinish((it.color shr 16 and 255) / 255f, (it.color shr 8 and 255) / 255f) else { chooseColor(it.color); tell(it.color) } }; loupe = null; picking = false }
+    fun pickCancel() { loupe = null; if (!picking) inkOnce = false }
+    /** Dal colore al pennello e viceversa, anche con la lente aperta. */
+    fun pickWhat(ink: Boolean) { inkOnce = false; prefs = prefs.copy(pickInk = ink); loupe?.let { pickAt(it.at, view.toCanvas(it.at.x, it.at.y)) } }
+    /** Riprende pennello, misura, opacità e colore di un tratto. */
+    private fun takeInk(f: Engine.Found?) { if (f == null) { message = tr("Qui non c'è nessun tratto"); return }; val k = f.ink; if (k == null) { message = tr("Non so con che pennello è fatto: lo ricordo solo per i tratti dati dalla versione 0.21 in poi"); return }
+        if (onMaterial) setFinish((k.color shr 16 and 255) / 255f, (k.color shr 8 and 255) / 255f) else chooseColor(k.color)
+        if (library.none { it.id == k.brush.id }) { val b = bin.firstOrNull { it.brush.id == k.brush.id }?.brush ?: k.brush.takeIf { b -> b.files.all { File(a.filesDir, it.removePrefix("file:")).exists() } }?.let { if (it.shelf.isEmpty() || it.shelf in shelves) it else it.copy(shelf = "") }
+            if (b == null) { message = tr("Il pennello “%1” non c'è più: ho ripreso il colore", k.brush.title); return }; if (bin.any { it.brush.id == b.id }) restore(listOf(b)) else saveBrush(b) }
+        if (editNow != null) editing = null; if (panel == Panel.STUDIO) panel = null; if (tool != Tool.BRUSH) { if (mode != Mode.DRAW && !painting) leaveMode(); tool = Tool.BRUSH }
+        val b = brushOf(k.brush.id); setCfg(Tool.BRUSH, ToolCfg(b.id, cfg.size, k.opacity)); val real = diameter() / brushWidth.coerceAtLeast(.01f); brushWidth = k.size / real.coerceAtLeast(.001f)
+        val same = b.look == k.brush.look; message = tr("%1 · %2 px · %3%", b.title, if (k.size < 10f) num("%.1f", k.size) else Math.round(k.size), Math.round(b.alpha(k.opacity) * 100)) + if (same) "" else tr(" · da allora l'hai ritoccato"); haptic() }
     /** Dal colore dell'immagine a quello del livello attivo e viceversa, anche con la lente aperta. */
     fun pickFrom(layer: Boolean) { prefs = prefs.copy(pickLayer = layer); loupe?.let { pickAt(it.at, view.toCanvas(it.at.x, it.at.y)) } }
 
@@ -682,7 +706,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
         fun toggle(p: Panel) { panel = if (panel == p) null else p }
         when (a) {
             Act.NONE -> {}; Act.QUICK -> { panel = null; quickAt = if (quickAt == null) at ?: V(screen.first / 2f, screen.second / 2f) else null }
-            Act.UNDO -> undo(); Act.REDO -> redo(); Act.PICK -> picking = !picking; Act.SWAP_COLOR -> swapColor()
+            Act.UNDO -> undo(); Act.REDO -> redo(); Act.PICK -> picking = !picking; Act.PICK_BRUSH -> { val on = !picking; picking = on; inkOnce = on }; Act.VERSIONS -> { leaveMode(); toggle(Panel.VERSIONS) }; Act.SWAP_COLOR -> swapColor()
             Act.ERASER -> { val t = if (tool == Tool.ERASER) Tool.BRUSH else Tool.ERASER; if (painting) tool = t else { leaveMode(); tool = t; panel = null } }
             Act.LAST_BRUSH -> recent.firstOrNull { it != cfg.brush && library.any { b -> b.id == it } }?.let { chooseBrush(brushOf(it)); message = brush.title }
             Act.BRUSHES -> toggle(Panel.BRUSHES); Act.COLORS -> toggleColor(); Act.LAYERS -> toggle(Panel.LAYERS)
@@ -702,7 +726,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Chiude ciò che è aperto, una cosa alla volta. Falso se non c'era niente da chiudere. */
     fun back(leave: Boolean): Boolean { when {
         lapseOpen -> lapseOpen = false; quickAt != null -> quickAt = null; panel == Panel.STUDIO -> endStudio(false); panel != null -> shutPanel(); fullscreen -> fullscreen = false; filling -> fillEnd(false); layerChoice != null -> layerChoice = null; finding -> finding = false; picking -> picking = false
-        mode == Mode.TRANSFORM -> endTransform(false); mode == Mode.FILTER -> endFilter(false); mode == Mode.CROP -> endCrop(false); mode == Mode.SHAPE -> endShape(false); mode != Mode.DRAW -> leaveMode(); leave -> close(); else -> return false }; return true }
+        mode == Mode.TRANSFORM -> endTransform(false); mode == Mode.FILTER -> endFilter(false); mode == Mode.CROP -> endCrop(false); mode == Mode.SHAPE -> endShape(false); mode == Mode.COMPARE -> { endCompare(); panel = Panel.VERSIONS }; mode != Mode.DRAW -> leaveMode(); leave -> close(); else -> return false }; return true }
     fun confirm() { if (mode == Mode.CROP) endCrop(true) else if (mode != Mode.DRAW || filling) leaveMode() }
 
     /** Vero (e lo dice) se tra i livelli su cui si sta per lavorare ce n'è uno bloccato. */
@@ -905,8 +929,11 @@ class Editor(app: Application) : AndroidViewModel(app) {
         fillEnd(true); if (panel != null && panel != Panel.STUDIO) shutPanel(); drawn = null; quickAt = null; worked(false)
         if (cloning) { val c = tools.getValue(Tool.BRUSH); cloneHome = cloneAt; cloneShift = cloneAt - V(p.x, p.y); engine.strokeBegin(Tool.CLONE, brushOf(c.brush), diameter(Tool.BRUSH), brushOf(c.brush).alpha(c.opacity), color, pen, prefs.smooth, p, cloneAt, spin = view.rot); return }
         val t = if (eraser) Tool.ERASER else tool; val c = if (t == tool) cfg else tools.getValue(t); val b = if (t == tool) brush else brushOf(c.brush); val d = aim(p.x, p.y); if (t == Tool.BRUSH && !fxPaint && d?.active?.material != true) useColor(); if (library.any { it.id == c.brush }) useBrush(c.brush)
-        engine.strokeBegin(t, b.scaled(diameter(t, d) / b.diameter(c.size).coerceAtLeast(.1f)), diameter(t, d), b.alpha(c.opacity), inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second, spin = if (solid) 0f else view.rot)
+        engine.strokeBegin(t, b.scaled(diameter(t, d) / b.diameter(c.size).coerceAtLeast(.1f)), diameter(t, d), b.alpha(c.opacity), inkOf(d), pen, prefs.smooth, p, second = if (d?.active?.material == true) inkOf(d) else second, spin = if (solid) 0f else view.rot, ink = if (t == Tool.BRUSH) com.enricomika.prodraw.engine.Ink(inkOf(d), diameter(t, d), c.opacity, bare(b)) else null)
     }
+    /** Del pennello, ciò che serve a ritrovarlo: niente foto, firma e punto di ripristino. */
+    private fun bare(b: Brush) = lastBare?.takeIf { it.first === b }?.second ?: b.copy(back = null, photo = "", sign = "").also { lastBare = b to it }
+    private var lastBare: Pair<Brush, Brush>? = null
     fun undo() { if (prefs.sounds) cue(if (mode == Mode.FILTER || (if (mode == Mode.TRANSFORM) boxUndo else engine.state.value.canUndo)) Cue.TICK else Cue.NO); stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(true); return }; if (liquidTravel(true)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !painting) return; fillEnd(false); engine.undo() }
     fun redo() { if (prefs.sounds) cue(if (mode == Mode.FILTER || (if (mode == Mode.TRANSFORM) boxRedo else engine.state.value.canRedo)) Cue.TICK else Cue.NO); stop(); drawn = null; if (mode == Mode.TRANSFORM) { boxTravel(false); return }; if (liquidTravel(false)) return; if (mode == Mode.SHAPE || mode == Mode.FILTER && !cloning) return; fillEnd(false); engine.redo() }
     fun showClipboard() { if (mode == Mode.DRAW || mode == Mode.SELECT) panel = Panel.CLIPBOARD }
@@ -943,7 +970,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     /** Conferma e chiude qualunque modalità aperta. */
     fun leaveMode() {
         fillEnd(true)
-        when (mode) { Mode.TRANSFORM -> endTransform(true); Mode.FILTER -> endFilter(true); Mode.SHAPE -> endShape(true); Mode.RECOLOR -> { recolorEnd(true); mode = Mode.DRAW }; Mode.CROP -> endCrop(false); Mode.SELECT -> { closePolygon(); engine.selectAutoEnd(); mode = Mode.DRAW }; else -> mode = Mode.DRAW }
+        when (mode) { Mode.TRANSFORM -> endTransform(true); Mode.FILTER -> endFilter(true); Mode.SHAPE -> endShape(true); Mode.RECOLOR -> { recolorEnd(true); mode = Mode.DRAW }; Mode.CROP -> endCrop(false); Mode.COMPARE -> endCompare(); Mode.SELECT -> { closePolygon(); engine.selectAutoEnd(); mode = Mode.DRAW }; else -> mode = Mode.DRAW }
         picking = false
     }
 
@@ -1166,6 +1193,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
                     else if (filter == Filter.PERSPECTIVE && filterMode == 1 && near(focusArrow(), 28f)) { p -> knob(1, ((p - focus).let { kotlin.math.atan2(it.y, it.x) } + 2 * PI.toFloat()) % (2 * PI.toFloat())) }
                     else if (filter == Filter.PERSPECTIVE && near(view.toScreen(focus), 34f)) { val o = focus; { p -> focus = o + p - c; runFilter() } } else null }
             Mode.GUIDE -> grab = grabGuide(c, s)
+            Mode.COMPARE -> splitFrom = split
             Mode.CROP -> grab = grabCrop(c)
             Mode.RECOLOR -> { knobStart = prefs.fillTolerance; recolorAt(c) }
             Mode.SHAPE -> shape?.let { o -> val n = o.nodes(); val i = n.indices.minBy { (view.toScreen(n[it]) - s).len }; val hit = (view.toScreen(n[i]) - s).len < 32 * px; shapeHit = hit
@@ -1209,6 +1237,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             }
             Mode.TRANSFORM -> { pace(s); grab?.invoke(c); if (rushing) settle(c, s) }
             Mode.GUIDE, Mode.CROP -> grab?.invoke(c)
+            Mode.COMPARE -> splitAt(splitFrom + (s.x - toolScreen.x) / screen.first)
             Mode.SHAPE -> if ((s - toolScreen).len > 4 * px) grab?.invoke(c)
             Mode.RECOLOR -> if (recoloring && abs(s.x - toolScreen.x) > 12 * px) { val t = (knobStart + (s.x - toolScreen.x) / screen.first).coerceIn(0f, 1f); prefs = prefs.copy(fillTolerance = t); engine.fillUpdate(t) }
             Mode.FILTER -> { val f = filter ?: return; grab?.let { it(c); return }
@@ -1285,12 +1314,38 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     fun create(w: Int, h: Int, dpi: Int, bg: Int, space: Space = Space.SRGB, depth: Int = 8, lapse: com.enricomika.prodraw.io.LapseQuality? = null) = openDoc(store.newId(stackOpen ?: ""), Doc.blank(w, h, dpi, if (space.p3) Gamut.convert(bg, true) else bg, space, if (engine.deepSupported) depth else 8), Guide(cx = w / 2f, cy = h / 2f), tr("Senza titolo"), true, Stats(created = System.currentTimeMillis(), author = settings.author, lapse = lapse?.name.orEmpty()))
 
+    // ---- versioni ----
+    var versions by mutableStateOf<List<com.enricomika.prodraw.io.Version>>(emptyList()); private set
+    fun readVersions() { val id = openId ?: return; io.execute { val l = runCatching { store.versions(id) }.getOrDefault(emptyList()); viewModelScope.launch { if (openId == id) versions = l } } }
+    /** Salva, poi fa [work] sui file del disegno aperto e racconta com'è andata. */
+    private fun <T> onFile(work: (String) -> T, done: (T) -> Unit) { val id = openId ?: return; engine.whenIdle { viewModelScope.launch { save { io.execute { val r = runCatching { work(id) }; viewModelScope.launch { if (openId == id) { r.onSuccess(done).onFailure { message = it.message ?: tr("Operazione non riuscita") }; readVersions() } } } } } } }
+    /** Mette da parte il disegno com'è adesso. */
+    fun keepVersion(name: String) { leaveMode(); onFile({ store.keep(it, name) }) { message = tr("Versione “%1” salvata", name); cloud.soon() } }
+    fun nameVersion(v: com.enricomika.prodraw.io.Version, name: String) = onFile({ store.nameVersion(it, v.id, name) }) { cloud.soon() }
+    fun dropVersion(v: com.enricomika.prodraw.io.Version) = onFile({ store.dropVersion(it, v.id) }) { message = tr("Versione “%1” eliminata", v.name); cloud.soon() }
+    /** Il disegno torna com'era. Se adesso è diverso da tutte le versioni, prima si mette da parte anche questo momento. */
+    fun returnTo(v: com.enricomika.prodraw.io.Version) { stop(); leaveMode(); panel = null; drawn = null; busy = tr("Torno a “%1”…", v.name); val was = engine.state.value.doc
+        onFile({ runCatching { store.keep(it, tr("Prima di tornare a “%1”", v.name), true); store.loadVersion(it, v.id) } }) { r -> r.onFailure { busy = null; message = tr("Non riesco ad aprire la versione: %1", it.message) }.onSuccess { d -> engine.become(d) { ok -> busy = null; if (!ok) message = tr("Non riesco ad aprire la versione: %1", tr("il disegno è occupato")) else { message = tr("Sei tornato a “%1”: Annulla per ripensarci", v.name); picked = emptySet(); if (d.w != was?.w || d.h != was.h) { docSize = d.w to d.h; if (!solid) fit(d.w, d.h) } } } } } }
+    /** Apre la versione come un disegno nuovo; questo resta com'è. */
+    fun splitVersion(v: com.enricomika.prodraw.io.Version) { leaveMode(); panel = null; busy = tr("Apro il disegno…"); val n = tr("%1 · %2", title, v.name); onFile({ runCatching { store.split(it, v.id, n) } }) { r -> busy = null; r.onSuccess { id -> close { open(id) } }.onFailure { message = tr("Non riesco ad aprire la versione: %1", it.message) } } }
+
+    /** La versione che si sta confrontando con il disegno di adesso. */
+    var comparing by mutableStateOf<com.enricomika.prodraw.io.Version?>(null); private set
+    /** Dove sta il cursore, da 0 a 1 dello schermo: a sinistra si vede la versione. */
+    var split by mutableStateOf(.5f); private set
+    private var splitFrom = .5f; private var wasSolid = false
+    fun splitAt(f: Float) { split = f.coerceIn(0f, 1f); engine.split = split }
+    fun startCompare(v: com.enricomika.prodraw.io.Version) { stop(); leaveMode(); panel = null; drawn = null; busy = tr("Apro la versione…")
+        onFile({ runCatching { store.loadVersion(it, v.id) } }) { r -> r.onFailure { busy = null; message = tr("Non riesco ad aprire la versione: %1", it.message) }.onSuccess { d ->
+            val back = solid; if (back) showSolid(false); splitAt(.5f); engine.compare(d) { ok -> busy = null; if (ok && openId != null) { wasSolid = back; comparing = v; mode = Mode.COMPARE } else { engine.compare(null); if (back) showSolid(true); message = tr("Non riesco ad aprire la versione: %1", tr("la memoria della GPU non basta")) } } } } }
+    fun endCompare() { if (mode != Mode.COMPARE) return; mode = Mode.DRAW; comparing = null; engine.compare(null); if (wasSolid) { wasSolid = false; showSolid(true) } }
+
     // ---- cloud ----
     val cloud = (a as App).cloud
     init { viewModelScope.launch { var n = 0; cloud.state.collect { if (it.changes != n) { n = it.changes; if (listed) refresh() } } }; cloud.wake() }
 
     private fun openDoc(id: String, d: Doc, g: Guide, name: String, isNew: Boolean, st: Stats = Stats(created = System.currentTimeMillis(), author = settings.author), model: Mesh? = null, then: () -> Unit = {}) {
-        stop(); lapseOpen = false; store.hold(id); openId = id; stats = st; lastTouch = 0; drawn = null; quickAt = null; textId = null; shape = null; fxPaint = false; reference = false; refLive = true; refCanvas = null; refImage = null
+        stop(); lapseOpen = false; store.hold(id); openId = id; stats = st; lastTouch = 0; drawn = null; quickAt = null; textId = null; shape = null; fxPaint = false; versions = emptyList(); comparing = null; reference = false; refLive = true; refCanvas = null; refImage = null
         viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.reference(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && b != null) { refImage = b; refLive = false } }
         portrait = null; if (isNew && myPhoto.isNotEmpty()) portrait(myPhoto) else viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.face(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && portrait == null) portrait = b }
         title = name; guide = g; mode = Mode.DRAW; panel = null; fullscreen = false; box = null; filter = null; draft = emptyList(); picked = emptySet(); applySpace(d.space)

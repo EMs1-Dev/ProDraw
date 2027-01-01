@@ -495,6 +495,7 @@ fun ActionsPanel(ed: Editor, modifier: Modifier, onExport: (Format, Boolean) -> 
                     MenuRow(Icons.Guide, tr("Guide e simmetria"), if (ed.guide.type.ordinal == 0) null else tr("Attiva: ") + ed.guide.type.label) { ed.startGuide() }
                     if (free) { MenuRow(Icons.FlipH, tr("Capovolgi in orizzontale")) { close { e.flipCanvas(true) } }; MenuRow(Icons.FlipV, tr("Capovolgi in verticale")) { close { e.flipCanvas(false) } }
                     MenuRow(Icons.Rotate, tr("Ruota di 90°")) { close { e.rotateCanvas(); e.whenIdle { android.os.Handler(android.os.Looper.getMainLooper()).post { ed.fitView() } } } } }
+                    MenuRow(Icons.Book, tr("Versioni del disegno"), tr("Metti da parte un momento, poi confrontalo o tornaci")) { ed.panel = Panel.VERSIONS }
                     MenuRow(Icons.Merge, tr("Unisci tutti i livelli")) { close { e.flatten() } }
                     MenuRow(Icons.Image, tr("Finestra di riferimento"), tr("Tutta la tela, o un'immagine da tenere d'occhio")) { close { ed.showReference(true) } }
                     MenuRow(Icons.Fit, tr("Adatta allo schermo")) { close { ed.fitView() } }

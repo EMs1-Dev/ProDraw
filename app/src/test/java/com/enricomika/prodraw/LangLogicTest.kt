@@ -72,5 +72,6 @@ class LangLogicTest {
 
     /** I suoni di conferma si scelgono dal testo dell'avviso: devono essere gli stessi in ogni lingua. */
     @Test fun messagesSoundTheSame() { val said = code.flatMap { s -> Regex("message = (?:if \\([^\\n;]*?\\) )?tr\\($lit").findAll(s).map { plain(it.groupValues[1]) } }.toSet(); assertTrue("pochi avvisi: ${said.size}", said.size > 60)
-        val bad = said.filter { Cue.of(it) != Cue.of(en.getValue(it)) }; assertTrue(bad.joinToString("\n") { "${Cue.of(it)}: $it = ${en[it]}" }, bad.isEmpty()) }
+        val bad = said.filter { Cue.of(it) != Cue.of(en.getValue(it)) }; assertTrue(bad.joinToString("\n") { "${Cue.of(it)}: $it = ${en[it]}" }, bad.isEmpty())
+        assertEquals("i nomi non c'entrano", Cue.OK, Cue.of("Versione “Prima del colore” salvata")); assertEquals(Cue.OK, Cue.of("Version “no color” saved")) }
 }

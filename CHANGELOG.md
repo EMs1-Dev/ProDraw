@@ -2,6 +2,14 @@
 
 What's new in every version of ProDraw. The section of the published version becomes the text of the GitHub release.
 
+## 0.21 - 2027-01-01
+
+### Added
+- **Brush eyedropper**: every stroke now remembers how it was made. Hold one, or tap it with the eyedropper, to pick up its brush, size, opacity and color. Choose “Brush” in the eyedropper bar to always work this way, or give the “Brush eyedropper” command to a gesture or a key (Shift+I). It follows strokes when you move, merge, copy or crop them, and brings back brushes you have deleted. It only works on strokes made from this version on.
+- **Drawing versions**, in Actions › Canvas: set a moment aside, such as “before color”, and carry on. Later you can compare it with the current drawing by moving a slider, go back to it, or open it as a separate drawing. Going back keeps what you had among the versions and can be undone. Layers that haven't changed take no extra space.
+
+If you sync several devices, update them all: when an older version saves a drawing, it drops its versions and the record of the brushes.
+
 ## 0.20 - 2026-12-31
 
 ### Added

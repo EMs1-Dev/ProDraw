@@ -285,8 +285,8 @@ class TouchController(private val view: View, private val ed: Editor) {
     private val pickTimer = Runnable {
         if (state != S.STROKE || moved) return@Runnable
         ed.engine.strokeCancel(); inked(); ed.haptic(); val a = ed.gestures[Gesture.HOLD1] ?: Act.PICK
-        if (a != Act.PICK) { state = S.DEAD; ed.run(a, anchor, true); return@Runnable }
-        state = S.PICK; ed.pickAt(anchor, ed.view.toCanvas(anchor.x, anchor.y))
+        if (a != Act.PICK && a != Act.PICK_BRUSH) { state = S.DEAD; ed.run(a, anchor, true); return@Runnable }
+        state = S.PICK; if (a == Act.PICK_BRUSH) ed.pickInkOnce(); ed.pickAt(anchor, ed.view.toCanvas(anchor.x, anchor.y))
     }
 
     private fun Shape.perfectKeep(base: Shape): Shape = if (this is Shape.Line && base is Shape.Line) perfect() else this

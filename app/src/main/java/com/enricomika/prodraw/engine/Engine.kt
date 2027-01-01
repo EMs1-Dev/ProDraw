@@ -257,16 +257,30 @@ class Engine(private val app: Context) {
             so.look(ca, sw, sh); val t = so.render(bg, chosen); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); rect(prog(Shaders.SHOW_FS).tex("uTex", 0, t).f("uH", sh.toFloat()), IRect(0, 0, sw, sh), sw, sh); return t }
         val g = guide; val pr = press?.takeIf { proofOn && d.space.cmyk }
         if (pr != null && lut == null) lut = Lut3(pr.proof, Cmyk.GRID)
+        val twin = twinTex; val seen = sel != null && maskVisible && floatTex == null && twin == null
         val p = prog(Shaders.PRESENT_FS).tex("uTex", 0, c).tex("uSel", 1, sel).m3("uInv", viewInv).f("uScreen", sw.toFloat(), sh.toFloat())
-            .f("uCanvas", d.w.toFloat(), d.h.toFloat()).f("uScale", viewScale).f("uBg", bg[0], bg[1], bg[2]).i("uHasSel", sel != null && maskVisible && floatTex == null).f("uVeil", veil)
+            .f("uCanvas", d.w.toFloat(), d.h.toFloat()).f("uScale", viewScale).f("uBg", bg[0], bg[1], bg[2]).i("uHasSel", seen).f("uVeil", veil)
             .i("uNearest", viewScale > 3f).i("uGuide", g.type.ordinal).i("uSym", g.sym.ordinal)
         if (g.type != GuideType.NONE) p.f("uGStep", g.step).f("uGAng", g.angle).f("uGAlpha", g.alpha).f("uGThick", g.thickness).f("uGC", g.cx, g.cy)
             .f("uGCol", (g.color shr 16 and 255) / 255f, (g.color shr 8 and 255) / 255f, (g.color and 255) / 255f).i("uVpN", g.vps.size)
             .v2("uVp[0]", FloatArray(6) { val v = g.vps.getOrNull(it / 2); if (v == null) 0f else if (it % 2 == 0) v.first else v.second })
         p.i("uLut", 5).i("uProof", pr != null).i("uP3", d.space.p3 && !egl.p3).i("uDeep", d.depth == 16); if (pr != null) lut!!.bind(p, "uLut", 5)
         rect(p, IRect(0, 0, sw, sh), sw, sh)
+        if (twin != null) { val k = min(d.w / twin.w.toFloat(), d.h / twin.h.toFloat()); val ox = (d.w - twin.w * k) / 2; val oy = (d.h - twin.h * k) / 2; val m = viewInv.copyOf(); for (i in 0..1) { m[i] /= k; m[i + 3] /= k }; m[6] = (m[6] - ox) / k; m[7] = (m[7] - oy) / k
+            glEnable(GL_SCISSOR_TEST); glScissor(0, 0, (split * sw).toInt().coerceIn(0, sw), sh); p.tex("uTex", 0, twin).m3("uInv", m).f("uCanvas", twin.w.toFloat(), twin.h.toFloat()).f("uScale", viewScale * k).i("uNearest", viewScale * k > 3f).i("uGuide", 0).i("uSym", 0)
+            rect(p, IRect(0, 0, sw, sh), sw, sh); glDisable(GL_SCISSOR_TEST); return null }
         so?.outline(viewInv, d.w, d.h, sw, sh); return null
     }
+
+    // ---- confronto con un'altra versione ----
+    private var twinTex: Tex? = null
+    /** Fin dove, da sinistra, si vede l'altra versione: da 0 a 1 dello schermo. */
+    @Volatile var split = .5f; set(v) { field = v; requestFrame() }
+    /** A sinistra di [split] si vede [o], alla stessa grandezza; nullo per smettere. Risponde falso se non ce la fa. */
+    fun compare(o: Doc?, cb: (Boolean) -> Unit = {}) = post { twinTex?.release(); twinTex = null; val d = doc
+        val ok = d != null && o != null && runCatching { twinTex = aside(o.sheets.getOrElse(d.part) { o }) { q -> Tex(q.w, q.h, cf).also { composite(IRect(0, 0, q.w, q.h), it, true, q) } } }.onFailure { Log.e("ProDraw", "confronto", it) }.isSuccess; schedule(); reply(cb, ok) }
+    /** Il disegno diventa [o], in un passo che si può annullare. */
+    fun become(o: Doc, cb: (Boolean) -> Unit) = post { val d = doc; if (d == null || busy() || o.depth == 16 && !deepSupported) return@post reply(cb, false); push(if (o.part != d.part && d.part in o.rest.indices) o.turned(d.part) else o); reply(cb, true) }
 
     // ---- modello 3D ----
     private var solid: Solid? = null
@@ -512,7 +526,7 @@ class Engine(private val app: Context) {
     // ==== cronologia ====
 
     private fun tilesOf(d: Doc): Sequence<Tile> = own(d) + d.rest.asSequence().filterNotNull().flatMap { own(it) }
-    private fun own(d: Doc) = d.layers.asSequence().flatMap { it.tiles.asSequence() + (it.mask?.asSequence() ?: emptySequence()) }.filterNotNull() + listOfNotNull(d.selection) + d.saved.asSequence().mapNotNull { it.tiles[0] }
+    private fun own(d: Doc) = d.layers.asSequence().flatMap { it.tiles.asSequence() + (it.mask?.asSequence() ?: emptySequence()) + (it.traces?.tiles?.asSequence() ?: emptySequence()) }.filterNotNull() + listOfNotNull(d.selection) + d.saved.asSequence().mapNotNull { it.tiles[0] }
 
     /** I riquadri di [a] che non stanno in [b]. */
     private fun only(a: Doc, b: Doc): List<Tile> { val keep = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Tile, Boolean>()); tilesOf(b).forEach { keep.add(it) }; return tilesOf(a).filter { it !in keep }.toList() }
@@ -619,7 +633,7 @@ class Engine(private val app: Context) {
     fun close() = post {
         for (g in gpu.values) { g.color.release(); g.mask?.release() }
         gpu.clear(); (listOf(comp, tmp, stroke, stroke2, sel, shineTex, predTex, fxTmp, filter?.mask) + groups).forEach { it?.release() }
-        comp = null; tmp = null; shineTex = null; freeFilms(); worn.clear(); groups.clear(); predTex = null; predRect = IRect.EMPTY; fxTmp = null; stroke = null; stroke2 = null; sel = null; again = null; freeFloat()
+        comp = null; tmp = null; shineTex = null; twinTex?.release(); twinTex = null; freeFilms(); worn.clear(); groups.clear(); predTex = null; predRect = IRect.EMPTY; fxTmp = null; stroke = null; stroke2 = null; sel = null; again = null; freeFloat()
         doc = null; undo.clear(); redo.clear(); swap.reset(); live = null; filter = null; showing = -1; lapse?.close(); lapse = null; solid?.release(); solid = null; cam = null; publish(false)
     }
 
@@ -662,7 +676,7 @@ class Engine(private val app: Context) {
     }
     fun clearLayer() = post {
         val d = doc ?: return@post; if (busy() || locked(listOf(d.active))) return@post
-        if (d.selection == null && !d.editMask) push(d.update(d.activeId) { it.copy(tiles = emptyTiles(d), text = null) }) else fillWhole(0, 2)
+        if (d.selection == null && !d.editMask) push(d.update(d.activeId) { it.copy(tiles = emptyTiles(d), text = null, traces = null) }) else fillWhole(0, 2)
     }
     fun fillLayer(color: Int) = post { val d = doc; if (d != null && !busy() && !locked(listOf(d.active))) fillWhole(color, 1) }
 
@@ -708,8 +722,11 @@ class Engine(private val app: Context) {
     fun dropSelection(id: Int) = edit { d -> d.copy(saved = d.saved.filter { it.id != id }) }
     fun renameSelection(id: Int, name: String) = edit { d -> d.copy(saved = d.saved.map { if (it.id == id) SavedSel(id, name, it.tiles) else it }) }
 
+    /** I pennelli di più livelli che ne diventano uno: quelli nascosti non contano. */
+    private fun tracesOf(d: Doc, ls: List<Layer>) = Traces.merged(ls.filter { d.shown(it) }.map { it.traces }, d.w, d.h)
+
     private fun fillWhole(color: Int, mode: Int) {
-        val d = doc!!; live = Live(null, d.activeId, d.editMask, mode, 1f, mode == 1 && d.active.alphaLock)
+        val d = doc!!; live = Live(null, d.activeId, d.editMask, mode, 1f, mode == 1 && d.active.alphaLock); live!!.fill = color
         stroke!!.clear((color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f, (color and 255) / 255f, 1f)
         live!!.touchAll(d); commitLive()
     }
@@ -733,25 +750,25 @@ class Engine(private val app: Context) {
             if (n is Node.Leaf) drawLayer(n.layer, g, r, if (first) Blend.NORMAL else n.blend, n.opacity, !first && n.clip)
             else { val h = helper(0); h.clear(); content(n, h, r, 1); drawTex(h, g, r, if (first) Blend.NORMAL else n.blend, n.opacity) } }
         val tiles = baked(d) { g, r -> draw(lo, g, r, true); draw(up, g, r, false) }
-        val l = if (lo is Node.Leaf) lo.layer.copy(tiles = tiles, mask = null, opacity = 1f, visible = true, text = null) else Layer(d.nextId(), lo.name, tiles, blend = lo.blend, group = lo.parent, material = lo.leaves().all { it.material })
+        val l = if (lo is Node.Leaf) lo.layer.copy(tiles = tiles, mask = null, opacity = 1f, visible = true, text = null, traces = tracesOf(d, lo.leaves() + up.leaves())) else Layer(d.nextId(), lo.name, tiles, blend = lo.blend, group = lo.parent, material = lo.leaves().all { it.material }, traces = tracesOf(d, lo.leaves() + up.leaves()))
         push(d.swapIn(l, up, listOf(lo, up)))
     }
 
     /** Un gruppo diventa un solo livello, con la stessa opacità e fusione. */
     fun flattenGroup(id: Int) = post {
         val d = doc ?: return@post; if (busy()) return@post; val n = d.node(id) as? Node.Branch ?: return@post; if (locked(n.leaves()) || mixed(n.leaves())) return@post
-        push(d.swapIn(Layer(d.nextId(), n.name, baked(d) { g, r -> compose(n.children, g, r, 0) }, opacity = n.opacity, visible = n.group.visible, blend = n.blend, group = n.parent, material = n.leaves().all { it.material }), n, listOf(n)))
+        push(d.swapIn(Layer(d.nextId(), n.name, baked(d) { g, r -> compose(n.children, g, r, 0) }, opacity = n.opacity, visible = n.group.visible, blend = n.blend, group = n.parent, material = n.leaves().all { it.material }, traces = tracesOf(d, n.leaves())), n, listOf(n)))
     }
 
     /** Unisce gli elementi scelti, al posto del più alto. */
     fun mergeNodes(ids: Collection<Int>) = post {
         val d = doc ?: return@post; if (busy()) return@post; val r = d.roots(ids); if (r.flatMap { it.leaves() }.size < 2 || locked(r.flatMap { it.leaves() }) || mixed(r.flatMap { it.leaves() })) return@post
-        push(d.swapIn(Layer(d.nextId(), r.last().name, baked(d) { g, a -> compose(r, g, a, 0) }, group = r.last().parent, material = r.all { n -> n.leaves().all { it.material } }), r.last(), r))
+        push(d.swapIn(Layer(d.nextId(), r.last().name, baked(d) { g, a -> compose(r, g, a, 0) }, group = r.last().parent, material = r.all { n -> n.leaves().all { it.material } }, traces = tracesOf(d, r.flatMap { it.leaves() })), r.last(), r))
     }
 
     fun flatten() = post {
         val d = doc ?: return@post; if (busy() || locked(d.layers)) return@post
-        push(d.copy(layers = listOfNotNull(Layer(nextId(d), tr("Unito"), baked(d) { g, r -> compose(d.paintTree, g, r, 0) }), if (d.hasMaterial) Layer(nextId(d) + 1, tr("Materiale"), baked(d) { g, r -> compose(d.matTree, g, r, 0) }, material = true) else null), groups = emptyList(), activeId = nextId(d), editMask = false))
+        push(d.copy(layers = listOfNotNull(Layer(nextId(d), tr("Unito"), baked(d) { g, r -> compose(d.paintTree, g, r, 0) }, traces = tracesOf(d, d.layers.filter { !it.material })), if (d.hasMaterial) Layer(nextId(d) + 1, tr("Materiale"), baked(d) { g, r -> compose(d.matTree, g, r, 0) }, material = true, traces = tracesOf(d, d.layers.filter { it.material })) else null), groups = emptyList(), activeId = nextId(d), editMask = false))
     }
 
     /** Ridisegna ogni livello in una tela nuova. [map] porta un punto della tela nuova in quella vecchia (0..1). */
@@ -769,7 +786,7 @@ class Engine(private val app: Context) {
             drawMesh(quad, 4, GL_TRIANGLE_STRIP)
         }
         fun run(t: Tex, out: Tex): Array<Tile?> { draw(t, out); return Array(blank.tileCount) { Tile.of(readPixels(out, blank.tileRect(it))) } }
-        val layers = d.layers.map { l -> val g = gpu[l.id]!!; val s = l.text?.loose(d.w, d.h)?.mapped(t); l.copy(tiles = if (s != null && !s.raster) TextArt.tiles(blank, s, fonts.face(s.font)) else run(g.color, color), mask = g.mask?.let { run(it, gray) }, text = s) }
+        val layers = d.layers.map { l -> val g = gpu[l.id]!!; val s = l.text?.loose(d.w, d.h)?.mapped(t); l.copy(tiles = if (s != null && !s.raster) TextArt.tiles(blank, s, fonts.face(s.font)) else run(g.color, color), mask = g.mask?.let { run(it, gray) }, text = s, traces = l.traces?.moved(d.w, d.h, nw, nh, kotlin.math.sqrt(1f / Math.abs(det))) { x, y -> map(x / nw, y / nh).let { V(it.first * d.w, it.second * d.h) } }) }
         val saved = d.saved.map { s -> val m = Tex(d.w, d.h, Fmt.R8); whole(m, s.tiles[0]!!); draw(m, gray); m.release(); SavedSel(s.id, s.name, arrayOf(Tile.of(readPixels(gray, IRect(0, 0, nw, nh))))) }.filter { it.tiles[0] != null }
         color.release(); if (d.saved.isNotEmpty() || d.layers.any { it.mask != null }) gray.release()
         push(blank.copy(layers = layers, selection = null, saved = saved))
@@ -783,7 +800,7 @@ class Engine(private val app: Context) {
     }
     private fun respaced(d: Doc, sp: Space): Doc {
         val t = Tex(d.w, d.h, cf); val m = if (sp.p3) Gamut.SRGB_TO_P3 else Gamut.P3_TO_SRGB
-        val ls = d.layers.map { l -> if (l.material) return@map l; t.clear(); pass(Shaders.GAMUT, gpu[l.id]!!.color, gpu[l.id]!!.color, t, m, false); l.copy(tiles = Array(d.tileCount) { if (l.tiles[it] == null) null else Tile.of(readPixels(t, d.tileRect(it))) }, text = l.text?.let { it.copy(color = Gamut.convert(it.color, sp.p3)) }) }
+        val ls = d.layers.map { l -> if (l.material) return@map l; t.clear(); pass(Shaders.GAMUT, gpu[l.id]!!.color, gpu[l.id]!!.color, t, m, false); l.copy(tiles = Array(d.tileCount) { if (l.tiles[it] == null) null else Tile.of(readPixels(t, d.tileRect(it))) }, text = l.text?.let { it.copy(color = Gamut.convert(it.color, sp.p3)) }, traces = l.traces?.tinted { Gamut.convert(it, sp.p3) }) }
         t.release(); return d.copy(layers = ls, background = Gamut.convert(d.background, sp.p3), space = sp)
     }
 
@@ -820,7 +837,8 @@ class Engine(private val app: Context) {
             val t = if (s != null && !s.raster) TextArt.tiles(d, s, fonts.face(s.font)) else { move(l.tiles, if (c.depth == 16) Fmt.RGBA16F else Fmt.RGBA8, out, 0f)
                 if (out2 != null && !l.material) { pass(Shaders.GAMUT, out, out, out2, if (d.space.p3) Gamut.SRGB_TO_P3 else Gamut.P3_TO_SRGB, false); read(out2) } else read(out) }
             val m = l.mask?.let { x -> val g = Tex(d.w, d.h, Fmt.R8); move(x, Fmt.R8, g, 1f); read(g).also { g.release() } }
-            l.copy(tiles = t, mask = m, text = s) }
+            val k0 = l.traces?.moved(c.w, c.h, d.w, d.h, k) { x, y -> V((x - ox) / k, (y - oy) / k) }?.let { if (out2 != null && !l.material) it.tinted { q -> Gamut.convert(q, d.space.p3) } else it }
+            l.copy(tiles = t, mask = m, text = s, traces = k0) }
         out.release(); out2?.release(); return Clip(d.w, d.h, d.depth, d.space.p3, ls, c.groups)
     }
 
@@ -839,6 +857,12 @@ class Engine(private val app: Context) {
         /** Seconda punta di un pennello doppio: stesso percorso, timbri suoi. */
         val spec2 = spec?.let { s -> s.brush.dual?.let { StrokeSpec(it.grown(s.brush.secondWidth(s.diameter)), s.brush.secondWidth(s.diameter), s.color, s.seed xor 0x5A5A, s.pen, s.syms, s.extraSmooth, second = s.second, spin = s.spin, hand = s.hand) } }
         var builder2 = spec2?.let { StrokeBuilder(it) }; val dualMode = spec?.brush?.get(P.DUAL_MODE)?.let { Math.round(it) } ?: 0
+        /** Con che pennello si dipinge, da ricordare; nullo se non va ricordato. */
+        var ink: Ink? = null
+        /** Il colore di un riempimento. */
+        var fill = 0
+        /** Dove è passato un pennello bagnato, in quadretti. */
+        val wash = BitSet()
         /** Vero se alla fine il tratto è una forma, quindi ritoccabile. */
         var shaped = false
         val wetEdge = spec?.brush?.get(P.WET_EDGE) ?: 0f; val blend = if (mode == 1) Math.round(spec?.brush?.get(P.BLEND) ?: 0f) else 0
@@ -879,7 +903,7 @@ class Engine(private val app: Context) {
     @Volatile private var predicted: Pt? = null
     private var predRect = IRect.EMPTY
 
-    fun strokeBegin(tool: Tool, given: Brush, diameter: Float, opacity: Float, color: Int, pen: Boolean, smooth: Float, first: Pt, source: V? = null, second: Int = color, spin: Float = 0f) {
+    fun strokeBegin(tool: Tool, given: Brush, diameter: Float, opacity: Float, color: Int, pen: Boolean, smooth: Float, first: Pt, source: V? = null, second: Int = color, spin: Float = 0f, ink: Ink? = null) {
         moves.clear(); predicted = null; val brush = (if (pen) given else given.forFinger()).let { if (tool == Tool.SMUDGE) it.soaked() else it }.grown(diameter) // l'attacco è del colore: lo sfumino non ne mette
         post {
             val fx = filter?.paint == true
@@ -892,6 +916,7 @@ class Engine(private val app: Context) {
                 smudge = tool == Tool.SMUDGE; if (source != null) { cloneX = Math.round(source.x - first.x).toFloat(); cloneY = Math.round(source.y - first.y).toFloat(); if (stamp) from = V(cloneX, cloneY) }
                 if (wet) soak(smudge, brush)
             }
+            live!!.ink = ink.takeIf { tool == Tool.BRUSH && !fx }
             live!!.let { it.tip = it.mode != 3 && so == null && it.spec2 == null && brush.on(P.TAPER_LIVE) && brush[P.TAPER_OUT] > 0f }
             live!!.solid = so; so?.begin(if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8, live!!.spec2 != null, if (wet || stamp) gpu[l.id]!!.color else null, laid(live!!)); if (!clone && !fx) pair(live!!, l); twin(live!!); feed(first); schedule()
         }
@@ -942,7 +967,7 @@ class Engine(private val app: Context) {
         val (o, after) = again ?: return@post reply(cb, false); again = null
         if (busy() || doc !== after || undo.isEmpty()) return@post reply(cb, false)
         travel(undo, redo); redo.removeLast(); publish(false)
-        live = Live(o.spec, o.layerId, o.onMask, o.mode, o.opacity, o.alphaLock).apply { smudge = o.smudge; charge = o.charge; pull = o.pull; solid = o.solid; mateId = o.mateId; mateColor = o.mateColor; flat = o.flat }; twin(live!!)
+        live = Live(o.spec, o.layerId, o.onMask, o.mode, o.opacity, o.alphaLock).apply { smudge = o.smudge; charge = o.charge; pull = o.pull; solid = o.solid; mateId = o.mateId; mateColor = o.mateColor; flat = o.flat; ink = o.ink }; twin(live!!)
         o.solid?.begin(if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8, o.spec2 != null, if (o.mode == 3) gpu[o.layerId]!!.color else null, laid(o))
         reply(cb, true)
     }
@@ -962,7 +987,7 @@ class Engine(private val app: Context) {
         else stroke!!.clear(rect = s.area)
         if (s.spec2 != null) stroke2!!.clear(rect = s.area)
         if (s.solid != null && s.mode == 3) s.solid!!.begin(if (halfFloat) Fmt.RGBA16F else Fmt.RGBA8, s.spec2 != null, gpu[s.layerId]!!.color, laid(s))
-        invalidate(IRect(s.area.l / TILE * TILE, s.area.t / TILE * TILE, s.area.r + TILE, s.area.b + TILE)); s.touched.clear(); s.area = IRect.EMPTY
+        invalidate(IRect(s.area.l / TILE * TILE, s.area.t / TILE * TILE, s.area.r + TILE, s.area.b + TILE)); s.touched.clear(); s.wash.clear(); s.area = IRect.EMPTY
     }
 
     private fun feed(p: Pt) { live?.let { it.raw.add(p); it.builder!!.add(p); it.builder2?.add(p) } }
@@ -1054,7 +1079,7 @@ class Engine(private val app: Context) {
             val full = dabRect(dabs, i); val r = full.clip(w, h); val c = s.dabIndex % copies; val first = s.dabIndex < copies; s.dabIndex++
             while (s.carry.size < copies * 2) s.carry += Tex(res, res, fmt).apply { clear() }
             if (r.isEmpty) continue
-            if (flat) { s.mark(doc!!, r); invalidate(r) }
+            if (flat) { s.mark(doc!!, r); invalidate(r); if (s.ink != null) Traces.disc(s.wash, w, h, dabs.data[i * Dabs.STRIDE], dabs.data[i * Dabs.STRIDE + 1], dabs.data[i * Dabs.STRIDE + 2] * .85f) }
             System.arraycopy(dabs.data, i * Dabs.STRIDE, one, 0, Dabs.STRIDE); val blur = one[14] * one[14] * one[2] * .5f
             under.copyFrom(layer, if (blur > .3f) r.grow(ceil(blur).toInt() + 1).clip(w, h) else r)
             val a = s.carry[c * 2]; val z = s.carry[c * 2 + 1]
@@ -1116,6 +1141,7 @@ class Engine(private val app: Context) {
             f.mask!!.copyFrom(tmp!!, r); stroke!!.clear(rect = r); if (s.spec2 != null) stroke2!!.clear(rect = r)
             live = null; s.free(); invalidate(r); publish(false); return
         }
+        val traces = if (s.onMask) null else marked(d, s)
         if (s.mode != 3) {
             val t = tmp!!; t.bindFbo(); glDisable(GL_BLEND)
             val p = prog(Shaders.LAYER_FS).tex("uLayer", 0, g.color); layerUniforms(p, g, true, s)
@@ -1126,8 +1152,21 @@ class Engine(private val app: Context) {
         }
         if (s.spec2 != null) stroke2!!.clear(rect = r)
         live = null; s.free(); invalidate(r); frame(); if (!s.onMask) warnText(d.layers.first { it.id == s.layerId })
-        val new = capture(d, s.layerId, s.onMask, s.touched).let { if (s.mateId in gpu) capture(it, s.mateId, false, s.touched) else it }; s.before?.let { doc = it }; push(new, uploaded = true); again = if (s.shaped) s to doc!! else null
+        val new = capture(d, s.layerId, s.onMask, s.touched).let { n -> if (s.onMask || traces === d.layers.first { it.id == s.layerId }.traces) n else n.update(s.layerId) { it.copy(traces = traces) } }.let { if (s.mateId in gpu) capture(it, s.mateId, false, s.touched) else it }; s.before?.let { doc = it }; push(new, uploaded = true); again = if (s.shaped) s to doc!! else null
     }
+
+    /** Con che pennelli è dipinto il livello dopo [s]. Si chiama prima che il tratto si fonda col livello, perché è dal tratto che si vede dove passa. */
+    private fun marked(d: Doc, s: Live): Traces? { val was = d.layers.first { it.id == s.layerId }.traces; val c = Traces.CELL
+        if (s.mode == 3) { val ink = s.ink ?: return was // lo sfumino sposta il colore di altri pennelli: resta a loro
+            if (s.solid != null) return was ?: null; val gw = Traces.across(d.w); val on = d.selection?.raw()
+            fun hit(x: Int, y: Int) = if (s.wash[y * gw + x] && (on == null || (on[min(d.h - 1, y * c + c / 2) * d.w + min(d.w - 1, x * c + c / 2)].toInt() and 255) > 60)) 255 else 0
+            return Traces.after(was, d.w, d.h, IRect(s.area.l / c, s.area.t / c, (s.area.r + c - 1) / c, (s.area.b + c - 1) / c), ::hit, ::hit, Traces.Companion.Way.PAINT, ink) }
+        val way = if (s.mode == 1 && s.ink != null) Traces.Companion.Way.PAINT else if (s.mode == 1 && s.spec == null) Traces.Companion.Way.TINT else Traces.Companion.Way.WIPE
+        if (was == null && way != Traces.Companion.Way.PAINT || way == Traces.Companion.Way.WIPE && s.opacity < .9f) return was
+        val a = IRect(s.area.l / c, s.area.t / c, (s.area.r + c - 1) / c, (s.area.b + c - 1) / c); val t = Tex(a.w, a.h, Fmt.RGBA8); t.bindFbo(); glDisable(GL_BLEND)
+        rect(prog(Shaders.PASSED_FS).tex("uTex", 0, stroke).tex("uSel", 1, sel).i("uHasSel", sel != null).iv("uOff", a.l, a.t).i("uCell", c), IRect(0, 0, a.w, a.h), a.w, a.h)
+        val b = readPixels(t, IRect(0, 0, a.w, a.h)); t.release(); fun at(x: Int, y: Int) = ((y - a.t) * a.w + x - a.l) * 4
+        return Traces.after(was, d.w, d.h, a, { x, y -> b[at(x, y)].toInt() and 255 }, { x, y -> b[at(x, y) + 1].toInt() and 255 }, way, s.ink, s.fill) }
 
     // ==== riempimento ====
 
@@ -1145,7 +1184,7 @@ class Engine(private val app: Context) {
         if (locked(listOf(d.active))) return@post
         val ref = d.layers.firstOrNull { it.reference && !own } ?: d.active; fillAll = everywhere
         fillPixels = read8(gpu[ref.id]!!.color, IRect(0, 0, d.w, d.h)); fillAt = xi to yi; fillColor = color; fillOther = ref.id != d.activeId
-        live = Live(null, d.activeId, d.editMask, 1, 1f, d.active.alphaLock); pair(live!!, d.active); doFill(tolerance)
+        live = Live(null, d.activeId, d.editMask, 1, 1f, d.active.alphaLock); live!!.fill = color; pair(live!!, d.active); doFill(tolerance)
     }
 
     fun fillUpdate(tolerance: Float) = post { if (fillPixels != null && live != null) doFill(tolerance) }
@@ -1221,7 +1260,7 @@ class Engine(private val app: Context) {
         val src = if (all) Tex(d.w, d.h, cf).also { composite(area, it) } else gpu[d.activeId]!!.color
         val t = tmp!!; t.bindFbo(); glDisable(GL_BLEND)
         rect(prog(Shaders.CUT_FS).tex("uTex", 0, src).tex("uSel", 1, sel).i("uHasSel", sel != null).f("uKeep", 1f), area, d.w, d.h)
-        clipboard = Clip(d.w, d.h, d.depth, d.space.p3, listOf(Layer(1, tr("Da selezione"), Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) })))
+        clipboard = Clip(d.w, d.h, d.depth, d.space.p3, listOf(Layer(1, tr("Da selezione"), Array(d.tileCount) { Tile.of(readPixels(t, d.tileRect(it))) }, traces = if (all) tracesOf(d, d.layers.filter { !it.material }) else d.active.traces)))
         if (all) src.release()
         if (cut) fillWhole(0, 2)
     }
@@ -1341,11 +1380,19 @@ class Engine(private val app: Context) {
     /** Mette nel documento il contenuto staccato, com'è adesso. */
     private fun settle(d: Doc, affine: FloatArray?, from: List<Float>?, warn: Boolean): Doc {
         var n = d; val texts = if (affine != null && d.selection == null) over.keys.mapNotNull { id -> d.layers.first { it.id == id }.let { l -> l.text?.takeIf { it.view == from }?.let { l.id to it.mapped(affine) } } } else emptyList()
-        for ((id, o) in over) { val g = gpu[id]!!; g.color.copyFrom(o.color); n = capture(n, id, false, null); if (o.mask != null) { g.mask!!.copyFrom(o.mask!!); n = capture(n, id, true, null) } }
+        val drift = d.layers.filter { it.id in over && it.traces != null }.associate { it.id to drifted(d, it.traces!!) }
+        for ((id, o) in over) { val g = gpu[id]!!; g.color.copyFrom(o.color); n = capture(n, id, false, null); if (id in drift) n = n.update(id) { it.copy(traces = drift[id]) }; if (o.mask != null) { g.mask!!.copyFrom(o.mask!!); n = capture(n, id, true, null) } }
         if (warn) over.keys.filter { id -> texts.none { it.first == id } }.forEach { id -> warnText(d.layers.first { it.id == id }) }
         freeFloat(); n = n.copy(selection = null)
         for ((id, s) in texts) { if (s.raster) { n = n.update(id) { it.copy(text = s) }; continue }; n = n.update(id) { it.copy(text = s, tiles = textTiles(d, s)) }; n.layers.first { it.id == id }.tiles.forEachIndexed { i, t -> uploadTile(gpu[id]!!.color, d.tileRect(i), t) } }
         uploadSelection(n); return n }
+
+    /** I pennelli seguono ciò che si è spostato. Sul modello non si sa dove finiscono: lì si dimenticano. */
+    private fun drifted(d: Doc, m: Traces): Traces? { val on = d.selection?.raw(); val c = Traces.CELL; fun chosen(x: Int, y: Int) = on == null || (on[min(d.h - 1, y * c + c / 2) * d.w + min(d.w - 1, x * c + c / 2)].toInt() and 255) > 127
+        val mesh = floatMesh; val gw = Traces.across(d.w); val gh = Traces.across(d.h); if (floatNewLayer) return m; if (mesh == null && floatCam == null) return m
+        fun sheet(b: ByteArray) = Tex(gw, gh, Fmt.RGBA8).also { t -> val bb = ByteBuffer.allocateDirect(b.size); bb.put(b); bb.flip(); t.upload(0, 0, gw, gh, bb) }
+        val stay = m.image(d.w, d.h, ::chosen); if (floatCam != null) return m.fromImage(d.w, d.h, stay)
+        val out = sheet(stay); val go = sheet(m.image(d.w, d.h) { x, y -> !chosen(x, y) }); warp(out, go, mesh!!, 0, d.w, d.h); return m.fromImage(d.w, d.h, readPixels(out, IRect(0, 0, gw, gh))).also { out.release(); go.release() } }
 
     /** Rifà un passo intermedio di Trasforma. Le tele restano già a posto per il documento che restituisce. */
     private fun replay(s: Shift): Doc { val b = s.base; val cur = doc; doc = b; sync(cur, b); floatCam = null; floatNewLayer = false
@@ -1517,6 +1564,19 @@ class Engine(private val app: Context) {
         fun c(i: Int) = ((b[i].toInt() and 255) * 255 / a).coerceAtMost(255)
         reply(cb, (255 shl 24) or (c(0) shl 16) or (c(1) shl 8) or c(2))
     }
+
+    /** Cosa si sa di un tratto: [ink] è nullo se c'è qualcosa ma non si sa con che pennello è fatto. */
+    class Found(val ink: Ink?)
+    /** Con che pennello è dipinto il punto toccato, o il più vicino entro [reach] pixel; nullo se lì non c'è niente. Conta il livello più in alto che si vede. */
+    fun inkAt(x: Float, y: Float, reach: Int, layerOnly: Boolean, cb: (Found?) -> Unit) = post {
+        val d = doc ?: return@post reply(cb, null); val at = onCanvas(x, y) ?: return@post reply(cb, null); val xi = at.x.toInt(); val yi = at.y.toInt()
+        val r = IRect(xi - reach, yi - reach, xi + reach + 1, yi + reach + 1).clip(d.w, d.h); if (r.isEmpty) return@post reply(cb, null)
+        var best: Pair<Layer, Int>? = null; var far = Int.MAX_VALUE
+        for (l in if (layerOnly) listOf(d.active) else d.layers.asReversed()) { if (!d.shown(l) || l.opacity <= 0f || l.material != d.active.material) continue; val g = gpu[l.id] ?: continue
+            val p = read8(g.color, r); val m = if (l.maskOn) g.mask?.let { readPixels(it, r) } else null
+            for (i in 0 until r.w * r.h) { if ((p[i * 4 + 3].toInt() and 255) * (m?.let { it[i].toInt() and 255 } ?: 255) <= 12 * 255) continue; val dx = r.l + i % r.w - xi; val dy = r.t + i / r.w - yi; val k = dx * dx + dy * dy; if (k < far) { far = k; best = l to i } }
+            if (far <= 2) break }
+        reply(cb, best?.let { (l, i) -> Found(l.traces?.at(d.w, d.h, r.l + i % r.w, r.t + i / r.w)) }) }
 
     private fun colorSpace() = if (doc?.space?.p3 == true) ColorSpace.get(ColorSpace.Named.DISPLAY_P3) else SRGB
     private fun bitmap(t: Tex, w: Int = t.w, h: Int = t.h, cs: ColorSpace = colorSpace()): Bitmap {

@@ -263,6 +263,11 @@ void main(){ if(any(lessThan(vUv,vec2(0.)))||any(greaterThan(vUv,vec2(1.)))){ o=
   vec4 a=texture(uTex,u.xz),b=texture(uTex,u.yz),e=texture(uTex,u.xw),g=texture(uTex,u.yw); float sx=s.x/(s.x+s.y),sy=s.z/(s.z+s.w); o=mix(mix(g,e,sx),mix(b,a,sx),sy); return; }
  o=texture(uTex,vUv); }"""
 
+    /** Quanto un tratto copre ogni quadretto di uCell pixel, a partire da uOff: il punto più coperto e la media. */
+    const val PASSED_FS = HEAD + """
+uniform sampler2D uTex,uSel; uniform bool uHasSel; uniform ivec2 uOff; uniform int uCell; out vec4 o;
+void main(){ ivec2 q=(ivec2(gl_FragCoord.xy)+uOff)*uCell,z=textureSize(uTex,0); float m=0.,s=0.,n=0.; for(int y=0;y<uCell;y++)for(int x=0;x<uCell;x++){ ivec2 p=q+ivec2(x,y); if(p.x>=z.x||p.y>=z.y) continue; float a=texelFetch(uTex,p,0).a; if(uHasSel) a*=texelFetch(uSel,p,0).r; m=max(m,a); s+=a; n+=1.; } o=vec4(m,s/max(n,1.),0.,1.); }"""
+
     /** Separa il contenuto selezionato (uKeep=1) dal resto (uKeep=0). */
     const val CUT_FS = HEAD + """
 uniform sampler2D uTex,uSel; uniform bool uHasSel; uniform float uKeep; out vec4 o;

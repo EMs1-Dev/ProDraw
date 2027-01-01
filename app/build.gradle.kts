@@ -13,8 +13,8 @@ android {
         applicationId = "com.enricomika.prodraw"
         minSdk = 29
         targetSdk = 37
-        versionCode = 20
-        versionName = "0.20"
+        versionCode = 21
+        versionName = "0.21"
         testInstrumentationRunner = "com.enricomika.prodraw.ItalianRunner"
     }
     signingConfigs {

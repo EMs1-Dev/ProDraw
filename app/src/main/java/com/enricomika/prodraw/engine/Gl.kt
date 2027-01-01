@@ -119,6 +119,7 @@ class Program(vs: String, fs: String) {
     private fun loc(n: String) = locs.getOrPut(n) { glGetUniformLocation(id, n) }
     fun i(n: String, v: Int) = apply { glUniform1i(loc(n), v) }
     fun i(n: String, v: Boolean) = i(n, if (v) 1 else 0)
+    fun iv(n: String, a: Int, b: Int) = apply { glUniform2i(loc(n), a, b) }
     fun f(n: String, v: Float) = apply { glUniform1f(loc(n), v) }
     fun f(n: String, a: Float, b: Float) = apply { glUniform2f(loc(n), a, b) }
     fun f(n: String, a: Float, b: Float, c: Float) = apply { glUniform3f(loc(n), a, b, c) }

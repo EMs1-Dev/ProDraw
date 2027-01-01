@@ -56,6 +56,10 @@ msgstr "Cancel the current operation"
 msgid "Salva"
 msgstr "Save"
 
+#: Actions.kt ui/Panels.kt ui/Versions.kt
+msgid "Versioni del disegno"
+msgstr "Drawing versions"
+
 #: Actions.kt
 msgid "Strumenti"
 msgstr "Tools"
@@ -79,6 +83,10 @@ msgstr "Eyedropper"
 #: Actions.kt
 msgid "Colore precedente"
 msgstr "Previous color"
+
+#: Actions.kt
+msgid "Contagocce dei pennelli"
+msgstr "Brush eyedropper"
 
 #: Actions.kt
 msgid "Pennello più piccolo"
@@ -521,6 +529,26 @@ msgid "“%1” aveva già questo colore"
 msgstr "“%1” already had this color"
 
 #: Editor.kt
+msgid "Qui non c'è nessun tratto"
+msgstr "There's no stroke here"
+
+#: Editor.kt
+msgid "Non so con che pennello è fatto: lo ricordo solo per i tratti dati dalla versione 0.21 in poi"
+msgstr "No record of the brush used here: only strokes made since version 0.21 are remembered"
+
+#: Editor.kt
+msgid "Il pennello “%1” non c'è più: ho ripreso il colore"
+msgstr "The brush “%1” no longer exists: only the color was picked up"
+
+#: Editor.kt
+msgid "%1 · %2 px · %3%"
+msgstr "%1 · %2 px · %3%"
+
+#: Editor.kt
+msgid " · da allora l'hai ritoccato"
+msgstr " · edited since then"
+
+#: Editor.kt
 msgid "Qui non c'è nessun livello"
 msgstr "There's no layer here"
 
@@ -873,8 +901,48 @@ msgid "Questo disegno non c'è più"
 msgstr "This drawing no longer exists"
 
 #: Editor.kt
+msgid "Operazione non riuscita"
+msgstr "The operation didn't work"
+
+#: Editor.kt
+msgid "Versione “%1” salvata"
+msgstr "Version “%1” saved"
+
+#: Editor.kt
+msgid "Versione “%1” eliminata"
+msgstr "Version “%1” deleted"
+
+#: Editor.kt
+msgid "Torno a “%1”…"
+msgstr "Going back to “%1”…"
+
+#: Editor.kt
+msgid "Prima di tornare a “%1”"
+msgstr "Before going back to “%1”"
+
+#: Editor.kt
+msgid "Non riesco ad aprire la versione: %1"
+msgstr "Can't open the version: %1"
+
+#: Editor.kt
+msgid "il disegno è occupato"
+msgstr "the drawing is busy"
+
+#: Editor.kt
+msgid "Sei tornato a “%1”: Annulla per ripensarci"
+msgstr "You're back to “%1”: Undo if you change your mind"
+
+#: Editor.kt
 msgid "Apro il disegno…"
 msgstr "Opening the drawing…"
+
+#: Editor.kt
+msgid "Apro la versione…"
+msgstr "Opening the version…"
+
+#: Editor.kt
+msgid "la memoria della GPU non basta"
+msgstr "not enough GPU memory"
 
 #: Editor.kt
 msgid "Questo disegno è a 16 bit per canale e la GPU del dispositivo non li gestisce"
@@ -883,10 +951,6 @@ msgstr "This drawing has 16 bits per channel, which this device's GPU can't hand
 #: Editor.kt
 msgid "Non riesco ad aprire il disegno: %1"
 msgstr "The drawing can't be opened: %1"
-
-#: Editor.kt
-msgid "Operazione non riuscita"
-msgstr "The operation didn't work"
 
 #: Editor.kt ui/Gallery.kt
 msgid "Pila"
@@ -1094,32 +1158,16 @@ msgid "Annulla"
 msgstr "Cancel"
 
 #: WhatsNew.kt
-msgid "Testo: peso delle lettere, tutto maiuscolo, spazio fra due lettere e altezza sulla riga."
-msgstr "Text: letter weight, all caps, space between two letters and height on the line."
+msgid "Contagocce dei pennelli: tieni premuto un tratto e riprendi il pennello, la dimensione, l'opacità e il colore con cui è fatto. Si sceglie con “Pennello” nella barra del contagocce, e vale per i tratti dati da questa versione in poi."
+msgstr "Brush eyedropper: hold a stroke to pick up the brush, size, opacity and color it was made with. Choose “Brush” in the eyedropper bar; it works on strokes made from this version on."
 
 #: WhatsNew.kt
-msgid "Disturbo digitale ha quattro modi nuovi. Mezzetinte può stare sopra i colori del disegno, e Bagliore può bruciare le luci."
-msgstr "Glitch has four new modes. Halftone can sit over the colors of the artwork, and Bloom can burn the lights."
+msgid "Versioni del disegno: metti da parte un momento, per esempio “prima del colore”, e poi confrontalo con adesso spostando un cursore."
+msgstr "Drawing versions: set a moment aside, for example “before color”, then compare it with now by moving a slider."
 
 #: WhatsNew.kt
-msgid "Nuovo metodo di fusione Ombra: scurisce senza sporcare le tinte."
-msgstr "New Shade blend mode: it darkens without muddying the hues."
-
-#: WhatsNew.kt
-msgid "Una tela nuova si può misurare in centimetri, millimetri o pollici, e ogni disegno ha la sua qualità del time-lapse."
-msgstr "A new canvas can be measured in centimeters, millimeters or inches, and each drawing has its own time-lapse quality."
-
-#: WhatsNew.kt
-msgid "Modelli 3D: con Dipingi attraverso il pennello raggiunge la parte scelta anche dietro alle altre."
-msgstr "3D models: with Paint through, the brush reaches the chosen part even behind the others."
-
-#: WhatsNew.kt
-msgid "Galleria: due dita girano la miniatura di un disegno."
-msgstr "Gallery: two fingers rotate the thumbnail of a drawing."
-
-#: WhatsNew.kt
-msgid "GIF: una sola tavolozza per tutti i fotogrammi, e da quale opacità un punto è trasparente."
-msgstr "GIF: a single palette for all frames, and the opacity below which a pixel is transparent."
+msgid "A una versione puoi tornare, oppure aprirla come disegno a parte. Sono in Azioni, alla scheda Tela."
+msgstr "You can go back to a version, or open it as a separate drawing. They are in Actions, on the Canvas tab."
 
 #: brush/Brush.kt
 msgid "Come nelle preferenze"
@@ -3889,7 +3937,7 @@ msgstr "Move the set"
 msgid "Copia la raccolta"
 msgstr "Copy the set"
 
-#: ui/BrushPanel.kt ui/Gallery.kt ui/PaletteTab.kt ui/Panels.kt
+#: ui/BrushPanel.kt ui/Gallery.kt ui/PaletteTab.kt ui/Panels.kt ui/Versions.kt
 msgid "Rinomina"
 msgstr "Rename"
 
@@ -3933,7 +3981,7 @@ msgstr "Duplicate"
 msgid "Condividi"
 msgstr "Share"
 
-#: ui/BrushPanel.kt ui/Gallery.kt ui/Motion.kt ui/PaletteTab.kt ui/Panels.kt
+#: ui/BrushPanel.kt ui/Gallery.kt ui/Motion.kt ui/PaletteTab.kt ui/Panels.kt ui/Versions.kt
 msgid "Elimina"
 msgstr "Delete"
 
@@ -3953,7 +4001,7 @@ msgstr "Icon of “%1”"
 msgid "Nome della raccolta"
 msgstr "Set name"
 
-#: ui/BrushPanel.kt
+#: ui/BrushPanel.kt ui/Versions.kt
 msgid "Eliminare “%1”?"
 msgstr "Delete “%1”?"
 
@@ -4417,6 +4465,10 @@ msgstr "Copy all"
 msgid "Taglia e incolla"
 msgstr "Cut and paste"
 
+#: ui/EditorScreen.kt
+msgid "Nessun pennello"
+msgstr "No brush"
+
 #: ui/EditorScreen.kt ui/Extras.kt ui/Motion.kt ui/Panels.kt
 msgid "%1 px"
 msgstr "%1 px"
@@ -4868,6 +4920,14 @@ msgid "Spazio tra le lettere"
 msgstr "Letter spacing"
 
 #: ui/Extras.kt
+msgid "Togli i ritocchi alle lettere"
+msgstr "Remove letter adjustments"
+
+#: ui/Extras.kt
+msgid "Nel testo, metti il cursore fra due lettere per avvicinarle o allontanarle, oppure sceglile per alzarle o abbassarle."
+msgstr "In the text, put the cursor between two letters to move them closer or apart, or select some to raise or lower them."
+
+#: ui/Extras.kt
 msgid "Sposta e ridimensiona"
 msgstr "Move and resize"
 
@@ -4890,14 +4950,6 @@ msgstr "Space between “%1” and “%2”"
 #: ui/Extras.kt
 msgid "Altezza di “%1” sulla riga"
 msgstr "Height of “%1” on the line"
-
-#: ui/Extras.kt
-msgid "Togli i ritocchi alle lettere"
-msgstr "Remove letter adjustments"
-
-#: ui/Extras.kt
-msgid "Nel testo, metti il cursore fra due lettere per avvicinarle o allontanarle, oppure sceglile per alzarle o abbassarle."
-msgstr "In the text, put the cursor between two letters to move them closer or apart, or select some to raise or lower them."
 
 #: ui/Extras.kt
 msgid "Togli il carattere"
@@ -6710,6 +6762,10 @@ msgid "Ruota di 90°"
 msgstr "Rotate by 90°"
 
 #: ui/Panels.kt
+msgid "Metti da parte un momento, poi confrontalo o tornaci"
+msgstr "Set a moment aside, then compare it or go back to it"
+
+#: ui/Panels.kt
 msgid "Unisci tutti i livelli"
 msgstr "Merge all layers"
 
@@ -7282,6 +7338,82 @@ msgstr "And %1 more: type something more specific."
 msgid "%1, usata da %2"
 msgstr "%1, used by %2"
 
+#: ui/Versions.kt
+msgid "Salva questa versione"
+msgstr "Save this version"
+
+#: ui/Versions.kt
+msgid "Tocca + per mettere da parte il disegno com'è adesso, per esempio “prima del colore”. Poi continui, e quando vuoi confronti i due momenti, torni indietro o apri quella versione come disegno a parte."
+msgstr "Tap + to set the drawing aside as it is now, for example “before color”. Then carry on, and whenever you like compare the two moments, go back, or open that version as a separate drawing."
+
+#: ui/Versions.kt
+msgid "Nascondi i comandi"
+msgstr "Hide the commands"
+
+#: ui/Versions.kt
+msgid "Mostra i comandi"
+msgstr "Show the commands"
+
+#: ui/Versions.kt
+msgid "Confronta con adesso"
+msgstr "Compare with now"
+
+#: ui/Versions.kt
+msgid "Le due immagini una sull'altra, con un cursore in mezzo"
+msgstr "The two images on top of each other, with a slider between them"
+
+#: ui/Versions.kt
+msgid "Torna a questa versione"
+msgstr "Go back to this version"
+
+#: ui/Versions.kt
+msgid "Quello che c'è adesso resta tra le versioni"
+msgstr "What you have now stays among the versions"
+
+#: ui/Versions.kt
+msgid "Apri come disegno a parte"
+msgstr "Open as a separate drawing"
+
+#: ui/Versions.kt
+msgid "Questo resta com'è"
+msgstr "This one stays as it is"
+
+#: ui/Versions.kt
+msgid "I livelli rimasti uguali non occupano altro spazio. Le versioni stanno nel disegno, e lo seguono nel cloud."
+msgstr "Layers that haven't changed take no extra space. Versions live inside the drawing and follow it to the cloud."
+
+#: ui/Versions.kt
+msgid "Nome della versione"
+msgstr "Version name"
+
+#: ui/Versions.kt ui/Welcome.kt
+msgid "Versione %1"
+msgstr "Version %1"
+
+#: ui/Versions.kt
+msgid "Il disegno di adesso non cambia. La versione non si potrà recuperare."
+msgstr "The current drawing doesn't change. The version can't be recovered."
+
+#: ui/Versions.kt
+msgid "Cursore del confronto"
+msgstr "Comparison slider"
+
+#: ui/Versions.kt
+msgid "%1% di “%2”"
+msgstr "%1% of “%2”"
+
+#: ui/Versions.kt
+msgid "Adesso"
+msgstr "Now"
+
+#: ui/Versions.kt
+msgid "Chiudi il confronto"
+msgstr "Close the comparison"
+
+#: ui/Versions.kt
+msgid "Torna a “%1”"
+msgstr "Go back to “%1”"
+
 #: ui/Welcome.kt
 msgid "Ti diamo il benvenuto in ProDraw"
 msgstr "Welcome to ProDraw"
@@ -7397,10 +7529,6 @@ msgstr "open them as new drawings"
 #: ui/Welcome.kt
 msgid "Nessuna app può aprire il collegamento"
 msgstr "No app can open the link"
-
-#: ui/Welcome.kt
-msgid "Versione %1"
-msgstr "Version %1"
 
 #: ui/Welcome.kt
 msgid "App per disegnare, dipingere, animare e colorare modelli 3D. I disegni restano sul dispositivo, a meno che tu non scelga un tuo server dove copiarli: niente account, pubblicità o statistiche."

@@ -18,13 +18,14 @@
 
 ProDraw is a drawing app for tablets and phones: editable brushes that respond to pen pressure and tilt, layers, animation, 3D painting and color management. It is free, has no ads and no tracking, and is open source. It speaks English and Italian.
 
-Version 0.20 is a trial version: keep a copy of important drawings, by exporting them or with the cloud backup.
+Version 0.21 is a trial version: keep a copy of important drawings, by exporting them or with the cloud backup.
 
 ## Features
-- **Brushes** that can be edited in every detail and tried while you edit them, with pressure curves and tilt for each effect, dual tips, wet paint that mixes and drags on the canvas, and textures from your photos. They are kept in libraries and sets you can reorder and share, with a trash to recover them from
+- **Brushes** that can be edited in every detail and tried while you edit them, with pressure curves and tilt for each effect, dual tips, wet paint that mixes and drags on the canvas, and textures from your photos. They are kept in libraries and sets you can reorder and share, with a trash to recover them from. Hold a stroke to pick up the brush it was made with
 - **Pen**: preview of the tip under the hovering pen, palm rejection, stabilization, automatic shapes
 - **Color**: main and secondary, disc, harmonies, palettes with color names, sRGB, Display P3 and CMYK, 8 or 16 bits per channel
 - **Layers** with groups, masks, clipping and blend modes; selections, text you can tune letter by letter, crop, adjustments, liquify
+- **Versions** of a drawing, to compare with a slider, go back to, or open separately
 - **Transform** with two fingers, by typing measures, or by snapping to the other layers, with steps you can undo even later
 - **Animation** (from a video too), pages for comics and notebooks, time-lapse, guides and symmetry
 - **3D models** to paint part by part (color, metal, roughness), with lights, environments, animations and augmented reality

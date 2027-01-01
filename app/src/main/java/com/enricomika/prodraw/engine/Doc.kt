@@ -129,6 +129,8 @@ data class Layer(
     val material: Boolean = false,
     /** I tratti su questo livello seguono le guide, se il tratto assistito è acceso. */
     val assist: Boolean = true,
+    /** Con quali pennelli è stato dipinto; nullo se non si sa. */
+    val traces: Traces? = null,
 ) {
     override fun equals(other: Any?) = this === other
     override fun hashCode() = System.identityHashCode(this)
