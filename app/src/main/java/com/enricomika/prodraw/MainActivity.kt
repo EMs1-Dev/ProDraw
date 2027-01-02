@@ -131,7 +131,8 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         // Dalla tela ai pulsanti e ritorno: lì Tab e le frecce scorrono i comandi, qui sono scorciatoie.
         if (code == KeyEvent.KEYCODE_F6 && e.repeatCount == 0) { if (panes.hasFocus()) sheet.requestFocus() else panes.requestFocus(View.FOCUS_FORWARD); return true }
-        if (ed.openId != null && ed.busy == null) {
+        // Componendo le pillole la tela è ferma: i tasti servono a passare da un comando all'altro.
+        if (ed.composing != null) { if (code == KeyEvent.KEYCODE_ESCAPE) { ed.composed(false); return true } } else if (ed.openId != null && ed.busy == null) {
             if (code == KeyEvent.KEYCODE_SPACE) { ed.panning = true; return true }
             val v = when (code) { KeyEvent.KEYCODE_VOLUME_UP -> Gesture.VOL_UP; KeyEvent.KEYCODE_VOLUME_DOWN -> Gesture.VOL_DOWN; else -> null }?.let { ed.gestures[it] }
             if (v != null && v != Act.NONE) { if (e.repeatCount == 0 || v == Act.UNDO || v == Act.REDO) ed.run(v); return true }

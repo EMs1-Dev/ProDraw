@@ -565,6 +565,7 @@ fun LangPicker() { val c = LocalContext.current; var cur by remember(com.enricom
 @Composable
 fun PrefsTab(ed: Editor) { val p = ed.prefs
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ed.openId != null) MenuRow(Icons.Pill, tr("Componi le pillole"), tr("Scegli quali comandi contengono e dove stanno")) { ed.compose() }
         LangPicker()
         Label(tr("Il dito disegna")); Chips(FingerMode.entries, p.finger, { it.label }) { ed.prefs = p.copy(finger = it, penSeen = if (it == FingerMode.AUTO) false else p.penSeen) }
         Text(tr("Automatico: dopo il primo uso della penna le dita servono solo per i gesti, così il palmo non lascia segni."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim)
@@ -595,7 +596,7 @@ fun PrefsTab(ed: Editor) { val p = ed.prefs
         if (p.ringDraw || ed.ring(p.hover) > 0) { SwitchRow(tr("Punta dentro il contorno"), p.ringFill, tr("Sotto la penna sospesa si vede già il segno che lascerebbe: forma, colore e opacità")) { ed.prefs = p.copy(ringFill = it) }
             PillSlider(tr("Pressione stimata"), p.ringPress, .05f, 1f) { ed.prefs = ed.prefs.copy(ringPress = it) }
             Text(tr("Il contorno è largo come il tratto a quella pressione. Conta solo con i pennelli che cambiano premendo."), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
-        SwitchRow(tr("Barra laterale a destra"), p.sideRight) { ed.prefs = p.copy(sideRight = it) }
+        SwitchRow(tr("Barra laterale a destra"), p.sideRight) { ed.sideTo(it) }
         SwitchRow(tr("Interfaccia chiara"), p.light) { ed.prefs = p.copy(light = it) }
         SwitchRow(tr("Tela sullo schermo esterno"), p.project, tr("Con un monitor o una TV collegati, lì si vede il disegno intero senza menu")) { ed.prefs = p.copy(project = it) }
         Label(tr("Firma e autore")); SignRow(ed); AuthorCard(ed, faceOf(ed, ed.myPhoto), ed.author, tr("Il tuo nome, per i disegni nuovi"), { ed.authorIs(it) }, mine = false) { ed.photoIs(it) }

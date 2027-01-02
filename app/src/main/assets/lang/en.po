@@ -20,11 +20,11 @@ msgstr "Shift + "
 msgid "Modifica"
 msgstr "Edit"
 
-#: Actions.kt ui/Access.kt ui/EditorScreen.kt
+#: Actions.kt Decks.kt ui/Access.kt ui/Pills.kt
 msgid "Annulla"
 msgstr "Undo"
 
-#: Actions.kt ui/Access.kt ui/EditorScreen.kt
+#: Actions.kt Decks.kt ui/Access.kt ui/Pills.kt
 msgid "Ripeti"
 msgstr "Redo"
 
@@ -64,19 +64,19 @@ msgstr "Drawing versions"
 msgid "Strumenti"
 msgstr "Tools"
 
-#: Actions.kt Editor.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt Editor.kt ui/EditorScreen.kt ui/Panels.kt
 msgid "Pennello"
 msgstr "Brush"
 
-#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt ui/Panels.kt
 msgid "Sfumino"
 msgstr "Smudge"
 
-#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt ui/Panels.kt
 msgid "Gomma"
 msgstr "Eraser"
 
-#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt ui/Panels.kt ui/Pills.kt
 msgid "Contagocce"
 msgstr "Eyedropper"
 
@@ -104,11 +104,11 @@ msgstr "Less opacity"
 msgid "Più opacità"
 msgstr "More opacity"
 
-#: Actions.kt ui/EditorScreen.kt
+#: Actions.kt Decks.kt ui/Pills.kt
 msgid "Selezione"
 msgstr "Selection"
 
-#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt ui/EditorScreen.kt ui/Panels.kt ui/Pills.kt
 msgid "Trasforma"
 msgstr "Transform"
 
@@ -124,7 +124,7 @@ msgstr "Deselect"
 msgid "Inverti la selezione"
 msgstr "Invert selection"
 
-#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt ui/Panels.kt ui/Pills.kt
 msgid "Livelli"
 msgstr "Layers"
 
@@ -160,6 +160,10 @@ msgstr "Fit to screen"
 msgid "Nascondi l'interfaccia"
 msgstr "Hide the interface"
 
+#: Actions.kt
+msgid "Disposizione successiva"
+msgstr "Next layout"
+
 #: Actions.kt ui/Panels.kt
 msgid "Finestra di riferimento"
 msgstr "Reference window"
@@ -172,11 +176,11 @@ msgstr "Panels"
 msgid "Colori"
 msgstr "Colors"
 
-#: Actions.kt Editor.kt ui/BrushPanel.kt ui/Welcome.kt
+#: Actions.kt Editor.kt ui/BrushPanel.kt ui/Composer.kt ui/Welcome.kt
 msgid "Pennelli"
 msgstr "Brushes"
 
-#: Actions.kt ui/EditorScreen.kt ui/Panels.kt
+#: Actions.kt Decks.kt ui/Panels.kt ui/Pills.kt
 msgid "Menu rapido"
 msgstr "Quick menu"
 
@@ -224,9 +228,13 @@ msgstr "Next quick menu"
 msgid "Scegli un livello toccando"
 msgstr "Pick a layer by tapping"
 
-#: Actions.kt ui/EditorScreen.kt
+#: Actions.kt ui/Pills.kt
 msgid "Riprendi l'ultima selezione"
 msgstr "Restore last selection"
+
+#: Actions.kt ui/Composer.kt ui/Panels.kt ui/Pills.kt
+msgid "Componi le pillole"
+msgstr "Arrange the pills"
 
 #: Actions.kt
 msgid "Tocco con un dito (quando disegna la penna)"
@@ -351,6 +359,78 @@ msgstr "Move the device slowly to find a table or the floor"
 #: ArActivity.kt
 msgid "Ho perso la posizione: inquadra di nuovo la superficie"
 msgstr "Position lost: point at the surface again"
+
+#: Decks.kt
+msgid "In alto a sinistra"
+msgstr "Top left"
+
+#: Decks.kt
+msgid "In alto al centro"
+msgstr "Top center"
+
+#: Decks.kt
+msgid "In alto a destra"
+msgstr "Top right"
+
+#: Decks.kt
+msgid "Sul lato sinistro"
+msgstr "On the left side"
+
+#: Decks.kt
+msgid "Sul lato destro"
+msgstr "On the right side"
+
+#: Decks.kt
+msgid "In basso a sinistra"
+msgstr "Bottom left"
+
+#: Decks.kt
+msgid "In basso al centro"
+msgstr "Bottom center"
+
+#: Decks.kt
+msgid "In basso a destra"
+msgstr "Bottom right"
+
+#: Decks.kt ui/Extras.kt ui/Pills.kt
+msgid "Galleria"
+msgstr "Gallery"
+
+#: Decks.kt ui/Panels.kt ui/Pills.kt
+msgid "Azioni"
+msgstr "Actions"
+
+#: Decks.kt ui/Panels.kt ui/Pills.kt
+msgid "Regolazioni"
+msgstr "Adjustments"
+
+#: Decks.kt engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt ui/EditorScreen.kt ui/Panels.kt ui/Pills.kt
+msgid "Colore"
+msgstr "Color"
+
+#: Decks.kt engine/Filters.kt ui/Extras.kt ui/Pills.kt
+msgid "Dimensione"
+msgstr "Size"
+
+#: Decks.kt ui/Panels.kt ui/Pills.kt
+msgid "Opacità"
+msgstr "Opacity"
+
+#: Decks.kt
+msgid "Completa"
+msgstr "Complete"
+
+#: Decks.kt brush/Brush.kt
+msgid "Schizzo"
+msgstr "Sketch"
+
+#: Decks.kt brush/Brush.kt
+msgid "Inchiostro"
+msgstr "Ink"
+
+#: Decks.kt brush/Brush.kt
+msgid "Pittura"
+msgstr "Painting"
 
 #: Editor.kt
 msgid "Senza titolo"
@@ -659,6 +739,18 @@ msgstr "Twelve quick menus is the maximum"
 #: Editor.kt
 msgid "Menu %1"
 msgstr "Menu %1"
+
+#: Editor.kt
+msgid "Pillole: %1"
+msgstr "Pills: %1"
+
+#: Editor.kt
+msgid "C'è una disposizione sola: aggiungine altre componendo le pillole"
+msgstr "There is only one layout: add others while arranging the pills"
+
+#: Editor.kt
+msgid "%1 disposizioni sono il massimo"
+msgstr "%1 layouts is the maximum"
 
 #: Editor.kt
 msgid "Sotto non c'è nessun livello"
@@ -1152,22 +1244,18 @@ msgstr "Saved to "
 msgid "memoria non disponibile"
 msgstr "storage not available"
 
-#: MainActivity.kt ui/BrushPanel.kt ui/CloudTab.kt ui/Extras.kt ui/Gallery.kt ui/Motion.kt ui/Panels.kt
+#: MainActivity.kt ui/BrushPanel.kt ui/CloudTab.kt ui/Composer.kt ui/Extras.kt ui/Gallery.kt ui/Motion.kt ui/Panels.kt
 msgctxt "finestra"
 msgid "Annulla"
 msgstr "Cancel"
 
 #: WhatsNew.kt
-msgid "Contagocce dei pennelli: tieni premuto un tratto e riprendi il pennello, la dimensione, l'opacità e il colore con cui è fatto. Si sceglie con “Pennello” nella barra del contagocce, e vale per i tratti dati da questa versione in poi."
-msgstr "Brush eyedropper: hold a stroke to pick up the brush, size, opacity and color it was made with. Choose “Brush” in the eyedropper bar; it works on strokes made from this version on."
+msgid "Pillole componibili: trascina i comandi da una pillola all'altra, aggiungine di nuovi, anche i tuoi pennelli preferiti, e sposta ogni pillola sul bordo che preferisci. Si comincia tenendo premuto Azioni, oppure dalle Preferenze."
+msgstr "Pills you arrange yourself: drag commands from one pill to another, add new ones, your favorite brushes included, and move each pill to the edge you prefer. To start, hold Actions or open Preferences."
 
 #: WhatsNew.kt
-msgid "Versioni del disegno: metti da parte un momento, per esempio “prima del colore”, e poi confrontalo con adesso spostando un cursore."
-msgstr "Drawing versions: set a moment aside, for example “before color”, then compare it with now by moving a slider."
-
-#: WhatsNew.kt
-msgid "A una versione puoi tornare, oppure aprirla come disegno a parte. Sono in Azioni, alla scheda Tela."
-msgstr "You can go back to a version, or open it as a separate drawing. They are in Actions, on the Canvas tab."
+msgid "Più disposizioni, per esempio una per lo schizzo, una per l'inchiostro e una per la pittura. Passi dall'una all'altra con il comando “Disposizione successiva”, da un gesto, dal menu rapido o da una pillola."
+msgstr "More than one layout, for example for sketching, inking and painting. Switch between them with the “Next layout” command, from a gesture, the quick menu or a pill."
 
 #: brush/Brush.kt
 msgid "Come nelle preferenze"
@@ -2102,20 +2190,8 @@ msgid "Luce al neon"
 msgstr "Neon light"
 
 #: brush/Brush.kt
-msgid "Schizzo"
-msgstr "Sketch"
-
-#: brush/Brush.kt
-msgid "Inchiostro"
-msgstr "Ink"
-
-#: brush/Brush.kt
 msgid "Calligrafia"
 msgstr "Calligraphy"
-
-#: brush/Brush.kt
-msgid "Pittura"
-msgstr "Painting"
 
 #: brush/Brush.kt
 msgid "Acquerello"
@@ -2284,10 +2360,6 @@ msgstr "Hue"
 #: engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt
 msgid "Saturazione"
 msgstr "Saturation"
-
-#: engine/Doc.kt engine/Filters.kt ui/ColorPanel.kt ui/EditorScreen.kt ui/Panels.kt
-msgid "Colore"
-msgstr "Color"
 
 #: engine/Doc.kt
 msgid "Ombra"
@@ -2577,11 +2649,7 @@ msgstr "Divergence"
 msgid "Fluidifica"
 msgstr "Liquify"
 
-#: engine/Filters.kt ui/EditorScreen.kt ui/Extras.kt
-msgid "Dimensione"
-msgstr "Size"
-
-#: engine/Filters.kt ui/EditorScreen.kt
+#: engine/Filters.kt ui/Pills.kt
 msgid "Forza"
 msgstr "Strength"
 
@@ -4401,37 +4469,102 @@ msgstr "Triadic"
 msgid "Tetrade"
 msgstr "Tetradic"
 
+#: ui/Composer.kt
+msgid "Il pulsante delle azioni non si può togliere: serve a tornare qui"
+msgstr "The Actions button can't be removed: it's the way back here"
+
+#: ui/Composer.kt
+msgid "Posto libero: %1"
+msgstr "Free spot: %1"
+
+#: ui/Composer.kt
+msgid "Pillola"
+msgstr "Pill"
+
+#: ui/Composer.kt
+msgid "Pennello eliminato"
+msgstr "Deleted brush"
+
+#: ui/Composer.kt
+msgid "Sposta la pillola: %1"
+msgstr "Move the pill: %1"
+
+#: ui/Composer.kt
+msgid "Dove va la pillola?"
+msgstr "Where should the pill go?"
+
+#: ui/Composer.kt ui/PaletteTab.kt
+msgid "Sposta prima"
+msgstr "Move earlier"
+
+#: ui/Composer.kt ui/PaletteTab.kt
+msgid "Sposta dopo"
+msgstr "Move later"
+
+#: ui/Composer.kt
+msgid "Porta in un'altra pillola"
+msgstr "Move to another pill"
+
+#: ui/Composer.kt
+msgid "Togli dalla pillola"
+msgstr "Remove from the pill"
+
+#: ui/Composer.kt
+msgid "Rinomina la disposizione"
+msgstr "Rename the layout"
+
+#: ui/Composer.kt
+msgid "Elimina la disposizione"
+msgstr "Delete the layout"
+
+#: ui/Composer.kt
+msgid "Trascina i comandi dove li vuoi, o toccali per scegliere. Dalla maniglia si sposta la pillola intera."
+msgstr "Drag the commands where you want them, or tap them to choose. Use the handle to move a whole pill."
+
+#: ui/Composer.kt
+msgid "Lascia qui per toglierlo"
+msgstr "Drop here to remove it"
+
+#: ui/Composer.kt
+msgid "Nuova disposizione"
+msgstr "New layout"
+
+#: ui/Composer.kt
+msgid "Da dove parte?"
+msgstr "What does it start from?"
+
+#: ui/Composer.kt
+msgid "Copia di questa"
+msgstr "A copy of this one"
+
+#: ui/Composer.kt
+msgid "Comandi"
+msgstr "Commands"
+
+#: ui/Composer.kt
+msgid "Sono già tutti nelle pillole."
+msgstr "They are all in the pills already."
+
+#: ui/Composer.kt
+msgid "Dove metti “%1”?"
+msgstr "Where should “%1” go?"
+
+#: ui/Composer.kt
+msgid "Torna alla disposizione di partenza"
+msgstr "Go back to the starting layout"
+
+#: ui/Composer.kt
+msgid "Nome della disposizione"
+msgstr "Layout name"
+
+#: ui/Composer.kt ui/EditorScreen.kt ui/Extras.kt
+msgctxt "pulsante"
+msgid "Fine"
+msgstr "Done"
+
 #: ui/EditorScreen.kt
 msgid "Mostra l'interfaccia"
 msgstr "Show the interface"
-
-#: ui/EditorScreen.kt ui/Extras.kt
-msgid "Galleria"
-msgstr "Gallery"
-
-#: ui/EditorScreen.kt ui/Panels.kt
-msgid "Azioni"
-msgstr "Actions"
-
-#: ui/EditorScreen.kt ui/Panels.kt
-msgid "Regolazioni"
-msgstr "Adjustments"
-
-#: ui/EditorScreen.kt
-msgid "Usa qui il pennello di adesso"
-msgstr "Use the current brush here"
-
-#: ui/EditorScreen.kt
-msgid "Togli questa tacca"
-msgstr "Remove this notch"
-
-#: ui/EditorScreen.kt
-msgid "Memorizza questa misura"
-msgstr "Store this size"
-
-#: ui/EditorScreen.kt ui/Panels.kt
-msgid "Opacità"
-msgstr "Opacity"
 
 #: ui/EditorScreen.kt
 msgid "Chiudi il contagocce"
@@ -4466,16 +4599,20 @@ msgid "Taglia e incolla"
 msgstr "Cut and paste"
 
 #: ui/EditorScreen.kt
+msgid "Togli questa tacca"
+msgstr "Remove this notch"
+
+#: ui/EditorScreen.kt
+msgid "Memorizza questa misura"
+msgstr "Store this size"
+
+#: ui/EditorScreen.kt
 msgid "Nessun pennello"
 msgstr "No brush"
 
 #: ui/EditorScreen.kt ui/Extras.kt ui/Motion.kt ui/Panels.kt
 msgid "%1 px"
 msgstr "%1 px"
-
-#: ui/EditorScreen.kt ui/Extras.kt
-msgid "Torna al colore precedente"
-msgstr "Back to the previous color"
 
 #: ui/EditorScreen.kt
 msgid "Annulla le modifiche"
@@ -4845,11 +4982,6 @@ msgstr "Resize the drawing too"
 msgid "Tiene le proporzioni e ricalcola i pixel"
 msgstr "Keeps the proportions and resamples the pixels"
 
-#: ui/EditorScreen.kt ui/Extras.kt
-msgctxt "pulsante"
-msgid "Fine"
-msgstr "Done"
-
 #: ui/EditorScreen.kt
 msgctxt "campionamento"
 msgid "Lineare"
@@ -5042,6 +5174,10 @@ msgstr "Drag the color onto the canvas"
 #: ui/Extras.kt
 msgid "Tieni premuto il colore"
 msgstr "Hold the color"
+
+#: ui/Extras.kt ui/Pills.kt
+msgid "Torna al colore precedente"
+msgstr "Back to the previous color"
 
 #: ui/Extras.kt
 msgid "Scorri un livello verso destra"
@@ -6142,14 +6278,6 @@ msgid "Altro su questo colore"
 msgstr "More about this color"
 
 #: ui/PaletteTab.kt
-msgid "Sposta prima"
-msgstr "Move before"
-
-#: ui/PaletteTab.kt
-msgid "Sposta dopo"
-msgstr "Move after"
-
-#: ui/PaletteTab.kt
 msgid "Sostituisci con il colore attuale"
 msgstr "Replace with the current color"
 
@@ -6969,6 +7097,10 @@ msgstr "Language"
 msgid "Come il dispositivo"
 msgstr "Same as the device"
 
+#: ui/Panels.kt
+msgid "Scegli quali comandi contengono e dove stanno"
+msgstr "Choose which commands they hold and where they sit"
+
 #: ui/Panels.kt ui/Welcome.kt
 msgid "Il dito disegna"
 msgstr "Draw with a finger"
@@ -7177,6 +7309,10 @@ msgstr "Gestures"
 #: ui/Panels.kt ui/Welcome.kt
 msgid "Tastiera"
 msgstr "Keyboard"
+
+#: ui/Pills.kt
+msgid "Usa qui il pennello di adesso"
+msgstr "Use the current brush here"
 
 #: ui/Pressure.kt
 msgid "Curva"

@@ -2,11 +2,10 @@ package com.enricomika.prodraw
 
 /** Le novità della versione installata: si vedono una volta dopo l'aggiornamento, e poi dalle informazioni. A ogni versione cambiano insieme al CHANGELOG. */
 object WhatsNew {
-    const val VERSION = "0.21"
+    const val VERSION = "0.22"
     val news get() = listOf(
-        tr("Contagocce dei pennelli: tieni premuto un tratto e riprendi il pennello, la dimensione, l'opacità e il colore con cui è fatto. Si sceglie con “Pennello” nella barra del contagocce, e vale per i tratti dati da questa versione in poi."),
-        tr("Versioni del disegno: metti da parte un momento, per esempio “prima del colore”, e poi confrontalo con adesso spostando un cursore."),
-        tr("A una versione puoi tornare, oppure aprirla come disegno a parte. Sono in Azioni, alla scheda Tela."),
+        tr("Pillole componibili: trascina i comandi da una pillola all'altra, aggiungine di nuovi, anche i tuoi pennelli preferiti, e sposta ogni pillola sul bordo che preferisci. Si comincia tenendo premuto Azioni, oppure dalle Preferenze."),
+        tr("Più disposizioni, per esempio una per lo schizzo, una per l'inchiostro e una per la pittura. Passi dall'una all'altra con il comando “Disposizione successiva”, da un gesto, dal menu rapido o da una pillola."),
     )
     val fixes get() = emptyList<String>()
 

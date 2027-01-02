@@ -4,6 +4,7 @@ import android.content.Context
 import com.enricomika.prodraw.tr
 import com.enricomika.prodraw.Act
 import com.enricomika.prodraw.Gesture
+import com.enricomika.prodraw.Deck
 import com.enricomika.prodraw.Quick
 import com.enricomika.prodraw.brush.Brush
 import com.enricomika.prodraw.brush.Defaults
@@ -239,6 +240,9 @@ class Settings(ctx: Context) {
         set(v) = sp.edit().putString("quicks", JSONArray().apply { v.forEach { q -> put(JSONObject().put("n", q.name).put("a", q.acts.joinToString("|") { it.name })) } }.toString()).apply()
     private fun acts(s: String?) = s?.split("|")?.map { n -> Act.entries.firstOrNull { it.name == n } ?: Act.NONE }?.takeIf { it.size == 6 }
     /** Quello in uso. */
+    /** Le disposizioni delle pillole. */
+    var decks: List<Deck> get() = Deck.read(sp.getString("decks", null)) ?: listOf(Deck(Deck.Kind.WHOLE.label)); set(v) = sp.edit().putString("decks", Deck.write(v)).apply()
+    var deckNow: Int get() = sp.getInt("deckNow", 0); set(v) = sp.edit().putInt("deckNow", v).apply()
     var quickNow: Int get() = sp.getInt("quickNow", 0); set(v) = sp.edit().putInt("quickNow", v).apply()
 
     /** Sfumature disegnate a mano per la mappa sfumatura. */

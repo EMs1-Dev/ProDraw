@@ -2,6 +2,16 @@
 
 What's new in every version of ProDraw. The section of the published version becomes the text of the GitHub release.
 
+## 0.22 - 2027-01-02
+
+### Added
+- **Pills you arrange yourself**: drag commands from one pill to another, take out the ones you don't need, and add new ones, such as “New layer”, “Flip canvas” or your favorite brushes. Each pill can sit on any edge or corner of the screen, and the size and opacity sliders work lying down too. To start, hold the Actions button or open Actions › Preferences › Arrange the pills. Everything can also be done by tapping, without dragging.
+- **Layouts**: keep more than one arrangement, for example for sketching, inking and painting. Each can start from a ready-made one or from a copy, and remembers wide and narrow screens separately. The “Next layout” command switches between them from a gesture, the quick menu, a pill or the keyboard (D).
+
+### Changed
+- Panels open on the side of the pill that calls them.
+- Several commands have an icon of their own instead of sharing one.
+
 ## 0.21 - 2027-01-01
 
 ### Added

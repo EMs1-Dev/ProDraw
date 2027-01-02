@@ -699,10 +699,32 @@ class Editor(app: Application) : AndroidViewModel(app) {
     fun dropQuick() { if (quicks.size < 2) return; val i = quickNow; quicks = quicks.filterIndexed { k, _ -> k != i }; settings.quicks = quicks; chooseQuick(i.coerceAtMost(quicks.size - 1)) }
     /** Dove è aperto il menu rapido, sullo schermo. */
     var quickAt by mutableStateOf<V?>(null)
+
+    // ---- pillole: cosa contengono e dove stanno ----
+    var decks by mutableStateOf(settings.decks); private set
+    var deckNow by mutableStateOf(settings.deckNow.coerceIn(0, decks.size - 1)); private set
+    /** Com'erano le disposizioni quando si è cominciato a comporle; nullo se non si sta facendo. */
+    var composing by mutableStateOf<Pair<List<Deck>, Int>?>(null); private set
+    fun pills(wide: Boolean): Pills = decks[deckNow].pills(wide, prefs.sideRight)
+    fun setPills(wide: Boolean, p: Pills?) = keepDeck(decks[deckNow].with(wide, p))
+    private fun keepDeck(d: Deck) { decks = decks.mapIndexed { k, v -> if (k == deckNow) d else v }; settings.decks = decks }
+    fun chooseDeck(i: Int, say: Boolean = false) { deckNow = i.mod(decks.size); settings.deckNow = deckNow; if (say) message = if (decks.size > 1) tr("Pillole: %1", decks[deckNow].name) else tr("C'è una disposizione sola: aggiungine altre componendo le pillole") }
+    fun renameDeck(n: String) = keepDeck(decks[deckNow].copy(name = n))
+    /** Aggiunge una disposizione e ci passa. Senza [kind] parte da una copia di quella di adesso. */
+    fun addDeck(kind: Deck.Kind?) { if (decks.size >= Deck.MOST) { message = tr("%1 disposizioni sono il massimo", Deck.MOST); return }; val want = kind?.label ?: tr("%1 copia", decks[deckNow].name); var n = want; var k = 2; while (decks.any { it.name == n }) n = "$want ${k++}"
+        decks = decks + (if (kind == null) decks[deckNow].copy(name = n) else Deck.of(n, kind, prefs.sideRight)); settings.decks = decks; chooseDeck(decks.size - 1) }
+    fun dropDeck() { if (decks.size < 2) return; val i = deckNow; decks = decks.filterIndexed { k, _ -> k != i }; settings.decks = decks; chooseDeck(i.coerceAtMost(decks.size - 1)) }
+    fun compose() { if (openId == null || composing != null) return; leaveMode(); picking = false; finding = false; fullscreen = false; panel = null; quickAt = null; message = null; composing = decks to deckNow }
+    /** Ogni spostamento vale subito: qui si chiude, oppure si torna a com'era. */
+    fun composed(keep: Boolean) { composing?.let { (d, i) -> if (!keep) { decks = d; settings.decks = d; chooseDeck(i) } }; composing = null }
+    /** La barra laterale dall'altra parte, in tutte le disposizioni. */
+    fun sideTo(right: Boolean) { if (right == prefs.sideRight) return; prefs = prefs.copy(sideRight = right); decks = decks.map { it.flipped() }; settings.decks = decks }
+    /** Un pennello preferito dalla sua pillola: si dipinge con quello, da qualunque strumento si arrivi. */
+    fun takeOwn(b: Brush) { if (tool != Tool.BRUSH || mode != Mode.DRAW && !painting) switchTool(Tool.BRUSH); panel = null; if (cfg.brush != b.id) chooseBrush(b) }
     private var lastBrush: String? = null
 
     /** [direct]: il gesto è un tocco sulla tela, e [at] il punto che si voleva indicare. */
-    fun run(a: Act, at: V? = null, direct: Boolean = false) {
+    fun run(a: Act, at: V? = null, direct: Boolean = false) { if (composing != null) return
         fun toggle(p: Panel) { panel = if (panel == p) null else p }
         when (a) {
             Act.NONE -> {}; Act.QUICK -> { panel = null; quickAt = if (quickAt == null) at ?: V(screen.first / 2f, screen.second / 2f) else null }
@@ -715,7 +737,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
             Act.ALPHA_LOCK -> { leaveMode(); engine.edit { d -> message(if (d.active.alphaLock) tr("Alfa sbloccato") else tr("Alfa bloccato")); d.update(d.activeId) { it.copy(alphaLock = !it.alphaLock) } } }
             Act.CLEAR -> engine.clearLayer(); Act.CLIPBOARD -> showClipboard(); Act.COPY -> { engine.copy(false); message = tr("Copiato") }; Act.CUT -> engine.copy(true); Act.PASTE -> { leaveMode(); engine.paste() }
             Act.SELECT -> startSelect(); Act.DESELECT -> engine.selectNone(); Act.RESELECT -> reselect(); Act.FIND_LAYER -> { leaveMode(); panel = null; picking = false; if (direct && at != null) findLayer(at) else finding = !finding } Act.TRANSFORM -> startTransform(); Act.FIT -> fitView(); Act.MIRROR -> if (keepsShape()) { leaveMode(); engine.flipCanvas(true) }
-            Act.FULLSCREEN -> fullscreen = !fullscreen; Act.REFERENCE -> showReference(!reference); Act.SAVE -> save { message = tr("Salvato") }; Act.RECOLOR -> startRecolor(); Act.PHOTO -> { panel = null; takePhoto(false) }
+            Act.FULLSCREEN -> fullscreen = !fullscreen; Act.REFERENCE -> showReference(!reference); Act.SAVE -> save { message = tr("Salvato") }; Act.RECOLOR -> startRecolor(); Act.PHOTO -> { panel = null; takePhoto(false) }; Act.NEXT_DECK -> chooseDeck(deckNow + 1, true); Act.COMPOSE -> compose()
             Act.NEXT_QUICK -> { chooseQuick(quickNow + 1); panel = null; quickAt = at ?: V(screen.first / 2f, screen.second / 2f) }
         }
     }
@@ -725,7 +747,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
 
     /** Chiude ciò che è aperto, una cosa alla volta. Falso se non c'era niente da chiudere. */
     fun back(leave: Boolean): Boolean { when {
-        lapseOpen -> lapseOpen = false; quickAt != null -> quickAt = null; panel == Panel.STUDIO -> endStudio(false); panel != null -> shutPanel(); fullscreen -> fullscreen = false; filling -> fillEnd(false); layerChoice != null -> layerChoice = null; finding -> finding = false; picking -> picking = false
+        lapseOpen -> lapseOpen = false; composing != null -> composed(true); quickAt != null -> quickAt = null; panel == Panel.STUDIO -> endStudio(false); panel != null -> shutPanel(); fullscreen -> fullscreen = false; filling -> fillEnd(false); layerChoice != null -> layerChoice = null; finding -> finding = false; picking -> picking = false
         mode == Mode.TRANSFORM -> endTransform(false); mode == Mode.FILTER -> endFilter(false); mode == Mode.CROP -> endCrop(false); mode == Mode.SHAPE -> endShape(false); mode == Mode.COMPARE -> { endCompare(); panel = Panel.VERSIONS }; mode != Mode.DRAW -> leaveMode(); leave -> close(); else -> return false }; return true }
     fun confirm() { if (mode == Mode.CROP) endCrop(true) else if (mode != Mode.DRAW || filling) leaveMode() }
 
@@ -1345,7 +1367,7 @@ class Editor(app: Application) : AndroidViewModel(app) {
     init { viewModelScope.launch { var n = 0; cloud.state.collect { if (it.changes != n) { n = it.changes; if (listed) refresh() } } }; cloud.wake() }
 
     private fun openDoc(id: String, d: Doc, g: Guide, name: String, isNew: Boolean, st: Stats = Stats(created = System.currentTimeMillis(), author = settings.author), model: Mesh? = null, then: () -> Unit = {}) {
-        stop(); lapseOpen = false; store.hold(id); openId = id; stats = st; lastTouch = 0; drawn = null; quickAt = null; textId = null; shape = null; fxPaint = false; versions = emptyList(); comparing = null; reference = false; refLive = true; refCanvas = null; refImage = null
+        stop(); lapseOpen = false; composing = null; store.hold(id); openId = id; stats = st; lastTouch = 0; drawn = null; quickAt = null; textId = null; shape = null; fxPaint = false; versions = emptyList(); comparing = null; reference = false; refLive = true; refCanvas = null; refImage = null
         viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.reference(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && b != null) { refImage = b; refLive = false } }
         portrait = null; if (isNew && myPhoto.isNotEmpty()) portrait(myPhoto) else viewModelScope.launch { val b = withContext(Dispatchers.IO) { store.face(id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }; if (openId == id && portrait == null) portrait = b }
         title = name; guide = g; mode = Mode.DRAW; panel = null; fullscreen = false; box = null; filter = null; draft = emptyList(); picked = emptySet(); applySpace(d.space)

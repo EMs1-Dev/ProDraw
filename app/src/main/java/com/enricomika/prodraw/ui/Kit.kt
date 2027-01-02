@@ -54,6 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -180,6 +183,15 @@ object Icons {
     val Lean = i("M3,20h18", "M5,20L16,4", "M12,20a7,7 0 0 0 -3,-5.8")
     /** Un cursore spinto da una freccia: il valore dipende da altro. */
     val Drive = i("M3,17h18", "M9,14v6", "M9,3v7", "M6,7.5L9,10.5L12,7.5")
+    /** Contagocce e pennellata. */
+    val DropBrush = i("M12,4l4,4", "M14,6l-7.500,7.500l-2.500,3l3,-2.500L15.500,7.500", "M13,5l1.800,-1.800a1.700,1.700 0 0 1 2.400,2.400L15.400,7.400", "M4,20.500c4,-2.500 6,1.500 9,0s4,-1.500 7,-0.500")
+    val Unselect = i("M12,5c4.600,0 7.500,2.800 7.500,7s-2.900,7 -7.500,7S4.500,16.200 4.500,12S7.400,5 12,5z", "M4,4l16,16")
+    val Pills = i("M6.500,4.500h11a2.800,2.800 0 0 1 0,5.600h-11a2.800,2.800 0 0 1 0,-5.600z", "M12,14h5.500a2.800,2.800 0 0 1 0,5.600h-5.500", "M3.500,16.800h6.500", "M7.500,14.300l2.500,2.500l-2.500,2.500")
+    /** Dimensione e opacità, quando non sono cursori. */
+    val Width = i("M5,8.500a1,1 0 1 0 0.010,0z", "M15,5.500a5,5 0 1 0 0.010,0z")
+    val Fade = i("M12,4a8,8 0 1 0 0.010,0z", "M12,4v16", "M15,7v0.100", "M15,12v0.100", "M15,17v0.100", "M18,9.500v0.100", "M18,14.500v0.100")
+    /** Una pillola con i suoi comandi. */
+    val Pill = i("M7.500,7.500h9a4.500,4.500 0 0 1 0,9h-9a4.500,4.500 0 0 1 0,-9z", "M8,12v0.100", "M12,12v0.100", "M16,12v0.100")
     val Curve = i("M4,20C12,20 12,4 20,4", "M4,4v16h16")
     val Quick = i("M12,9.500a2.500,2.500 0 1 0 0.010,0z", "M12,3v2.500", "M12,18.500V21", "M4.300,7.500l2.100,1.250", "M17.600,15.250l2.100,1.250", "M4.300,16.500l2.100,-1.250", "M17.600,8.750l2.100,-1.250")
     val Search = i("M10.500,5a5.500,5.500 0 1 0 0.010,0z", "M14.600,14.600L20,20")
@@ -282,27 +294,33 @@ fun PillSlider(label: String, value: Float, min: Float, max: Float, modifier: Mo
 
 fun pretty(v: Float, min: Float, max: Float): String = if (max - min <= 6f) "${Math.round(v * 100)}%" else "${Math.round(v)}"
 
-/** Cursore verticale della barra laterale. Spostandosi di lato mentre si trascina il passo diventa più fine. */
+/** Cursore di una pillola, lungo [long]: in piedi sui lati, sdraiato con [flat]. Allontanandosi mentre si trascina il passo diventa più fine. [where] riceve il suo posto nella finestra. */
 @Composable
-fun SideSlider(label: String, value: Float, height: Dp, onDrag: (Boolean) -> Unit, marks: List<Float> = emptyList(), onChange: (Float) -> Unit) {
-    val s = skin; val cb by rememberUpdatedState(onChange); val dr by rememberUpdatedState(onDrag); val v by rememberUpdatedState(value); val ms by rememberUpdatedState(marks)
-    Box(Modifier.width(44.dp).height(height).hoverName(label).adjustable(label, "${Math.round(value * 100)}%", value, 0f, 1f, {}, onChange).padding(vertical = 4.dp, horizontal = 7.dp).clip(CircleShape).background(s.raised).then(if (s.strong) Modifier.border(1.dp, s.line, CircleShape) else Modifier).pointerInput(Unit) {
+fun SideSlider(label: String, value: Float, long: Dp, onDrag: (Boolean) -> Unit, marks: List<Float> = emptyList(), flat: Boolean = false, where: (androidx.compose.ui.geometry.Rect) -> Unit = {}, onChange: (Float) -> Unit) {
+    val s = skin; val cb by rememberUpdatedState(onChange); val dr by rememberUpdatedState(onDrag); val v by rememberUpdatedState(value); val ms by rememberUpdatedState(marks); val put by rememberUpdatedState(where)
+    Box(Modifier.size(if (flat) long else 44.dp, if (flat) 44.dp else long).onGloballyPositioned { put(it.boundsInRoot()) }.hoverName(label).adjustable(label, "${Math.round(value * 100)}%", value, 0f, 1f, {}, onChange).padding(if (flat) 7.dp else 4.dp).padding(horizontal = if (flat) 0.dp else 3.dp).clip(CircleShape).background(s.raised).then(if (s.strong) Modifier.border(1.dp, s.line, CircleShape) else Modifier).pointerInput(flat) {
+        // Lungo il cursore, da zero in su, e di traverso.
+        fun along(o: Offset) = if (flat) o.x else size.height - o.y
+        fun across(o: Offset) = if (flat) o.y else o.x
         awaitEachGesture {
-            val d = awaitFirstDown(); d.consume(); var y = d.position.y; var cur = v; dr(true); var moved = false
+            val full = if (flat) size.width else size.height; val thick = if (flat) size.height else size.width
+            val d = awaitFirstDown(); d.consume(); var y = along(d.position); var cur = v; dr(true); var moved = false
             while (true) {
-                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; val at = along(c.position)
                 // Un tocco vicino a una tacca ci porta il cursore.
-                if (!c.pressed) { if (!moved) ms.minByOrNull { abs((1 - it) * size.height - c.position.y) }?.let { if (abs((1 - it) * size.height - c.position.y) < 14.dp.toPx()) cb(it) }; break }
-                if (!moved && abs(c.position.y - d.position.y) < 4.dp.toPx()) continue; moved = true
-                val side = (abs(c.position.x - d.position.x) - size.width).coerceAtLeast(0f); val fine = 1f / (1f + side / (28.dp.toPx()))
-                cur = (cur - (c.position.y - y) / size.height * fine).coerceIn(0f, 1f); y = c.position.y; cb(cur); c.consume()
+                if (!c.pressed) { if (!moved) ms.minByOrNull { abs(it * full - at) }?.let { if (abs(it * full - at) < 14.dp.toPx()) cb(it) }; break }
+                if (!moved && abs(at - along(d.position)) < 4.dp.toPx()) continue; moved = true
+                val side = (abs(across(c.position) - across(d.position)) - thick).coerceAtLeast(0f); val fine = 1f / (1f + side / (28.dp.toPx()))
+                cur = (cur + (at - y) / full * fine).coerceIn(0f, 1f); y = at; cb(cur); c.consume()
             }
             dr(false)
         }
-    }, Alignment.BottomCenter) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceIn(.02f, 1f)).background(s.accent.copy(alpha = .42f)))
-        for (m in marks) Box(Modifier.fillMaxHeight(m.coerceIn(.02f, 1f)).fillMaxWidth()) { Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp).background(s.accent)) }
-        Box(Modifier.fillMaxHeight(value.coerceIn(.06f, 1f)).fillMaxWidth()) { Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(14.dp, 4.dp).clip(CircleShape).background(s.text)) }
+    }, if (flat) Alignment.CenterStart else Alignment.BottomCenter) {
+        fun upTo(f: Float) = if (flat) Modifier.fillMaxHeight().fillMaxWidth(f) else Modifier.fillMaxWidth().fillMaxHeight(f)
+        val end = if (flat) Alignment.CenterEnd else Alignment.TopCenter
+        Box(upTo(value.coerceIn(.02f, 1f)).background(s.accent.copy(alpha = .42f)))
+        for (m in marks) Box(upTo(m.coerceIn(.02f, 1f))) { Box(Modifier.align(end).then(if (flat) Modifier.fillMaxHeight().width(2.dp) else Modifier.fillMaxWidth().height(2.dp)).background(s.accent)) }
+        Box(upTo(value.coerceIn(.06f, 1f))) { Box(Modifier.align(end).padding(top = if (flat) 0.dp else 5.dp, end = if (flat) 5.dp else 0.dp).size(if (flat) 4.dp else 14.dp, if (flat) 14.dp else 4.dp).clip(CircleShape).background(s.text)) }
     }
 }
 

@@ -10,7 +10,7 @@ enum class Act(val raw: String) {
     ERASER("Pennello o gomma"), LAST_BRUSH("Pennello precedente"), BRUSHES("Pennelli"), COLORS("Colori"), LAYERS("Livelli"),
     NEW_LAYER("Nuovo livello"), DUPLICATE("Duplica il livello"), MERGE_DOWN("Unisci giù"), ALPHA_LOCK("Blocca alfa"), CLEAR("Svuota il livello"),
     CLIPBOARD("Pannello copia e incolla"), COPY("Copia"), CUT("Taglia"), PASTE("Incolla"), SELECT("Selezione"), DESELECT("Deseleziona"), TRANSFORM("Trasforma"),
-    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto"), NEXT_QUICK("Menu rapido successivo"), FIND_LAYER("Scegli un livello toccando"), RESELECT("Riprendi l'ultima selezione"), PICK_BRUSH("Contagocce dei pennelli"), VERSIONS("Versioni del disegno");
+    FIT("Adatta allo schermo"), MIRROR("Specchia la tela"), FULLSCREEN("Nascondi l'interfaccia"), REFERENCE("Finestra di riferimento"), SAVE("Salva"), RECOLOR("Ricolora toccando"), PHOTO("Scatta una foto"), NEXT_QUICK("Menu rapido successivo"), FIND_LAYER("Scegli un livello toccando"), RESELECT("Riprendi l'ultima selezione"), PICK_BRUSH("Contagocce dei pennelli"), VERSIONS("Versioni del disegno"), NEXT_DECK("Disposizione successiva"), COMPOSE("Componi le pillole");
     val label get() = tr(raw)
 
     companion object { val quickDefaults = listOf(NEW_LAYER, MIRROR, COPY, PASTE, CLEAR, MERGE_DOWN) }
@@ -67,7 +67,7 @@ class Key(private val set: String, private val raw: String, val code: Int, val c
             Key(tr("Selezione"), tr("Seleziona tutto"), KeyEvent.KEYCODE_A, true) { it.engine.selectAll() }, Key(tr("Selezione"), tr("Deseleziona"), KeyEvent.KEYCODE_D, true) { it.run(Act.DESELECT) }, Key(tr("Selezione"), tr("Inverti la selezione"), KeyEvent.KEYCODE_I, true, true) { it.engine.selectInvert() },
             Key(tr("Livelli"), tr("Nuovo livello"), KeyEvent.KEYCODE_N, true, true) { it.run(Act.NEW_LAYER) }, Key(tr("Livelli"), tr("Duplica il livello"), KeyEvent.KEYCODE_J, true) { it.run(Act.DUPLICATE) }, Key(tr("Livelli"), tr("Unisci giù"), KeyEvent.KEYCODE_E, true) { it.run(Act.MERGE_DOWN) },
             Key(tr("Vista"), tr("Ingrandisci"), KeyEvent.KEYCODE_EQUALS) { it.zoom(1.25f) }, Key(tr("Vista"), tr("Riduci"), KeyEvent.KEYCODE_MINUS) { it.zoom(.8f) }, Key(tr("Vista"), tr("Adatta allo schermo"), KeyEvent.KEYCODE_0) { it.fitView() },
-            Key(tr("Vista"), tr("Nascondi l'interfaccia"), KeyEvent.KEYCODE_TAB) { it.run(Act.FULLSCREEN) }, Key(tr("Vista"), tr("Finestra di riferimento"), KeyEvent.KEYCODE_F) { it.run(Act.REFERENCE) },
+            Key(tr("Vista"), tr("Nascondi l'interfaccia"), KeyEvent.KEYCODE_TAB) { it.run(Act.FULLSCREEN) }, Key(tr("Vista"), tr("Disposizione successiva"), KeyEvent.KEYCODE_D) { it.run(Act.NEXT_DECK) }, Key(tr("Vista"), tr("Finestra di riferimento"), KeyEvent.KEYCODE_F) { it.run(Act.REFERENCE) },
             Key(tr("Pannelli"), tr("Livelli"), KeyEvent.KEYCODE_L) { it.run(Act.LAYERS) }, Key(tr("Pannelli"), tr("Colori"), KeyEvent.KEYCODE_C) { it.run(Act.COLORS) }, Key(tr("Pannelli"), tr("Pennelli"), KeyEvent.KEYCODE_P) { it.run(Act.BRUSHES) }, Key(tr("Pannelli"), tr("Menu rapido"), KeyEvent.KEYCODE_Q) { it.run(Act.QUICK) },
         )
 

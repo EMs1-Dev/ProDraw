@@ -110,61 +110,30 @@ fun EditorScreen(ed: Editor, onExport: (Format, Boolean) -> Unit, share: (java.i
 private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share: (java.io.File, String) -> Unit) {
     val paint = LocalPaint.current
     val st by ed.engine.state.collectAsState()
-    var sizing by remember { mutableStateOf(false) }
-    // Quale cursore laterale si è appena toccato: accanto compare il pulsante per memorizzare la misura.
-    var note by remember { mutableStateOf<Boolean?>(null) }; LaunchedEffect(note, sizing, ed.marksOf(true), ed.marksOf(false)) { if (note != null && !sizing) { kotlinx.coroutines.delay(4000); note = null } }
+    // Quale cursore si è appena toccato: accanto compare il pulsante per memorizzare la misura.
+    val gauge = remember { Gauge() }; LaunchedEffect(gauge.note, gauge.sizing, ed.marksOf(true), ed.marksOf(false)) { if (gauge.note != null && !gauge.sizing) { kotlinx.coroutines.delay(4000); gauge.note = null } }
 
     BackHandler { ed.back(true) }
     LaunchedEffect(ed.drawn) { if (ed.drawn != null) { kotlinx.coroutines.delay(7000); ed.drawn = null } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) { val area = constraints
-        Overlay(ed, sizing, st.doc); if (ed.mode == Mode.COMPARE) CompareLine(ed)
+        Overlay(ed, gauge.sizing, st.doc); if (ed.mode == Mode.COMPARE) CompareLine(ed)
         // Dai pixel e non da maxWidth: così segue anche un cambio di densità a finestra invariata.
-        val dens = androidx.compose.ui.platform.LocalDensity.current; val wide = with(dens) { constraints.maxWidth.toDp() } >= 620.dp; val h = with(dens) { constraints.maxHeight.toDp() }
+        val dens = androidx.compose.ui.platform.LocalDensity.current; val wide = with(dens) { constraints.maxWidth.toDp() } >= 620.dp; val w = with(dens) { constraints.maxWidth.toDp() }; val h = with(dens) { constraints.maxHeight.toDp() }
+        // Le disposizioni cambiano dove stanno i comandi: barre, pannelli e avvisi si regolano su quella in uso.
+        val pills = ed.pills(wide); val low = pills.keys.any { it.bottom }; val high = pills.keys.any { it.top }
         if (ed.fullscreen) { Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) { PillRow { PillButton(Icons.Fit, tr("Mostra l'interfaccia"), size = 36.dp) { ed.fullscreen = false } } }; return@BoxWithConstraints }
         // Sparita, l'interfaccia resta composta ma lontana: così torna subito e non prende tocchi.
         val veil = androidx.compose.animation.core.animateFloatAsState(if (ed.tucked) 0f else 1f, label = "interfaccia"); val tuck = Modifier.fillMaxSize().graphicsLayer { alpha = veil.value; translationX = if (veil.value < .01f) 1e5f else 0f }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
             val animated = st.doc?.framed == true
             Box(tuck) {
-            // Pillola delle azioni sull'immagine
-            PillRow(Modifier.align(if (wide) Alignment.TopStart else Alignment.TopCenter)) {
-                PillButton(Icons.Gallery, tr("Galleria")) { ed.close() }
-                PillButton(Icons.Actions, tr("Azioni"), ed.panel == Panel.ACTIONS) { ed.panel = if (ed.panel == Panel.ACTIONS) null else Panel.ACTIONS }
-                PillButton(Icons.Adjust, tr("Regolazioni"), ed.panel == Panel.ADJUST || ed.mode == Mode.FILTER) { ed.panel = if (ed.panel == Panel.ADJUST) null else Panel.ADJUST }
-                PillButton(Icons.Select, tr("Selezione"), ed.mode == Mode.SELECT, tint = if (st.doc?.selection != null) skin.accent else null, onLong = { ed.haptic(); ed.reselect() }, longLabel = tr("Riprendi l'ultima selezione")) { ed.startSelect() }
-                PillButton(Icons.Transform, tr("Trasforma"), ed.mode == Mode.TRANSFORM) { ed.startTransform() }
-            }
-            // Pillola degli strumenti
-            PillRow(Modifier.align(if (wide) Alignment.TopEnd else Alignment.BottomCenter)) {
-                val drawing = ed.mode == Mode.DRAW || ed.painting
-                PillButton(Icons.Brush, tr("Pennello"), drawing && ed.tool == Tool.BRUSH, onLong = { ed.carryBrush(Tool.BRUSH) }, longLabel = tr("Usa qui il pennello di adesso")) { ed.pickTool(Tool.BRUSH) }
-                PillButton(Icons.Smudge, tr("Sfumino"), drawing && ed.tool == Tool.SMUDGE, onLong = { ed.carryBrush(Tool.SMUDGE) }, longLabel = tr("Usa qui il pennello di adesso")) { ed.pickTool(Tool.SMUDGE) }
-                PillButton(Icons.Eraser, tr("Gomma"), drawing && ed.tool == Tool.ERASER, onLong = { ed.carryBrush(Tool.ERASER) }, longLabel = tr("Usa qui il pennello di adesso")) { ed.pickTool(Tool.ERASER) }
-                PillButton(Icons.Layers, tr("Livelli"), ed.panel == Panel.LAYERS) { ed.panel = if (ed.panel == Panel.LAYERS) null else Panel.LAYERS }
-                ColorButton(ed)
-            }
-            // Pillola laterale: dimensione, contagocce, opacità, annulla e ripeti
-            val more = h > 400.dp; val sl = ((h - (if (wide) 330.dp else 420.dp) - (if (more) 46.dp else 0.dp)) / 2).coerceIn(64.dp, if (wide) 170.dp else 120.dp)
-            // Con la tastiera aperta non c'è posto: finirebbe sopra le altre pillole.
-            val typing = WindowInsets.ime.getBottom(dens) > 0
-            val side = if (ed.prefs.sideRight) Alignment.CenterEnd else Alignment.CenterStart
-            note?.takeIf { h > 330.dp && !typing }?.let { size -> val all = sl * 2 + 46.dp * (if (more) 4 else 3) + 10.dp; val y = if (size) sl / 2 + 5.dp - all / 2 else sl * 1.5f + 53.dp - all / 2; val has = ed.markHere(size) != null
-                PillRow(Modifier.align(side).offset(y = y).padding(horizontal = 62.dp)) { Text(measure(ed, size), Modifier.padding(start = 12.dp, end = 6.dp), fontSize = 14.sp)
-                    PillButton(if (has) Icons.Minus else Icons.Plus, if (has) tr("Togli questa tacca") else tr("Memorizza questa misura"), !has, size = 36.dp) { ed.toggleMark(size) } } }
-            // Nel ritaglio non serve, e su un telefono coprirebbe le maniglie.
-            if (h > 330.dp && !typing && ed.mode != Mode.CROP && ed.mode != Mode.COMPARE) PillColumn(Modifier.align(side).systemGestureExclusion()) {
-                val c = ed.cfg
-                SideSlider(tr("Dimensione"), c.size, sl, { sizing = it; if (it) note = true }, ed.marksOf(true)) { ed.setCfg(ed.tool, ed.cfg.copy(size = it)) }
-                PillButton(Icons.Dropper, tr("Contagocce"), ed.picking) { ed.picking = !ed.picking }
-                SideSlider(if (ed.tool == Tool.SMUDGE) tr("Forza") else tr("Opacità"), c.opacity, sl, { sizing = it; if (it) note = false }, ed.marksOf(false)) { ed.setCfg(ed.tool, ed.cfg.copy(opacity = it.coerceAtLeast(.01f))) }
-                PillButton(Icons.Undo, tr("Annulla"), enabled = if (ed.mode == Mode.TRANSFORM) ed.boxUndo else st.canUndo) { ed.undo() }
-                PillButton(Icons.Redo, tr("Ripeti"), enabled = if (ed.mode == Mode.TRANSFORM) ed.boxRedo else st.canRedo) { ed.redo() }
-                if (more) PillButton(Icons.Quick, tr("Menu rapido"), ed.quickAt != null) { ed.run(com.enricomika.prodraw.Act.QUICK) }
-            }
-            FingerPill(ed, wide, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() }, if (ed.mode == Mode.TRANSFORM) ed.boxUndo else st.canUndo, if (ed.mode == Mode.TRANSFORM) ed.boxRedo else st.canRedo)
+            // Con la tastiera aperta di lato non c'è posto; nel ritaglio coprirebbe le maniglie.
+            val sides = h > 330.dp && ed.mode != Mode.CROP && ed.mode != Mode.COMPARE
+            if (ed.composing != null) Composer(ed, pills, wide) else DrawingPills(ed, st, if (WindowInsets.ime.getBottom(dens) > 0) pills.filterKeys { !it.side } else pills, wide, w, h, sides, gauge)
+            if (ed.composing == null) FingerPill(ed, !low, area.maxWidth - with(dens) { 24.dp.roundToPx() }, area.maxHeight - with(dens) { 24.dp.roundToPx() }, if (ed.mode == Mode.TRANSFORM) ed.boxUndo else st.canUndo, if (ed.mode == Mode.TRANSFORM) ed.boxRedo else st.canRedo)
             // Barra della modalità in corso, e sotto i fotogrammi
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 66.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            if (ed.composing == null) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) 66.dp else 0.dp).widthIn(max = 720.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 when { ed.filling -> FillBar(ed)
                     ed.picking || ed.loupe != null -> PillRow { PillButton(Icons.Dropper, tr("Chiudi il contagocce"), ed.picking, size = 38.dp) { ed.picking = false }; Chips(listOf(false, true), ed.pickInk, { if (it) tr("Pennello") else tr("Colore") }) { ed.pickWhat(it) } }
                     else -> {} }
@@ -185,9 +154,10 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             // Pannelli
             // Posto e misure dipendono dal pannello, non da quello aperto: chi si sta chiudendo resta dov'è mentre svanisce.
             LaunchedEffect(wide, ed.prefs.colorFree) { ed.tintSees = !wide && !ed.prefs.colorFree }
-            for (p in Panel.entries) { val left = p == Panel.ACTIONS || p == Panel.ADJUST || p == Panel.VERSIONS; val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else if (p == Panel.COLOR) maxOf(h * .62f, minOf(h - 130.dp, 680.dp)) else h * .62f // il disco dei colori deve starci intero
-                val m = if (wide) Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = 64.dp).width(broad(if (p == Panel.BRUSHES || p == Panel.STUDIO) 400.dp else 340.dp).coerceAtMost(with(dens) { (area.maxWidth * .46f).toDp() })).heightIn(max = h - 110.dp)
-                    else Modifier.align(if (left) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (left) 64.dp else 0.dp, bottom = if (left) 0.dp else 64.dp).fillMaxWidth().heightIn(max = tall)
+            fun beside(p: Panel) = wide && pills.entries.any { (s, l) -> s.side && l.any { x -> x.part == opener(p) } }
+            for (p in Panel.entries) { val left = pills.sideOf(p, wide)?.not() ?: (p == Panel.ACTIONS || p == Panel.ADJUST || p == Panel.VERSIONS); val tall = if (p == Panel.TEXT) maxOf(h * .4f, 280.dp) else if (p == Panel.COLOR) maxOf(h * .62f, minOf(h - 130.dp, 680.dp)) else h * .62f // il disco dei colori deve starci intero
+                val m = if (wide) Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = if (high) 64.dp else 0.dp, start = if (left && beside(p)) PILL_GAP else 0.dp, end = if (!left && beside(p)) PILL_GAP else 0.dp).width(broad(if (p == Panel.BRUSHES || p == Panel.STUDIO) 400.dp else 340.dp).coerceAtMost(with(dens) { (area.maxWidth * .46f).toDp() })).heightIn(max = h - (if (high) 110.dp else 46.dp) - (if (low) 62.dp else 0.dp))
+                    else Modifier.align(if (left) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (left && high) 64.dp else 0.dp, bottom = if (!left && low) 64.dp else 0.dp).fillMaxWidth().heightIn(max = tall)
                 // Mentre si regola la soglia con il colore ancora in mano il suo pannello c'è, perché segue il dito, ma non si vede.
                 AnimatedVisibility(ed.panel == p, if (p == Panel.COLOR && (ed.tintHeld != null || !wide && ed.tintDrag != null)) m.graphicsLayer { alpha = 0f } else m, enter = fadeIn() + scaleIn(initialScale = .95f), exit = fadeOut() + scaleOut(targetScale = .97f)) {
                 val f = Modifier.fillMaxWidth()
@@ -197,10 +167,16 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
             } }
             }
             LaunchedEffect(ed.message) { if (ed.message != null) { kotlinx.coroutines.delay(3200); ed.message = null } }
-            Toast(ed.message, (if (wide) 72.dp else 130.dp) + if (animated) 34.dp else if (ed.hasModel) 10.dp else 0.dp)
+            Toast(ed.message, (if (low) 130.dp else 72.dp) + if (animated) 34.dp else if (ed.hasModel) 10.dp else 0.dp)
         }
         ed.tintDrag?.let { it.first.o() to it.second }?.let { (p, c) -> Box(Modifier.offset { IntOffset(p.x.roundToInt() - 26.dp.roundToPx(), p.y.roundToInt() - 26.dp.roundToPx()) }.size(52.dp).clip(CircleShape).background(paint(c)).border(3.dp, Color.White, CircleShape)) }
         ed.ghost?.let { (p, t) -> PillRow(Modifier.offset { IntOffset(p.x.roundToInt() - 40.dp.roundToPx(), p.y.roundToInt() - 60.dp.roundToPx()) }) { ed.ghostTint?.let { c -> Box(Modifier.padding(start = 8.dp).size(22.dp).clip(CircleShape).background(paint(c)).border(1.dp, skin.line, CircleShape)) }; Text(t, Modifier.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 220.dp), fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+        // Accanto al cursore che si sta usando: quanto vale, e il pulsante per ricordarlo.
+        gauge.note?.takeIf { ed.composing == null && !ed.tucked && (ed.panel == null || gauge.spot.side) && ed.mode != Mode.CROP && ed.mode != Mode.COMPARE }?.let { size -> gauge.at[size]?.let { r -> val has = ed.markHere(size) != null; val s = gauge.spot
+            PillRow(Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0)); val gap = 13.dp.roundToPx(); layout(p.width, p.height) {
+                val x = if (!s.side) r.center.x.roundToInt() - p.width / 2 else if (s == com.enricomika.prodraw.Spot.START) r.right.roundToInt() + gap else r.left.roundToInt() - gap - p.width; val y = if (s.side) r.center.y.roundToInt() - p.height / 2 else if (s.top) r.bottom.roundToInt() + gap else r.top.roundToInt() - gap - p.height
+                p.place(x.coerceIn(0, max(0, c.maxWidth - p.width)), y.coerceIn(0, max(0, c.maxHeight - p.height))) } }) { Text(measure(ed, size), Modifier.padding(start = 12.dp, end = 6.dp), fontSize = 14.sp)
+                PillButton(if (has) Icons.Minus else Icons.Plus, if (has) tr("Togli questa tacca") else tr("Memorizza questa misura"), !has, size = 36.dp) { ed.toggleMark(size) } } } }
         // Con che pennello è fatto il tratto sotto la lente.
         ed.loupe?.takeIf { ed.pickInk }?.let { l -> PillRow(Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0)); layout(p.width, p.height) { val y = l.at.y.roundToInt() - 144.dp.roundToPx() - p.height; p.place((l.at.x.roundToInt() - p.width / 2).coerceIn(0, max(0, c.maxWidth - p.width)), if (y < 0) l.at.y.roundToInt() + 40.dp.roundToPx() else y) } }) { Text(l.ink?.let { it.brush.title } ?: tr("Nessun pennello"), Modifier.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 170.dp), fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         ed.tune?.let { t -> val r = ed.diameter() / 2 * ed.view.scale
@@ -211,29 +187,6 @@ private fun EditorContent(ed: Editor, onExport: (Format, Boolean) -> Unit, share
 }
 
 private fun measure(ed: Editor, size: Boolean) = if (size) tr("%1 px", ed.diameter().let { if (it < 10) num("%.1f", it) else "${it.roundToInt()}" }) else "${(ed.brush.alpha(ed.cfg.opacity) * 100).roundToInt()}%"
-
-/** Il cerchio del colore: tocco apre il pannello, pressione lunga torna al precedente, trascinamento riempie; fermandosi sulla tela e trascinando ancora si regola la soglia. */
-@Composable
-private fun ColorButton(ed: Editor) {
-    val paint = LocalPaint.current; var at by remember { mutableStateOf(Offset.Zero) }
-    fun toggle() = ed.toggleColor()
-    Box(Modifier.size(44.dp).hoverName(tr("Colore")).onGloballyPositioned { at = it.positionInRoot() }.semantics { contentDescription = tr("Colore"); stateDescription = ed.colorName(ed.color); role = androidx.compose.ui.semantics.Role.Button; chosen(ed.colorShown); onClick { toggle(); true }; onLongClick(tr("Torna al colore precedente")) { ed.swapColor(); true } }.pointerInput(Unit) {
-        awaitEachGesture {
-            val d = awaitFirstDown(); d.consume(); var drag = false; var long = false; val t0 = d.uptimeMillis
-            while (true) {
-                val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break
-                val far = c.position.y > size.height * 1.3f || c.position.y < -size.height * .3f || c.position.x < -size.width * 6
-                if (!c.pressed) { if (drag) { if (far || ed.tintHeld != null) ed.tintDrop() } else { long = c.uptimeMillis - t0 > 420; if (long) ed.swapColor() else toggle() }; break }
-                if (!drag && (c.position - d.position).getDistance() > viewConfiguration.touchSlop * 1.5f) drag = true
-                // Finché è vicino al pulsante il colore non è ancora partito.
-                if (drag) { val p = at + c.position; if (far || ed.tintHeld != null) ed.tintMove(V(p.x, p.y), ed.color) else ed.tintCancel() }; c.consume()
-            }
-            ed.tintCancel()
-        }
-    }, Alignment.Center) { Box(Modifier.size(32.dp).clip(CircleShape).background(paint(ed.color)).border(2.dp, if (ed.colorShown) skin.accent else skin.text.copy(alpha = .55f), CircleShape))
-        // Con un pennello a due colori si vede anche il secondario.
-        if (ed.tool == Tool.BRUSH && ed.brush.twoTone) Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(16.dp).clip(CircleShape).background(paint(ed.second)).border(1.5.dp, skin.text.copy(alpha = .7f), CircleShape)) }
-}
 
 private fun V.o() = Offset(x, y)
 

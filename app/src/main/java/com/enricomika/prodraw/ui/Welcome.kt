@@ -66,7 +66,7 @@ fun WelcomeScreen(ed: Editor) { val p = ed.prefs; BackHandler { ed.closeWelcome(
                 Tip(Icons.Brush, tr("Pennelli"), tr("Tocca di nuovo uno strumento per scegliere il pennello. Puoi importare i tuoi file .abr, .brush e .brushset."))
                 Tip(Icons.Cube, tr("Anche in 3D"), tr("Da Nuova tela parti da un solido; con Importa apri i tuoi modelli OBJ, GLB, STL e USDZ e li dipingi girandoli."))
                 LangPicker(); Label(tr("Per cominciare")); Text(tr("Il dito disegna"), Modifier.padding(horizontal = 6.dp), fontSize = 14.sp); Chips(FingerMode.entries, p.finger, { it.label }) { ed.prefs = ed.prefs.copy(finger = it) }
-                SwitchRow(tr("Barra laterale a destra"), p.sideRight, tr("Comoda se disegni con la sinistra")) { ed.prefs = ed.prefs.copy(sideRight = it) }
+                SwitchRow(tr("Barra laterale a destra"), p.sideRight, tr("Comoda se disegni con la sinistra")) { ed.sideTo(it) }
                 SwitchRow(tr("Interfaccia chiara"), p.light) { ed.prefs = ed.prefs.copy(light = it) }
                 Text(tr("Questa è la versione %1, ancora in prova: esporta una copia dei disegni a cui tieni.", BuildConfig.VERSION_NAME), Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, color = skin.dim) }
             FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Chip(tr("Accessibilità"), icon = Icons.Eye) { ed.closeWelcome(); ed.setup = Setup.ACCESS }; Chip(tr("Vedi tutti i gesti"), icon = Icons.Hand) { ed.closeWelcome(); ed.setup = Setup.HELP }; Chip(tr("Inizia a disegnare"), true, Icons.Check) { ed.closeWelcome() } } } }
